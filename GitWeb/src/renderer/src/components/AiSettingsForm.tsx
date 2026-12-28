@@ -546,6 +546,9 @@ function AiSettingsForm(): JSX.Element | null {
                 className="field"
               />
             </Field>
+            {draft.activeProvider === 'magpie' && (
+              <p className="text-caption text-tertiary-text">{t.magpieHint}</p>
+            )}
           </>
         )}
 
@@ -584,9 +587,9 @@ function AiSettingsForm(): JSX.Element | null {
                 onChange={(e) => updateProvider('model', e.target.value)}
               />
               <span id={modelHintId}>{hints.model}</span>
-              {settings?.activeProvider === 'opencode' && modelError && <p role="alert">{modelError}</p>}
             </>
           )}
+          {activeHarness !== 'opencode' && modelError && <p role="alert">{modelError}</p>}
         </div>
 
         <button

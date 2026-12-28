@@ -21,7 +21,7 @@ export {
   SYSTEM_SAMPLING
 }
 
-export type AiProvider = 'openai' | 'claude' | 'openrouter' | 'ollama' | 'lmstudio' | 'local' | HarnessId
+export type AiProvider = 'openai' | 'claude' | 'openrouter' | 'ollama' | 'lmstudio' | 'magpie' | 'local' | HarnessId
 
 /** Agent CLIs installed on the machine, used through their own login instead of an API key (see main/harness.ts). */
 export type HarnessId = DetectedHarness['id']
@@ -31,7 +31,9 @@ export const HARNESS_NAMES: Record<HarnessId, string> = {
   opencode: 'OpenCode',
   cursor: 'Cursor',
   copilot: 'GitHub Copilot',
-  antigravity: 'Antigravity'
+  antigravity: 'Antigravity',
+  omp: 'omp',
+  pi: 'pi'
 }
 
 export function isHarnessProvider(provider: AiProvider): provider is HarnessId {

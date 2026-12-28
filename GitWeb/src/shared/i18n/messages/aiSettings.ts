@@ -1,6 +1,7 @@
 const ptBR = {
   ollamaLocal: 'Ollama (local)',
   lmStudioLocal: 'LM Studio (local)',
+  magpieLocal: 'Magpie (local routing)',
   localCompatible: 'Local (compatível OpenAI)',
   harnessDefaultModel: 'Modelo padrão do harness',
   // Shown in the "?" beside Settings › IA's heading, one line each.
@@ -34,6 +35,7 @@ const ptBR = {
   apiKeyStored: 'Armazenada no cofre do sistema',
   baseUrl: 'URL base (opcional)',
   baseUrlHint: 'Ollama, LM Studio ou outro endpoint compatível com a API da OpenAI.',
+  magpieHint: 'Magpie: gateway local de roteamento (http://127.0.0.1:3425/v1). Escolha um grupo como group/cheap-free-split na lista de modelos. Sem chave de API.',
   baseUrlTitle: 'Para Ollama, LM Studio ou outro endpoint compatível com a API da OpenAI.',
   model: 'Modelo',
   loadModelsPlaceholder: 'Carregar modelos…',
@@ -68,6 +70,7 @@ type M = typeof ptBR
 const en: M = {
   ollamaLocal: 'Ollama (local)',
   lmStudioLocal: 'LM Studio (local)',
+  magpieLocal: 'Magpie (local routing)',
   localCompatible: 'Local (OpenAI-compatible)',
   harnessDefaultModel: 'Harness default model',
   harnessNotes: (name) => [
@@ -100,6 +103,7 @@ const en: M = {
   apiKeyStored: 'Stored in the system keychain',
   baseUrl: 'Base URL (optional)',
   baseUrlHint: 'Ollama, LM Studio or another OpenAI API-compatible endpoint.',
+  magpieHint: 'Magpie: local routing gateway (http://127.0.0.1:3425/v1). Pick a route such as group/cheap-free-split from the model list. No API key needed.',
   baseUrlTitle: 'For Ollama, LM Studio or another OpenAI API-compatible endpoint.',
   model: 'Model',
   loadModelsPlaceholder: 'Load models…',
@@ -132,6 +136,7 @@ const en: M = {
 const es: M = {
   ollamaLocal: 'Ollama (local)',
   lmStudioLocal: 'LM Studio (local)',
+  magpieLocal: 'Magpie (local routing)',
   localCompatible: 'Local (compatible con OpenAI)',
   harnessDefaultModel: 'Modelo predeterminado del harness',
   harnessNotes: (name) => [
@@ -164,6 +169,7 @@ const es: M = {
   apiKeyStored: 'Guardada en el almacén seguro del sistema',
   baseUrl: 'URL base (opcional)',
   baseUrlHint: 'Ollama, LM Studio u otro endpoint compatible con la API de OpenAI.',
+  magpieHint: 'Magpie: pasarela local de enrutamiento (http://127.0.0.1:3425/v1). Elige una ruta como group/cheap-free-split en la lista de modelos. No requiere clave de API.',
   baseUrlTitle: 'Para Ollama, LM Studio u otro endpoint compatible con la API de OpenAI.',
   model: 'Modelo',
   loadModelsPlaceholder: 'Cargar modelos…',
@@ -196,6 +202,7 @@ const es: M = {
 const zhCN: M = {
   ollamaLocal: 'Ollama（本地）',
   lmStudioLocal: 'LM Studio（本地）',
+  magpieLocal: 'Magpie（本地路由）',
   localCompatible: '本地（兼容 OpenAI）',
   harnessDefaultModel: '客户端默认模型',
   harnessNotes: (name) => [
@@ -228,6 +235,7 @@ const zhCN: M = {
   apiKeyStored: '已保存到系统钥匙串',
   baseUrl: '基础 URL（可选）',
   baseUrlHint: 'Ollama、LM Studio 或其他兼容 OpenAI API 的服务地址。',
+  magpieHint: 'Magpie：本机路由网关（http://127.0.0.1:3425/v1）。在模型列表中选择 group/cheap-free-split 等路由组，无需 API 密钥。',
   baseUrlTitle: '适用于 Ollama、LM Studio 或其他兼容 OpenAI API 的服务。',
   model: '模型',
   loadModelsPlaceholder: '加载模型…',

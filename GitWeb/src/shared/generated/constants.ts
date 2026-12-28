@@ -40,7 +40,9 @@ export const HARNESS_IDS: readonly HarnessId[] = [
   "opencode",
   "cursor",
   "copilot",
-  "antigravity"
+  "antigravity",
+  "omp",
+  "pi"
 ]
 
 export const SYSTEM_SAMPLING: SamplingProfile = {

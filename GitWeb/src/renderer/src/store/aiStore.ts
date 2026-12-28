@@ -212,7 +212,7 @@ export function credentialKey(provider: string): string {
 // Self-hosted servers (Ollama, LM Studio, a local OpenAI-compatible endpoint) typically
 // don't check auth at all, so an empty key there is a valid, configured
 // state — only the cloud providers actually require one.
-export const KEYLESS_PROVIDERS = new Set<AiProvider>(['ollama', 'lmstudio', 'local'])
+export const KEYLESS_PROVIDERS = new Set<AiProvider>(['ollama', 'lmstudio', 'magpie', 'local'])
 
 // The one place that decides "is there a usable AI provider right now" —
 // every gate that disables an AI feature (chat composer, commit-message

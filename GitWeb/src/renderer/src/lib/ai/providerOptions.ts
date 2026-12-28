@@ -11,6 +11,7 @@ export function apiProviderOptions(t: AiSettingsMessages): { value: AiProvider; 
     { value: 'openrouter', label: 'OpenRouter' },
     { value: 'ollama', label: t.ollamaLocal },
     { value: 'lmstudio', label: t.lmStudioLocal },
+    { value: 'magpie', label: t.magpieLocal },
     { value: 'local', label: t.localCompatible }
   ]
 }

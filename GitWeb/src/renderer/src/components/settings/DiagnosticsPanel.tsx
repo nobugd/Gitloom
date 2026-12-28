@@ -79,6 +79,7 @@ const PROVIDER_NAMES: Record<AiProvider, string> = {
   openrouter: 'OpenRouter',
   ollama: 'Ollama',
   lmstudio: 'LM Studio',
+  magpie: 'Magpie',
   local: '',
   ...HARNESS_NAMES
 }

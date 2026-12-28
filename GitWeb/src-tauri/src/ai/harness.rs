@@ -1,5 +1,5 @@
 //! Agent CLIs the user already has installed and signed in to (Claude Code,
-//! Codex, opencode, Cursor, GitHub Copilot, Antigravity) used as an AI
+//! Codex, opencode, Cursor, GitHub Copilot, Antigravity, omp, pi) used as an AI
 //! provider: each request runs the CLI once in its non-interactive mode, with
 //! the prompt on stdin and the answer read from its JSON output. The harness's
 //! own tools are switched off: anything that touches the repository goes
@@ -33,6 +33,8 @@ pub enum Harness {
     Cursor,
     Copilot,
     Antigravity,
+    Omp,
+    Pi,
 }
 
 impl Harness {
@@ -44,6 +46,8 @@ impl Harness {
             "cursor" => Harness::Cursor,
             "copilot" => Harness::Copilot,
             "antigravity" => Harness::Antigravity,
+            "omp" => Harness::Omp,
+            "pi" => Harness::Pi,
             _ => return None,
         })
     }
@@ -61,6 +65,8 @@ impl Harness {
             Harness::Cursor => "cursor",
             Harness::Copilot => "copilot",
             Harness::Antigravity => "antigravity",
+            Harness::Omp => "omp",
+            Harness::Pi => "pi",
         }
     }
 
@@ -73,6 +79,8 @@ impl Harness {
             Harness::Cursor => "Cursor",
             Harness::Copilot => "GitHub Copilot",
             Harness::Antigravity => "Antigravity",
+            Harness::Omp => "omp",
+            Harness::Pi => "pi",
         }
     }
 
@@ -84,6 +92,8 @@ impl Harness {
             Harness::Cursor => "cursor-agent",
             Harness::Copilot => "copilot",
             Harness::Antigravity => "agy",
+            Harness::Omp => "omp",
+            Harness::Pi => "pi",
         }
     }
 }
@@ -92,7 +102,7 @@ impl Harness {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DetectedHarness {
-    #[cfg_attr(test, ts(type = "'claude-code' | 'codex' | 'opencode' | 'cursor' | 'copilot' | 'antigravity'"))]
+    #[cfg_attr(test, ts(type = "'claude-code' | 'codex' | 'opencode' | 'cursor' | 'copilot' | 'antigravity' | 'omp' | 'pi'"))]
     pub id: &'static str,
     pub path: String,
     pub version: String,
@@ -155,6 +165,8 @@ fn search_dirs() -> Vec<String> {
         if let Some(local) = env_var("LOCALAPPDATA") {
             extra.push(paths::join(&[&local, "cursor-agent"]));
             extra.push(paths::join(&[&local, "agy", "bin"]));
+            // Tern ships omp here and can run it without putting the folder on PATH.
+            extra.push(paths::join(&[&local, "Tern", "omp", "bin"]));
         }
     }
     let path = env_var("PATH").unwrap_or_default();
@@ -871,6 +883,132 @@ pub fn antigravity_input(system: &str, prompt: &str) -> String {
     )
 }
 
+// omp and pi share the same event protocol (pi is the same agent loop, under
+// another name). Both read the prompt from stdin in print mode and write one
+// JSON record per line. --no-tools switches off the CLI's own tools; --no-session
+// keeps the request out of the user's history. The system prompt is inlined
+// because neither takes a system-prompt file.
+fn omp_args() -> Vec<String> {
+    strings(&[
+        "--print",
+        "--mode",
+        "json",
+        "--no-session",
+        "--no-tools",
+        "--no-extensions",
+        "--no-skills",
+        "--no-rules",
+        "--no-context-files",
+        "--no-lsp",
+    ])
+}
+
+fn pi_args() -> Vec<String> {
+    strings(&[
+        "--mode",
+        "json",
+        "--print",
+        "--no-session",
+        "--no-tools",
+        "--no-extensions",
+        "--no-skills",
+        "--no-context-files",
+        "--no-mcp",
+        "--no-themes",
+    ])
+}
+
+/// Both CLIs run on their own route when no model is given: omp's saved
+/// default model / preset, or pi's default. An explicit model is passed as-is.
+fn omp_pi_model_args(model: &str, flag: &str) -> Vec<String> {
+    if model.is_empty() {
+        Vec::new()
+    } else {
+        vec![flag.to_string(), model.to_string()]
+    }
+}
+
+/// `omp --mode json` and `pi --mode json` print a session header and then one
+/// JSON event per line. The authoritative answer is the last assistant
+/// `message_end`; text blocks live in its `content` array (a plain string in
+/// older versions). A failed turn has stopReason "error"/"aborted", with the
+/// reason in errorMessage. An event-level `error` is reported the same way.
+pub fn parse_omp_pi_output(stdout: &str) -> Option<HarnessOutcome> {
+    let mut answer: Option<String> = None;
+    let mut seen = false;
+    for event in events(stdout) {
+        seen = true;
+        let kind = event_type(&event).unwrap_or_default();
+        if kind == "error" {
+            let error = event.get("error").and_then(|e| e.get("message")).or_else(|| event.get("message"));
+            return Some(failed(message_or_error(error)));
+        }
+        if kind != "message_end" {
+            continue;
+        }
+        let Some(message) = event.get("message") else { continue };
+        if message.get("role").and_then(Value::as_str) != Some("assistant") {
+            continue;
+        }
+        let stop = message.get("stopReason").and_then(Value::as_str).unwrap_or_default();
+        let text = assistant_text(message.get("content"));
+        if stop == "error" || stop == "aborted" {
+            let reason = trimmed_text(message.get("errorMessage")).unwrap_or(stop);
+            return Some(failed(reason));
+        }
+        answer = Some(text);
+    }
+    seen.then(|| HarnessOutcome::Ok(js::trim(answer.as_deref().unwrap_or_default()).to_string()))
+}
+
+fn assistant_text(content: Option<&Value>) -> String {
+    match content {
+        Some(Value::String(text)) => text.trim().to_string(),
+        Some(Value::Array(blocks)) => blocks
+            .iter()
+            .filter(|b| b.get("type").and_then(Value::as_str) == Some("text"))
+            .filter_map(|b| b.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("")
+            .trim()
+            .to_string(),
+        _ => String::new(),
+    }
+}
+
+/// `omp models --json` prints `{ "models": [ { "selector": "magpie/group/x", "id": "group/x", ... } ] }`.
+/// The selector is what `--model` takes (it names the provider too).
+pub fn parse_omp_models_json(stdout: &str) -> Vec<String> {
+    let Ok(json) = serde_json::from_str::<Value>(js::trim(stdout)) else {
+        return Vec::new();
+    };
+    json.get("models")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| trimmed_text(m.get("selector")).or_else(|| trimmed_text(m.get("id"))))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `pi --list-models` prints a table: `provider  model  context ...`. The
+/// model to pass to `--model` is `<provider>/<model>` (e.g. `magpie/group/x`).
+pub fn parse_pi_models_table(stdout: &str) -> Vec<String> {
+    let mut models = Vec::new();
+    for line in lines(stdout) {
+        let mut parts = js::trim(line).split_whitespace();
+        let (Some(provider), Some(model)) = (parts.next(), parts.next()) else { continue };
+        if provider == "provider" || provider.starts_with('─') || provider.starts_with('-') {
+            continue;
+        }
+        if model.starts_with('─') || provider.is_empty() || model.is_empty() {
+            continue;
+        }
+        models.push(format!("{provider}/{model}"));
+    }
+    models
+}
+
 /// `agy --output-format stream-json` ends on a `result` event. A turn cut short
 /// by a denied tool still reports SUCCESS, with no answer and the denials listed.
 pub fn parse_antigravity_output(stdout: &str) -> Option<HarnessOutcome> {
@@ -989,6 +1127,16 @@ fn run_spec(
             antigravity_args(model, effort),
             antigravity_input(system, prompt),
             parse_antigravity_output,
+        ),
+        Harness::Omp => spec(
+            [omp_args(), omp_pi_model_args(model, "--model")].concat(),
+            inline_system_prompt(system, prompt),
+            parse_omp_pi_output,
+        ),
+        Harness::Pi => spec(
+            [pi_args(), omp_pi_model_args(model, "--model")].concat(),
+            inline_system_prompt(system, prompt),
+            parse_omp_pi_output,
         ),
     }
 }
@@ -1128,6 +1276,48 @@ pub async fn list_harness_models(id: Harness) -> AppResult<Vec<String>> {
         Harness::ClaudeCode => return Ok(strings(&CLAUDE_CODE_MODELS)),
         // No command lists them: `copilot models` would run "models" as a prompt. Empty = its own default.
         Harness::Copilot => return Ok(Vec::new()),
+        Harness::Omp => {
+            let args = [launch.args, strings(&["models", "--json", "--no-extensions"])].concat();
+            let output = run_process(
+                launch.file,
+                args,
+                ProcessOptions {
+                    input: String::new(),
+                    cwd: None,
+                    env: HashMap::new(),
+                    cancel: None,
+                    timeout: MODELS_TIMEOUT,
+                    label: name,
+                },
+            )
+            .await
+            .map_err(AiError::into_app_error)?;
+            if output.exit_code != Some(0) {
+                return Err(msg!("ai.harnessFailed", name, output.exit_code, js::tail(js::trim(&output.stderr), 300)).into());
+            }
+            return Ok(parse_omp_models_json(&output.stdout));
+        }
+        Harness::Pi => {
+            let args = [launch.args, strings(&["--list-models"])].concat();
+            let output = run_process(
+                launch.file,
+                args,
+                ProcessOptions {
+                    input: String::new(),
+                    cwd: None,
+                    env: HashMap::new(),
+                    cancel: None,
+                    timeout: MODELS_TIMEOUT,
+                    label: name,
+                },
+            )
+            .await
+            .map_err(AiError::into_app_error)?;
+            if output.exit_code != Some(0) {
+                return Err(msg!("ai.harnessFailed", name, output.exit_code, js::tail(js::trim(&output.stderr), 300)).into());
+            }
+            return Ok(parse_pi_models_table(&output.stdout));
+        }
         Harness::Codex => {
             let codex_home = env_var("CODEX_HOME")
                 .unwrap_or_else(|| paths::join(&[&paths::home_dir(), ".codex"]));
@@ -1265,6 +1455,53 @@ mod tests {
             parse_opencode_models("Loading models...\n vendor/model \r\ninvalid/\na/b/c"),
             strings(&["vendor/model", "a/b/c"])
         );
+    }
+
+    #[test]
+    fn omp_and_pi_share_the_assistant_message_protocol() {
+        let stdout = joined(&[
+            json!({ "type": "session", "id": "s" }),
+            json!({ "type": "agent_start" }),
+            json!({ "type": "message_start", "message": { "role": "user", "content": "" } }),
+            json!({ "type": "message_update", "assistantMessageEvent": { "type": "text_delta", "delta": "hi" } }),
+            json!({ "type": "message_end", "message": { "role": "assistant", "stopReason": "stop", "content": [{ "type": "thinking", "thinking": "hmm" }, { "type": "text", "text": "OK" }] } }),
+            json!({ "type": "turn_end", "message": { "role": "assistant", "content": "OK" } }),
+            json!({ "type": "agent_end", "messages": [] }),
+        ]);
+        assert_eq!(parse_omp_pi_output(&stdout), ok("OK"));
+        let failure = joined(&[
+            json!({ "type": "message_end", "message": { "role": "assistant", "stopReason": "error", "errorMessage": "model not configured", "content": [] } }),
+        ]);
+        assert_eq!(parse_omp_pi_output(&failure), err(None, "model not configured"));
+        let event_error = json!({ "type": "error", "error": { "message": "401 bad key" } });
+        assert_eq!(parse_omp_pi_output(&event_error.to_string()), err(None, "401 bad key"));
+        assert_eq!(parse_omp_pi_output("not json"), None);
+    }
+
+    #[test]
+    fn omp_and_pi_disable_tools_and_only_pass_an_explicit_model() {
+        let config = ResolvedAiConfig { provider: "omp".into(), ..Default::default() };
+        let omp = run_spec(Harness::Omp, &config, "unused", "Be brief.", "Hi");
+        assert!(omp.args.contains(&"--no-tools".to_string()));
+        assert!(omp.args.contains(&"--no-session".to_string()));
+        assert!(omp.args.contains(&"--mode".to_string()));
+        assert!(!omp.args.contains(&"--model".to_string()));
+        assert!(omp.input.contains("<system_instructions>"));
+        let pi = run_spec(Harness::Pi, &config, "unused", "Be brief.", "Hi");
+        assert!(pi.args.contains(&"--no-tools".to_string()));
+        assert!(!pi.args.contains(&"--model".to_string()));
+        let chosen = ResolvedAiConfig { provider: "pi".into(), model: "magpie/group/cheap-free-split".into(), ..Default::default() };
+        let pi = run_spec(Harness::Pi, &chosen, "unused", "Be brief.", "Hi");
+        assert!(pi.args.windows(2).any(|pair| pair == ["--model", "magpie/group/cheap-free-split"]));
+    }
+
+    #[test]
+    fn omp_and_pi_list_models() {
+        let omp = r#"{"models":[{"provider":"magpie","selector":"magpie/group/cheap-free-split","id":"group/cheap-free-split"},{"id":"only-id"}]}"#;
+        assert_eq!(parse_omp_models_json(omp), strings(&["magpie/group/cheap-free-split", "only-id"]));
+        assert!(parse_omp_models_json("not json").is_empty());
+        let table = "provider                model                                    context  max-out\nmagpie                  group/cheap-free-split                  1M       384K\ncodex                   gpt-6-luna                              272K     128K\n";
+        assert_eq!(parse_pi_models_table(table), strings(&["magpie/group/cheap-free-split", "codex/gpt-6-luna"]));
     }
 
     #[test]

@@ -143,6 +143,7 @@ fn default_base_url(settings: &ResolvedAiConfig) -> AppResult<String> {
         "openrouter" => "https://openrouter.ai/api/v1",
         "ollama" => "http://localhost:11434/v1",
         "lmstudio" => "http://localhost:1234/v1",
+        "magpie" => "http://127.0.0.1:3425/v1",
         "claude" => "https://api.anthropic.com/v1",
         "local" => return Err(msg!("ai.localBaseUrlRequired").into()),
         other => return Err(AppError::raw(format!("{other} has no base URL"))),
@@ -816,6 +817,38 @@ mod tests {
             default_base_url(&config("local", "", " ")),
             Err(msg!("ai.localBaseUrlRequired").into())
         );
+    }
+
+    #[test]
+    fn magpie_defaults_to_the_local_gateway() {
+        assert_eq!(
+            default_base_url(&config("magpie", "group/cheap-free-split", "")).unwrap(),
+            "http://127.0.0.1:3425/v1"
+        );
+    }
+
+    #[tokio::test]
+    async fn magpie_lists_its_routes_without_a_key() {
+        let seen = Arc::new(Mutex::new(Vec::<Seen>::new()));
+        let log = seen.clone();
+        let base = serve(move |request| {
+            log.lock().unwrap().push(request.clone());
+            reply(json!({ "data": [
+                { "id": "group/cheap-free-split" },
+                { "id": "group/code-hard-easy" },
+                { "id": "auto/gpt-6.1-terra" }
+            ] }))
+        });
+        let models = list_models(&config("magpie", "", &base), "").await.unwrap();
+        assert_eq!(models, vec![
+            Value::from("auto/gpt-6.1-terra"),
+            Value::from("group/cheap-free-split"),
+            Value::from("group/code-hard-easy"),
+        ]);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].path.ends_with("/models"));
+        assert!(seen[0].auth.is_none(), "no key leaves with the request");
     }
 
     fn reply(body: Value) -> (u16, Vec<(String, String)>, Vec<u8>) {

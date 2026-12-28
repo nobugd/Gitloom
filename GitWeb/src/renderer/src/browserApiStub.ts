@@ -52,13 +52,16 @@ const AI_DEFAULTS: AiSettings = {
     openrouter: { model: '', apiBaseUrl: '' },
     ollama: { model: 'llama3.2', apiBaseUrl: 'http://localhost:11434/v1' },
     lmstudio: { model: '', apiBaseUrl: 'http://localhost:1234/v1' },
+    magpie: { model: '', apiBaseUrl: 'http://127.0.0.1:3425/v1' },
     local: { model: '', apiBaseUrl: '' },
     'claude-code': { model: '', apiBaseUrl: '' },
     codex: { model: '', apiBaseUrl: '' },
     opencode: { model: '', apiBaseUrl: '' },
     cursor: { model: '', apiBaseUrl: '' },
     copilot: { model: '', apiBaseUrl: '' },
-    antigravity: { model: '', apiBaseUrl: '' }
+    antigravity: { model: '', apiBaseUrl: '' },
+    omp: { model: '', apiBaseUrl: '' },
+    pi: { model: '', apiBaseUrl: '' }
   }
 }
 

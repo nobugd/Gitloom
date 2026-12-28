@@ -53,6 +53,9 @@
   "isHarnessProvider": [
     ["codex", true],
     ["claude-code", true],
+    ["omp", true],
+    ["pi", true],
+    ["magpie", false],
     ["openai", false],
     ["", false]
   ],

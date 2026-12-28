@@ -224,7 +224,16 @@ pub fn migrate_legacy_ai_language(dir: &Path) -> AppResult<()> {
 // Provider and model preferences only: API keys are never written here, they
 // live in the OS-protected secret store (see credentials.rs).
 
-pub const HARNESS_IDS: [&str; 6] = ["claude-code", "codex", "opencode", "cursor", "copilot", "antigravity"];
+pub const HARNESS_IDS: [&str; 8] = [
+    "claude-code",
+    "codex",
+    "opencode",
+    "cursor",
+    "copilot",
+    "antigravity",
+    "omp",
+    "pi",
+];
 pub const DEFAULT_MAX_DIFF_CHARS: i64 = 6000;
 /// Below this a diff is cut to nothing useful.
 pub const MIN_MAX_DIFF_CHARS: i64 = 1000;
@@ -260,6 +269,8 @@ pub fn ai_defaults() -> Value {
             "ollama": { "model": "llama3", "apiBaseUrl": "http://localhost:11434/v1" },
             // No model: LM Studio serves whichever one the user loads.
             "lmstudio": { "model": "", "apiBaseUrl": "http://localhost:1234/v1" },
+            // Magpie: the local routing gateway (OpenAI-compatible, no key). Routes are model ids like group/cheap-free-split.
+            "magpie": { "model": "", "apiBaseUrl": "http://127.0.0.1:3425/v1" },
             // The most common "local server" case; the user puts their own address.
             "local": { "model": "", "apiBaseUrl": "http://localhost:11434/v1" },
             // No model = the harness's own; no URL, it is a local program.
@@ -268,7 +279,9 @@ pub fn ai_defaults() -> Value {
             "opencode": { "model": "", "apiBaseUrl": "" },
             "cursor": { "model": "", "apiBaseUrl": "" },
             "copilot": { "model": "", "apiBaseUrl": "" },
-            "antigravity": { "model": "", "apiBaseUrl": "" }
+            "antigravity": { "model": "", "apiBaseUrl": "" },
+            "omp": { "model": "", "apiBaseUrl": "" },
+            "pi": { "model": "", "apiBaseUrl": "" }
         }
     })
 }

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Folder,
   FolderDown,
-  GitBranch,
   GitPullRequest,
   Info,
   KeyRound,
@@ -14,6 +13,7 @@ import {
   SquareTerminal,
   X
 } from 'lucide-react'
+import { LaneMark } from '../components/RepoLane'
 import { GitinFace } from '../components/Gitin'
 import GithubAccountSection from '../components/settings/GithubAccountSection'
 import { useGithubAuthStore } from '../store/githubAuthStore'
@@ -169,7 +169,6 @@ export default function WelcomeView(): JSX.Element {
   }
 
   async function next(): Promise<void> {
-    if (step === 'language' && settings.language === 'system') await updateSettings({ language: locale })
     if (step === 'folder' && check && folder) {
       try {
         if (!check.exists) await window.api.baseFolder.create(check.path)
@@ -429,26 +428,29 @@ export default function WelcomeView(): JSX.Element {
 
   return (
     <div className="welcome">
-      <span className="welcome-brand">
-        <span className="welcome-logo">
-          <GitBranch size={13} aria-hidden />
-        </span>
-        OpenGitDesktop
-      </span>
+      <header className="welcome-brand">
+        <LaneMark size={36} />
+        <span>{locale === 'zh-CN' ? '枝序 Branchloom' : 'Branchloom'}</span>
+      </header>
 
       <div className="welcome-frame">
-        <span
-          className="welcome-rail"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          aria-valuenow={index + 1}
-          aria-label={t.progressAria(index + 1, steps.length)}
-        >
-          {steps.map((s, i) => (
-            <i key={s} className={i === index ? 'is-on' : i < index ? 'is-done' : undefined} />
-          ))}
-        </span>
+        <div className="welcome-progress">
+          <span aria-hidden="true" className="welcome-count">
+            {String(index + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}
+          </span>
+          <span
+            className="welcome-rail"
+            role="progressbar"
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={index + 1}
+            aria-label={t.progressAria(index + 1, steps.length)}
+          >
+            {steps.map((s, i) => (
+              <i key={s} className={i === index ? 'is-on' : i < index ? 'is-done' : undefined} />
+            ))}
+          </span>
+        </div>
 
         <main className="welcome-stage">
           <div key={step} className={`welcome-card ${direction < 0 ? 'is-back' : ''}`}>
@@ -457,6 +459,11 @@ export default function WelcomeView(): JSX.Element {
         </main>
 
         <footer className={`welcome-foot ${index > 0 && !last ? '' : 'is-single'}`}>
+          {step === 'language' && (
+            <button type="button" className="btn-ghost" onClick={() => void updateSettings({ welcomePending: false })}>
+              {t.skipSetup}
+            </button>
+          )}
           {index > 0 && !last && (
             <>
               <button type="button" className="btn-ghost" onClick={() => go(-1)}>

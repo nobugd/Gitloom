@@ -10,7 +10,7 @@ import { useLocale, useT } from '../lib/i18n'
 
 type AboutMessages = Messages['about']
 
-const REPO_URL = 'https://github.com/CariSoftwareBR/OpenGitDesktop'
+const REPO_URL = 'https://github.com/nobugd/OpenGitDesktop'
 
 function formatBuildTime(locale: Locale, iso: string): string {
   const date = new Date(iso)
@@ -226,7 +226,7 @@ function AboutView(): JSX.Element {
 
         <div className="mx-auto flex w-full max-w-xl flex-col items-center px-6 pb-14">
           <h1 className="rise-in mt-2 text-display font-semibold text-primary-text" style={stagger(1)}>
-            OpenGitDesktop
+            {locale === 'zh-CN' ? '枝序 Branchloom' : 'Branchloom'}
           </h1>
           <p className="rise-in mt-3 text-center text-body text-secondary-text" style={stagger(1)}>
             {t.tagline}
@@ -234,7 +234,7 @@ function AboutView(): JSX.Element {
 
           {/* The decorations `git log` prints beside a commit. */}
           <div className="rise-in mt-5 flex flex-wrap items-center justify-center gap-1.5 font-mono text-meta" style={stagger(2)}>
-            <span className="rounded-pill border border-command-blue/25 bg-command-blue-soft px-2 py-0.5 text-command-blue">HEAD → main</span>
+            <span className="rounded-pill border border-command-blue/25 bg-command-blue-soft px-2 py-0.5 text-command-blue">HEAD · {__BUILD_COMMIT__ || version}</span>
             <span className="rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 tabular-nums text-secondary-text">
               tag: {version ? `v${version}` : '…'}
             </span>
@@ -251,7 +251,7 @@ function AboutView(): JSX.Element {
               </p>
               <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 text-caption">
                 <dt className="text-tertiary-text">{t.author}</dt>
-                <dd className="text-secondary-text">CariSoftwareBR</dd>
+                <dd className="text-secondary-text">nobugd · OpenGitDesktop / CariSoftwareBR</dd>
                 <dt className="text-tertiary-text">{t.builtAt}</dt>
                 <dd className="tabular-nums text-secondary-text">{buildLabel}</dd>
                 <dt className="text-tertiary-text">{t.license}</dt>

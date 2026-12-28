@@ -10,21 +10,21 @@
    Monospace is an intentional addition for genuine code/diff content —
    JetBrains Mono is used only there, never for UI chrome or labels. */
 @theme {
-  --font-sans: calibre, 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: calibre, 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-midnight-base: #0a0a0b;
-  --color-obsidian-panel: #151518;
-  --color-coal-raised: #1f1f23;
+  --color-midnight-base: #0d1417;
+  --color-obsidian-panel: #141e21;
+  --color-coal-raised: #1d2a2e;
   --color-hover-overlay: #ffffff0d;
-  --color-active-overlay: #479ffa14;
-  --color-primary-text: #ffffff;
-  --color-secondary-text: #868f97;
-  --color-tertiary-text: #999999;
-  --color-default-border: #ffffff14;
-  --color-focus-border: #479ffa;
-  --color-command-blue: #479ffa;
-  --color-command-blue-soft: #479ffa1f;
+  --color-active-overlay: #69dbbf14;
+  --color-primary-text: #f3f8f7;
+  --color-secondary-text: #a4b5b7;
+  --color-tertiary-text: #94a6a9;
+  --color-default-border: #afc9c822;
+  --color-focus-border: #69dbbf;
+  --color-command-blue: #69dbbf;
+  --color-command-blue-soft: #69dbbf1a;
   --color-attention-orange: #ffa16c;
   --color-attention-orange-soft: #ffa16c1a;
   --color-success-green: #4ebe96;
@@ -130,18 +130,18 @@
    base; the primary button flips to a dark "ink" surface so it still
    reads as the strongest tonal object in the room. */
 [data-theme='light'] {
-  --color-midnight-base: #f6f5f3;
+  --color-midnight-base: #f4f7f6;
   --color-obsidian-panel: #ffffff;
-  --color-coal-raised: #ececea;
-  --color-hover-overlay: #00000009;
-  --color-active-overlay: #1f6fe014;
-  --color-primary-text: #14171a;
-  --color-secondary-text: #5b6570;
-  --color-tertiary-text: #69727d;
-  --color-default-border: #00000014;
-  --color-focus-border: #1f6fe0;
-  --color-command-blue: #1f6fe0;
-  --color-command-blue-soft: #1f6fe014;
+  --color-coal-raised: #e9efed;
+  --color-hover-overlay: #0d383209;
+  --color-active-overlay: #006b6214;
+  --color-primary-text: #132729;
+  --color-secondary-text: #506366;
+  --color-tertiary-text: #5d6e72;
+  --color-default-border: #163c351d;
+  --color-focus-border: #007668;
+  --color-command-blue: #006b62;
+  --color-command-blue-soft: #006b6214;
   --color-attention-orange: #b5590f;
   --color-attention-orange-soft: #b5590f14;
   --color-success-green: #157a55;
@@ -952,6 +952,28 @@
   .tab-indicator[aria-current='page']::after {
     transform: scaleX(1);
     opacity: 1;
+  }
+  .repo-tabs .tab-indicator {
+    border-radius: 6px 6px 0 0;
+    transition: color 160ms ease-out, background-color 160ms ease-out;
+  }
+  .repo-tabs .tab-indicator:hover {
+    background: var(--color-hover-overlay);
+  }
+  .repo-tabs .tab-indicator[aria-current='page'] {
+    background: var(--color-command-blue-soft);
+  }
+  .repo-tabs { scrollbar-width: thin; }
+  .repo-tabs .tab-indicator:focus-visible {
+    outline: 2px solid var(--color-focus-border);
+    outline-offset: -3px;
+  }
+  :lang(zh-CN) .repo-tabs .tab-indicator {
+    letter-spacing: 0.025em;
+    font-variant-numeric: tabular-nums;
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .welcome {
+    background: radial-gradient(1200px 520px at 50% -10%, color-mix(in srgb, var(--color-command-blue) 7%, transparent), transparent 70%), var(--color-midnight-base);
   }
 
   /* Start-screen action tiles. Two pointer-tracked layers sit under the
@@ -5473,24 +5495,38 @@
   .welcome-brand {
     position: absolute;
     top: 26px;
-    left: 50%;
+    left: clamp(24px, 4vw, 68px);
     display: flex;
     align-items: center;
-    gap: 9px;
-    transform: translateX(-50%);
-    font-size: 13px;
+    gap: 11px;
+    font-size: 17px;
     font-weight: 600;
+    color: var(--color-primary-text);
+  }
+  .welcome-progress {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .welcome-count {
+    font: 500 12px/1.5 var(--font-mono);
     color: var(--color-secondary-text);
   }
-  .welcome-logo {
-    display: grid;
-    width: 22px;
-    height: 22px;
-    place-items: center;
-    border-radius: 7px;
-    border: 1px solid var(--color-default-border);
-    background: var(--color-coal-raised);
-    color: var(--color-command-blue);
+  .welcome-language .choice-tile {
+    min-height: 108px;
+    padding: 16px;
+    justify-content: space-between;
+  }
+  .welcome-language .choice-tile[aria-checked='true'] {
+    background: var(--color-command-blue-soft);
+  }
+  .welcome-foot .btn-primary {
+    min-width: 112px;
+    justify-content: center;
+  }
+  @media (max-height: 700px) {
+    .welcome .welcome-stage { min-height: 334px; }
+    .welcome .welcome-brand { top: 18px; }
   }
   .welcome-frame {
     display: flex;

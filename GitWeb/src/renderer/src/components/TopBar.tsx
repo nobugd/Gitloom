@@ -893,8 +893,11 @@ function TopBar(): JSX.Element {
         <UpdateIconButton iconBtn={iconBtn} />
       </header>
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-default-border bg-obsidian-panel px-3" aria-label={t.repoViews}>
-        {tabs.map((tab) => {
+      <nav
+        className="repo-tabs flex gap-1 overflow-x-auto border-b border-default-border bg-obsidian-panel px-3"
+        aria-label={t.repoViews}
+      >
+        {tabs.map((tab, index) => {
           const Icon = tab.icon
           const active = view === tab.id
           return (
@@ -902,6 +905,20 @@ function TopBar(): JSX.Element {
               key={tab.id}
               type="button"
               onClick={() => setView(tab.id)}
+              onKeyDown={(event) => {
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+                const last = tabs.length - 1
+                const destinations: Record<string, number> = {
+                  ArrowLeft: index === 0 ? last : index - 1,
+                  ArrowRight: index === last ? 0 : index + 1,
+                  Home: 0,
+                  End: last
+                }
+                const next = destinations[event.key]
+                if (typeof next !== 'number') return
+                event.preventDefault()
+                event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
+              }}
               title={tab.label}
               aria-label={tab.count ? `${tab.label} (${tab.count})` : tab.label}
               aria-current={active ? 'page' : undefined}

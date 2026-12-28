@@ -747,10 +747,10 @@ function InitialView(): JSX.Element {
       <aside className="flex shrink-0 flex-col border-b border-default-border bg-obsidian-panel lg:h-full lg:w-[340px] lg:border-b-0 lg:border-r">
         <div className="flex flex-col gap-6 px-6 pb-5 pt-6 lg:flex-1 lg:gap-7 lg:overflow-y-auto lg:pt-9">
           <div className="rise-in flex items-center gap-3.5">
-            <span className="flex size-[52px] shrink-0 items-center justify-center rounded-lg border border-default-border bg-midnight-base shadow-[var(--shadow-raised)]">
-              <LaneMark size={34} />
-            </span>
-            <h1 className="min-w-0 truncate text-headline font-semibold text-primary-text">OpenGitDesktop</h1>
+            <LaneMark size={48} />
+            <h1 className="min-w-0 truncate text-headline font-semibold text-primary-text">
+              {locale === 'zh-CN' ? '枝序 Branchloom' : 'Branchloom'}
+            </h1>
           </div>
 
           <nav aria-label={t.repositories} className="rise-in grid gap-2 [animation-delay:60ms] sm:grid-cols-3 lg:grid-cols-1">

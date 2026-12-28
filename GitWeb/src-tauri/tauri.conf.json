@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "OpenGitDesktop",
-  "mainBinaryName": "OpenGitDesktop",
+  "productName": "Branchloom",
+  "mainBinaryName": "Branchloom",
   "version": "../package.json",
-  "identifier": "com.gitweb.app",
+  "identifier": "io.github.nobugd.branchloom",
   "build": {
     "beforeDevCommand": "npm run dev:web",
     "devUrl": "http://localhost:5173",
@@ -18,13 +18,19 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "app", "appimage", "deb"],
-    "createUpdaterArtifacts": true,
+    "targets": [
+      "nsis",
+      "dmg",
+      "app",
+      "appimage",
+      "deb"
+    ],
+    "createUpdaterArtifacts": false,
     "category": "DeveloperTool",
-    "shortDescription": "Cliente Git multiplataforma",
-    "longDescription": "Cliente Git multiplataforma (Windows/macOS/Linux), inspirado no GitHub Desktop",
-    "publisher": "CariSoftwareBR",
-    "homepage": "https://github.com/CariSoftwareBR/OpenGitDesktop",
+    "shortDescription": "枝序 Branchloom · Git 桌面客户端",
+    "longDescription": "Branchloom is an independent desktop Git client based on OpenGitDesktop.",
+    "publisher": "nobugd",
+    "homepage": "https://github.com/nobugd/OpenGitDesktop",
     "license": "GPL-2.0-only",
     "icon": [
       "icons/32x32.png",
@@ -38,20 +44,13 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
-        "installerHooks": "windows/hooks.nsh"
+        "installMode": "currentUser"
       }
     }
   },
   "plugins": {
     "opener": {
       "requireLiteralLeadingDot": false
-    },
-    "updater": {
-      "endpoints": [
-        "https://github.com/CariSoftwareBR/OpenGitDesktop/releases/latest/download/latest.json"
-      ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFBRUVBMDNBMEVCMDc3RjkKUldUNWQ3QU9PcUR1R2hpYXlnV2lZWXZFT1lROUcvc2ZnRXJYNmk5RnFCUjhDK2F5L3RGcDZGbUQK"
     }
   }
 }

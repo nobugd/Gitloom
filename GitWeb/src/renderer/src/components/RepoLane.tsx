@@ -1,3 +1,4 @@
+import branchloomMark from '../assets/branchloom.svg'
 import type { RepoUpdateStatus } from '../../../shared/git'
 
 /**
@@ -183,17 +184,8 @@ function RepoLane({ check, missing, title }: { check?: RepoUpdateStatus; missing
   )
 }
 
-/** The app's mark: a branch leaving its trunk — the gesture every lane on the bench repeats. */
 export function LaneMark({ size = 44 }: { size?: number }): JSX.Element {
-  return (
-    <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden className="block">
-      <path d="M 13 37 L 13 7" stroke="var(--color-command-blue)" strokeWidth={3} strokeLinecap="round" fill="none" />
-      <path d="M 13 30 C 13 21, 31 23, 31 14" stroke="var(--color-attention-orange)" strokeWidth={3} strokeLinecap="round" fill="none" />
-      <circle cx={13} cy={37} r={4} fill="var(--color-command-blue)" />
-      <circle cx={13} cy={7} r={4} fill="var(--color-command-blue)" />
-      <circle cx={31} cy={11} r={4.5} fill="var(--color-obsidian-panel)" stroke="var(--color-attention-orange)" strokeWidth={3} />
-    </svg>
-  )
+  return <img src={branchloomMark} width={size} height={size} alt="" draggable={false} className="block shrink-0" />
 }
 
 export default RepoLane

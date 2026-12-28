@@ -17,7 +17,7 @@ use crate::error::{AppError, AppResult, Msg};
 use crate::ipc::{json, Args};
 use crate::msg;
 
-const UPDATE_REPOSITORY: &str = "CariSoftwareBR/OpenGitDesktop";
+const UPDATE_REPOSITORY: &str = "nobugd/OpenGitDesktop";
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(8);
 const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
@@ -61,8 +61,10 @@ fn updater() -> std::sync::MutexGuard<'static, Updater> {
     UPDATER.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn is_packaged() -> bool {
-    !tauri::is_dev()
+// No Branchloom signing key or release feed is configured. Keep every path
+// disabled (startup, manual check, install), including in packaged builds.
+fn updates_enabled() -> bool {
+    false
 }
 
 fn broadcast(ctx: &Ctx, status: UpdateStatus) -> UpdateStatus {
@@ -85,7 +87,7 @@ fn describe_update_error(err: &dyn std::fmt::Display) -> Value {
 /// open for hours, and a release published meanwhile only showed after a
 /// restart. Once one is downloaded there is nothing left to look for.
 pub fn start_auto_updater(ctx: Ctx) {
-    if !is_packaged() {
+    if !updates_enabled() {
         updater().status = UpdateStatus::Disabled { reason: msg!("updater.onlyInstalled") };
         return;
     }
@@ -116,7 +118,7 @@ fn begin_check() -> Option<UpdateStatus> {
 /// Checks and, when there is a release, downloads it in the background
 /// (installing waits for the user). Errors come back as a status.
 pub async fn check_for_updates(ctx: &Ctx) -> UpdateStatus {
-    if !is_packaged() {
+    if !updates_enabled() {
         return broadcast(ctx, UpdateStatus::Disabled { reason: msg!("updater.onlyInstalled") });
     }
     let Some(app) = ctx.app().cloned() else { return updater().status.clone() };
@@ -189,7 +191,7 @@ fn quit_and_install(ctx: &Ctx) {
             _ => None,
         }
     };
-    let (Some((update, bytes)), Some(app)) = (ready.filter(|_| is_packaged()), ctx.app().cloned()) else { return };
+    let (Some((update, bytes)), Some(app)) = (ready.filter(|_| updates_enabled()), ctx.app().cloned()) else { return };
     match update.install(bytes) {
         Ok(()) => app.restart(),
         Err(err) => {
@@ -247,6 +249,17 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fork_has_no_upstream_update_or_uninstall_hook() {
+        let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert!(!updates_enabled());
+        assert!(conf["plugins"].get("updater").is_none());
+        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], false);
+        assert!(conf["bundle"]["windows"]["nsis"].get("installerHooks").is_none());
+        assert_eq!(conf["identifier"], "io.github.nobugd.branchloom");
+        assert_eq!(crate::USER_DATA_DIR, "Branchloom");
+    }
 
     #[test]
     fn a_check_starts_once_and_never_over_a_downloaded_update() {

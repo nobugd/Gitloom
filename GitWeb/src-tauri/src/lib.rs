@@ -33,16 +33,15 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
-/// The data folder the Electron builds used, kept so settings, recent repos
-/// and saved logins carry over. Electron named it after the old product name.
-const USER_DATA_DIR: &str = "GitWeb";
+/// Keep Branchloom settings, repositories and logins separate from the upstream client.
+const USER_DATA_DIR: &str = "Branchloom";
 
 /// Where settings, recents and saved logins live.
 pub(crate) fn user_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     let app_data = app.path().config_dir().map_err(|err| err.to_string())?;
     // Unpackaged only, as in the Electron build: another profile, say an empty
     // one to go through the welcome screen without touching your own.
-    Ok(std::env::var("OGD_USER_DATA_DIR")
+    Ok(std::env::var("BRANCHLOOM_USER_DATA_DIR")
         .ok()
         .filter(|dir| tauri::is_dev() && !dir.is_empty())
         .map(std::path::PathBuf::from)
@@ -74,7 +73,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         // The window reaches the backend through this one command, routed by
         // channel (ipc.rs): no generic file, process or HTTP access.
         .invoke_handler(tauri::generate_handler![ipc::ipc])
@@ -94,7 +92,7 @@ pub fn run() {
             // The window gets the whole git and credential surface, so it must
             // never show a page we did not ship: links leave for the browser.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("OpenGitDesktop")
+                .title("枝序 Branchloom")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(960.0, 600.0)
                 .disable_drag_drop_handler()
@@ -113,7 +111,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building OpenGitDesktop")
+        .expect("error while building Branchloom")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 proc::end_all();

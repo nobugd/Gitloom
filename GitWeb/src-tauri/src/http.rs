@@ -102,7 +102,7 @@ fn client() -> &'static reqwest::Client {
     static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("OpenGitDesktop/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Branchloom/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("HTTP client")
     });

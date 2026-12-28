@@ -19,7 +19,7 @@ use dbus_secret_service_keyring_store::Store;
 #[cfg(windows)]
 use windows_native_keyring_store::Store;
 
-const SERVICE: &str = "OpenGitDesktop";
+const SERVICE: &str = "io.github.nobugd.branchloom";
 const ACCOUNT: &str = "secrets-key";
 const TAG: &[u8] = b"ogd1";
 
@@ -144,7 +144,7 @@ mod chromium_cbc {
     use sha1::Sha1;
 
     /// The name Electron filed its keyring password under: package.json's name.
-    pub const ELECTRON_APP: &str = "opengitdesktop";
+    pub const ELECTRON_APP: &str = "branchloom";
 
     /// The blob without its version tag, opened with the keyring password.
     pub fn open(sealed: &[u8], password: &[u8], rounds: u32) -> Result<String, String> {

@@ -317,9 +317,9 @@ async fn send_openai_compatible(
     if settings.provider == "openrouter" {
         headers.push((
             "HTTP-Referer",
-            "https://github.com/CariSoftwareBR/OpenGitDesktop".to_string(),
+            "https://github.com/nobugd/OpenGitDesktop".to_string(),
         ));
-        headers.push(("X-Title", "OpenGitDesktop".to_string()));
+        headers.push(("X-Title", "Branchloom".to_string()));
     }
 
     let response = post(

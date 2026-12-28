@@ -1,0 +1,54 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import CommitPreferences, { validCommitLanguage } from '../src/renderer/src/components/settings/CommitPreferences'
+import { messages } from '../src/renderer/src/components/settings/commitPreferencesMessages'
+import { SUPPORTED_LOCALES, type Locale } from '../src/shared/i18n/locales'
+import { commitLanguageName } from '../src/shared/commitTemplate'
+import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
+
+function render(locale: Locale, commitTemplate = '', commitLanguage = ''): string {
+  const onSave = vi.fn(async () => {})
+  const html = renderToStaticMarkup(createElement(CommitPreferences, {
+    locale, settings: { commitLanguage, commitTemplate }, onSave
+  }))
+  expect(onSave).not.toHaveBeenCalled()
+  return html
+}
+
+describe('commit preferences', () => {
+  it.each(SUPPORTED_LOCALES)('renders localized defaults and a local preview in %s', (locale) => {
+    const t = messages[locale]
+    const html = render(locale)
+    for (const label of [t.language, t.template, t.follow, t.reset, t.preview, t.summary, t.description]) {
+      expect(html).toContain(label)
+    }
+    expect(html).toContain(`disabled="">${t.save}</button>`)
+    expect(DEFAULT_APP_SETTINGS).toMatchObject({ commitLanguage: '', commitTemplate: '' })
+  })
+
+  it('previews the stored template with the selected sample and appended body', () => {
+    const html = render('zh-CN', '[{{branch}}] {{summary}}\n\n{{count}}\n{{files}}', 'en')
+    expect(html).toContain(`[feature/branches] ${messages.en.summary}`)
+    expect(html).toContain(`2\nsrc/branch.ts\ntest/branch.test.ts\n\n${messages.en.description}`)
+  })
+
+  it.each(['', 'zh-CN', 'en', 'pt-BR', 'es', 'ja', ' 韩语 ', '한국어', '中文（繁體）', 'English (UK)', '字'.repeat(48)])('accepts %s', (name) => {
+    expect(validCommitLanguage(name)).toBe(true)
+    if (name) expect(commitLanguageName(name, 'en')).toBe(commitLanguageName(name, 'es'))
+  })
+
+  it.each(['system', '  ', 'en\n', 'en\t', '\u0085en', 'ja\u2028', '1en', 'en!', '字'.repeat(49)])('rejects %j', (name) => {
+    expect(validCommitLanguage(name)).toBe(false)
+    expect(render('en', '', name)).toContain(messages.en.invalidLanguage)
+  })
+
+  it('replaces the preview with actionable feedback for invalid templates', () => {
+    for (const [template, error] of [['text', messages.en.missingSummary], ['{{unknown}}', messages.en.invalidPlaceholder],
+      ['{{summary}}{{files}}', messages.en.invalidLayout], ['x'.repeat(4001), messages.en.tooLong]]) {
+      const html = render('en', template)
+      expect(html).toContain(error)
+      expect(html).not.toContain(messages.en.preview)
+    }
+  })
+})

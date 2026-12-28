@@ -27,6 +27,7 @@ import { aiNotConfiguredMessage } from '../../../shared/aiPrompts'
 import { getActiveAiConfig, isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
 import { generateCommitMessage } from '../lib/ai/commitMessage'
+import { renderCommitTemplate } from '../../../shared/commitTemplate'
 import { captureDust, prefersReducedMotion, type Dust } from '../lib/disintegrate'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
@@ -457,6 +458,27 @@ function ChangesView(): JSX.Element {
   const setDescription = (value: string): void => setCommitDraft({ description: value })
   const [filter, setFilter] = useState('')
   const [generating, setGenerating] = useState(false)
+  const commitTemplate = useAppSettingsStore((s) => s.settings?.commitTemplate ?? '')
+  const commitLanguage = useAppSettingsStore((s) => s.settings?.commitLanguage ?? '')
+  const [applyTemplate, setApplyTemplate] = useState(true)
+  const generationRef = useRef({ revision: 0 })
+  useLayoutEffect(() => {
+    const generation = generationRef.current
+    // Invalidate even if the user edits then reverts, or switches away and back.
+    const unsubscribe = useRepoStore.subscribe((next, prev) => {
+      const switched = next.currentRepoPath !== prev.currentRepoPath
+      if (switched) setApplyTemplate(true)
+      if (switched || next.commitSummary !== prev.commitSummary || next.commitDescription !== prev.commitDescription) {
+        generation.revision++
+        setConfirm((action) => action?.type === 'generate' ? null : action)
+        setGenerating(false)
+      }
+    })
+    return () => {
+      generation.revision++
+      unsubscribe()
+    }
+  }, [])
   const [committing, setCommitting] = useState(false)
   const commitDustRef = useRef<{ dust: Dust; paths: Set<string>; left: boolean } | null>(null)
   // Synchronous twin of `committing`: two quick Ctrl+Enter presses both land
@@ -471,6 +493,7 @@ function ChangesView(): JSX.Element {
     | { type: 'discard'; paths: string[] }
     | { type: 'undo' }
     | { type: 'amend' }
+    | { type: 'generate' }
     | null
   >(null)
   const [aiError, setAiError] = useState<string | null>(null)
@@ -567,7 +590,7 @@ function ChangesView(): JSX.Element {
     [renderedPanelHeight]
   )
 
-  const { staged, unstaged, conflicted } = splitStatus(status)
+  const { staged, unstaged, conflicted } = useMemo(() => splitStatus(status), [status])
   const caseCollisions = status?.caseCollisions ?? []
 
   // +/- per file. Refetched whenever status changes: a cheap `diff --numstat`
@@ -622,6 +645,21 @@ function ChangesView(): JSX.Element {
   const stagedPaths = useMemo(() => new Set(staged.map((e) => e.path)), [staged])
   const totalCount = staged.length + unstaged.length + conflicted.length
   const canConcludeMerge = Boolean(status?.mergeInProgress) && conflicted.length === 0
+  const finalMessage = useMemo(() => {
+    if (!applyTemplate || !commitTemplate.trim() || !summary.trim()) {
+      return { summary: summary.trim(), description: description.trim() }
+    }
+    return renderCommitTemplate(commitTemplate, {
+      summary, description, branch: currentBranch, files: staged.map((entry) => entry.path)
+    })
+  }, [applyTemplate, commitTemplate, summary, description, currentBranch, staged])
+  const templateLabels = {
+    en: ['Apply template to this commit', 'Commit preview'],
+    'pt-BR': ['Aplicar modelo a este commit', 'Prévia do commit'],
+    es: ['Aplicar plantilla a este commit', 'Vista previa del commit'],
+    'zh-CN': ['本次提交使用模板', '提交预览']
+  }[aiLanguage]
+  const mergeMessage = useT().tools.gitMergeMessage
   // A rebase, cherry-pick or revert ends with --continue, not with a commit of its own.
   const sequenceOperation = status?.operation && status.operation !== 'merge' ? status.operation : null
 
@@ -779,9 +817,10 @@ function ChangesView(): JSX.Element {
         setSensitiveFindings(findings)
         return
       }
-      await commitChanges(summary.trim(), description.trim())
+      await commitChanges(finalMessage.summary, finalMessage.description)
       const after = useRepoStore.getState()
       if (left() || after.error) return
+      setApplyTemplate(true)
       // Only what was committed: the next message may already be typed.
       if (after.commitSummary === summary) setSummary('')
       if (after.commitDescription === description) setDescription('')
@@ -814,21 +853,24 @@ function ChangesView(): JSX.Element {
 
   async function handleGenerateWithAi(): Promise<void> {
     if (!currentRepoPath || staged.length === 0) return
+    const generation = generationRef.current
+    const request = ++generation.revision
     setGenerating(true)
     setAiError(null)
     try {
       const { settings, apiKey } = await getActiveAiConfig()
+      if (request !== generation.revision) return
       const diff = await window.api.git.diffStagedAll(currentRepoPath)
+      if (request !== generation.revision) return
       const statusText = staged.map((e) => `${e.index}${e.worktree} ${e.path}`).join('\n')
-      const generated = await generateCommitMessage(settings, apiKey, currentBranch, statusText, diff)
-      if (useRepoStore.getState().currentRepoPath !== currentRepoPath) return
-      setSummary(generated.summary)
-      setDescription(generated.description)
+      const generated = await generateCommitMessage(settings, apiKey, currentBranch, statusText, diff, commitLanguage)
+      if (request !== generation.revision) return
+      setCommitDraft(generated)
       setLiveMessage(t.aiSummaryGenerated)
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : String(err))
+      if (request === generation.revision) setAiError(err instanceof Error ? err.message : String(err))
     } finally {
-      setGenerating(false)
+      if (request === generation.revision) setGenerating(false)
     }
   }
 
@@ -977,7 +1019,7 @@ function ChangesView(): JSX.Element {
     return () => window.removeEventListener('keydown', onGlobalKey)
     // Intentional: handlers close over latest state via this effect's deps of the values they read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirm, summary, generating, staged.length, filteredUnstaged, filteredStaged, commitAndPush, currentBranch])
+  }, [confirm, summary, description, finalMessage, generating, staged.length, filteredUnstaged, filteredStaged, commitAndPush, currentBranch, currentRepoPath, canConcludeMerge, sequenceOperation, sensitiveCheck, sensitiveCheckMode])
 
   async function handleContinue(skip: boolean): Promise<void> {
     if (!sequenceOperation) return
@@ -994,6 +1036,7 @@ function ChangesView(): JSX.Element {
     if (!confirm) return
     const action = confirm
     setConfirm(null)
+    if (action.type === 'generate') return handleGenerateWithAi()
     if (action.type === 'abort') {
       clearError()
       await abortMerge()
@@ -1509,7 +1552,6 @@ function ChangesView(): JSX.Element {
                 // Enter shouldn't insert a line break into it.
                 if (e.key === 'Enter') e.preventDefault()
               }}
-              disabled={generating}
               rows={1}
               className="max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
             />
@@ -1529,7 +1571,6 @@ function ChangesView(): JSX.Element {
               aria-label={t.commitDescription}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              disabled={generating}
               className="h-10 w-full shrink-0 grow basis-auto resize-none border-0 bg-transparent px-3 py-2.5 text-body text-primary-text outline-none placeholder:text-tertiary-text disabled:opacity-60"
             />
 
@@ -1537,7 +1578,10 @@ function ChangesView(): JSX.Element {
             <div className="flex shrink-0 items-center justify-end px-1.5 pb-1.5">
               <button
                 type="button"
-                onClick={handleGenerateWithAi}
+                onClick={() => {
+                  if (summary.trim() || description.trim()) setConfirm({ type: 'generate' })
+                  else void handleGenerateWithAi()
+                }}
                 disabled={generating || staged.length === 0 || !aiConfigured}
                 title={aiConfigured ? ui.generateCommitTitle : aiNotConfigured}
                 aria-label={
@@ -1551,6 +1595,25 @@ function ChangesView(): JSX.Element {
             </div>
           </div>
 
+          {commitTemplate.trim() && (
+            <section className="shrink-0 space-y-1 text-caption" aria-label={templateLabels[1]}>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={applyTemplate}
+                  disabled={committing}
+                  onChange={(event) => setApplyTemplate(event.target.checked)}
+                />
+                {templateLabels[0]}
+              </label>
+              <div className="text-tertiary-text">{templateLabels[1]}</div>
+              <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words font-sans select-text">
+                {canConcludeMerge && !finalMessage.summary
+                  ? mergeMessage
+                  : [finalMessage.summary, finalMessage.description].filter(Boolean).join('\n\n')}
+              </pre>
+            </section>
+          )}
           {commitDisabledReason && (
             <p id={`${summaryId}-commit-hint`} className="shrink-0 text-caption text-tertiary-text">
               {commitDisabledReason}
@@ -1742,6 +1805,20 @@ function ChangesView(): JSX.Element {
         message={status?.upstream && status.ahead === 0 ? t.undoPublishedMessage : t.undoMessage}
         confirmLabel={t.undoConfirm}
         danger={Boolean(status?.upstream && status.ahead === 0)}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => void runConfirmed()}
+      />
+      <ConfirmDialog
+        open={confirm?.type === 'generate'}
+        title={ui.generateCommitTitle}
+        message={{
+          en: 'Replace the current summary and description with an AI-generated message?',
+          'pt-BR': 'Substituir o resumo e a descrição atuais por uma mensagem gerada por IA?',
+          es: '¿Reemplazar el resumen y la descripción actuales por un mensaje generado por IA?',
+          'zh-CN': '用 AI 生成的提交信息替换当前摘要和说明吗？'
+        }[aiLanguage]}
+        confirmLabel={ui.generateCommit}
+        danger
         onCancel={() => setConfirm(null)}
         onConfirm={() => void runConfirmed()}
       />

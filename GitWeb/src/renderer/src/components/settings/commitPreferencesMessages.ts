@@ -1,0 +1,50 @@
+import type { Locale } from '../../../../shared/i18n/locales'
+
+const en = {
+  language: 'Commit language', follow: 'Follow interface', languageHint: 'Choose a language or type a name such as Korean for generated messages.',
+  invalidLanguage: 'Use a language name or tag on one line (up to 48 characters). Clear the field to follow the interface.',
+  template: 'Commit template', empty: 'Leave blank to keep the original message',
+  branch: 'Branch prefix', files: 'File list', insert: 'Insert', preview: 'Example preview',
+  hint: 'Use {{summary}} once on the first line. Omitted descriptions are appended automatically.',
+  missingSummary: 'Include {{summary}} on the first line.', invalidPlaceholder: 'Check the braces and use only the placeholders above.',
+  invalidLayout: 'Use {{summary}} once. Keep {{files}} and {{description}} in the body, with at most one {{description}}.',
+  tooLong: 'Limit the template to 4,000 characters.', summary: 'Remember the last branch', description: 'Restore the selection when reopening a repository.',
+  save: 'Save', reset: 'Restore defaults', saved: 'Saved', saving: 'Saving…', failed: 'Could not save. Try again.', dirty: 'Unsaved changes'
+}
+
+export const messages: Record<Locale, typeof en> = {
+  en,
+  'zh-CN': {
+    language: '提交语言', follow: '跟随界面', languageHint: '选择生成提交信息时使用的语言，也可直接输入名称，如「韩语」。',
+    invalidLanguage: '请输入单行语言名或地区标签，最多 48 个字符。清空即可跟随界面。',
+    template: '提交模板', empty: '留空保留原始提交信息',
+    branch: '分支前缀', files: '文件清单', insert: '插入', preview: '示例预览',
+    hint: '首行必须包含且仅包含一个 {{summary}}。省略 {{description}} 时会自动追加已有正文。',
+    missingSummary: '请在首行加入 {{summary}}。', invalidPlaceholder: '请检查双花括号，并仅使用上方列出的占位符。',
+    invalidLayout: '{{summary}} 只能出现一次。{{files}} 和 {{description}} 仅限正文，{{description}} 最多一次。',
+    tooLong: '模板最多 4000 个字符。', summary: '记住上次选择的分支', description: '重新打开仓库时恢复上次选择。',
+    save: '保存', reset: '恢复默认', saved: '已保存', saving: '保存中…', failed: '保存失败，请重试。', dirty: '有未保存的更改'
+  },
+  'pt-BR': {
+    language: 'Idioma do commit', follow: 'Usar idioma da interface', languageHint: 'Escolha o idioma das mensagens geradas ou digite um nome, como coreano.',
+    invalidLanguage: 'Use um nome ou código de idioma em uma linha (até 48 caracteres). Deixe em branco para seguir a interface.',
+    template: 'Modelo de commit', empty: 'Deixe em branco para manter a mensagem original',
+    branch: 'Prefixo da branch', files: 'Lista de arquivos', insert: 'Inserir', preview: 'Prévia de exemplo',
+    hint: 'Use {{summary}} uma vez na primeira linha. Se omitida, a descrição será adicionada ao final.',
+    missingSummary: 'Inclua {{summary}} na primeira linha.', invalidPlaceholder: 'Confira as chaves e use apenas os campos acima.',
+    invalidLayout: 'Use {{summary}} uma vez. Coloque {{files}} e {{description}} no corpo e não repita {{description}}.',
+    tooLong: 'O modelo aceita até 4.000 caracteres.', summary: 'Lembrar a última branch', description: 'Restaurar a seleção ao reabrir o repositório.',
+    save: 'Salvar', reset: 'Restaurar padrões', saved: 'Salvo', saving: 'Salvando…', failed: 'Falha ao salvar. Tente novamente.', dirty: 'Alterações não salvas'
+  },
+  es: {
+    language: 'Idioma del commit', follow: 'Usar idioma de la interfaz', languageHint: 'Elige el idioma de los mensajes generados o escribe un nombre, como coreano.',
+    invalidLanguage: 'Usa un nombre o código de idioma de una sola línea (hasta 48 caracteres). Déjalo vacío para seguir la interfaz.',
+    template: 'Plantilla de commit', empty: 'Deja el campo vacío para conservar el mensaje original',
+    branch: 'Prefijo de rama', files: 'Lista de archivos', insert: 'Insertar', preview: 'Vista previa de ejemplo',
+    hint: 'Usa {{summary}} una vez en la primera línea. Si omites la descripción, se añadirá al final.',
+    missingSummary: 'Incluye {{summary}} en la primera línea.', invalidPlaceholder: 'Revisa las llaves y usa solo los campos mostrados arriba.',
+    invalidLayout: 'Usa {{summary}} una vez. Coloca {{files}} y {{description}} en el cuerpo sin repetir {{description}}.',
+    tooLong: 'La plantilla admite hasta 4000 caracteres.', summary: 'Recordar la última rama', description: 'Restaurar la selección al volver a abrir el repositorio.',
+    save: 'Guardar', reset: 'Restaurar valores predeterminados', saved: 'Guardado', saving: 'Guardando…', failed: 'No se pudo guardar. Inténtalo de nuevo.', dirty: 'Cambios sin guardar'
+  }
+}

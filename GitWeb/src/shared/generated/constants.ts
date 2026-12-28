@@ -5,6 +5,8 @@ import type { HarnessId, SamplingProfile } from '../ai'
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   "lastRepositoryPath": null,
   "commitAndPush": false,
+  "commitTemplate": "",
+  "commitLanguage": "",
   "coAuthorProject": false,
   "sensitiveCheck": true,
   "sensitiveCheckMode": "block",

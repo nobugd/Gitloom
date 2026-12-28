@@ -1,0 +1,68 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { AiSettings } from '../src/shared/ai'
+import { commitMessageLanguageInstruction } from '../src/shared/aiPrompts'
+import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
+
+const settings = {
+  activeProvider: 'claude', providers: { claude: { model: 'mock', apiBaseUrl: '' } },
+  samplingMode: 'none', reasoningEffort: 'off', maxDiffChars: 2000
+} as AiSettings
+const draft = { summary: 'Fix {{branch}}', description: 'Details' }
+const send = vi.fn(async (_config: unknown, _key: string, _messages: { content: string }[]) => JSON.stringify(draft))
+vi.mock('../src/renderer/src/lib/ai/providers', () => ({ sendChatRequest: send, wholeContent: (text: string) => text }))
+vi.mock('../src/renderer/src/store/aiStore', () => ({ getActiveAiConfig: async () => ({ settings, apiKey: 'mock' }) }))
+vi.mock('../src/renderer/src/lib/branchProtection', () => ({ directPushBlock: async () => null }))
+
+const git = {
+  status: vi.fn(), operationInProgress: vi.fn(), log: vi.fn(),
+  commitTarget: vi.fn(async () => ({ branch: 'feature', head: 'old', tree: 'tree', paths: [] })),
+  scanSensitive: vi.fn(async () => ({ findings: [], truncated: false })),
+  diffStagedAll: vi.fn(async () => 'diff'), diffUnstagedAll: vi.fn(async () => 'diff')
+}
+const commitChanges = vi.fn(async () => undefined)
+vi.stubGlobal('window', { assistantApi: { git }, api: { git } })
+vi.stubGlobal('navigator', { languages: ['en'] })
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
+const { useAppSettingsStore } = await import('../src/renderer/src/store/appSettingsStore')
+const { useRepoStore } = await import('../src/renderer/src/store/repoStore')
+const { generateCommitMessage } = await import('../src/renderer/src/lib/ai/commitMessage')
+const { prepareToolCall, executeToolCall } = await import('../src/renderer/src/lib/ai/tools')
+const call = { id: 'c', name: 'commit', arguments: {} } as const
+const app = {
+  ...DEFAULT_APP_SETTINGS, language: 'en' as const, sensitiveCheck: true, commitLanguage: 'ja',
+  commitTemplate: 'PRIVATE [{{branch}}] {{summary}}\n\n{{description}}\n{{files}}'
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useAppSettingsStore.setState({ settings: app })
+  useRepoStore.setState({ currentRepoPath: 'C:/repo', status: { branch: 'feature' } as never, commitChanges })
+})
+
+it('keeps the PR default and raw AI draft independent of commit preferences', async () => {
+  expect(await generateCommitMessage(settings, 'mock', 'feature', '', '')).toEqual(draft)
+  expect(send.mock.calls[0][2][1].content).toContain(commitMessageLanguageInstruction('en'))
+})
+
+it.each(['M', '?'])('approves and executes the same locally rendered message for index %s', async (index) => {
+  git.status.mockResolvedValue({ branch: 'feature', entries: [{ index, worktree: 'M', path: 'a.ts' }] })
+  const { preview, resolvedArgs } = await prepareToolCall(call)
+  expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', index === '?' ? 'all' : 'staged')
+  const prompt = send.mock.calls[0][2][1].content
+  expect(prompt).toContain('Japanese')
+  expect(prompt).not.toContain('PRIVATE')
+  expect(resolvedArgs).toMatchObject({ summary: 'PRIVATE [feature] Fix {{branch}}', description: 'Details\na.ts' })
+  expect(preview.fields.slice(-2).map((field) => field.value)).toEqual([resolvedArgs.summary, resolvedArgs.description])
+  useAppSettingsStore.setState({ settings: { ...app, commitTemplate: 'Changed {{summary}}' } })
+  git.log.mockResolvedValueOnce([]).mockResolvedValueOnce([{ hash: 'new' }])
+  await executeToolCall({ ...call, arguments: resolvedArgs })
+  expect(commitChanges).toHaveBeenCalledWith(resolvedArgs.summary, resolvedArgs.description, expect.objectContaining({ tree: 'tree' }), window.assistantApi)
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('leaves an empty merge conclusion to Git without generating a message', async () => {
+  git.status.mockResolvedValue({ branch: 'feature', entries: [], mergeInProgress: true })
+  git.operationInProgress.mockResolvedValue('merge')
+  expect((await prepareToolCall(call)).resolvedArgs).toMatchObject({ summary: '', description: '' })
+  expect(send).not.toHaveBeenCalled()
+})

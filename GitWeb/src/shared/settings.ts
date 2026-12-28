@@ -24,6 +24,9 @@ export interface AppSettings {
   // publishes the branch first if it has no upstream yet) — skips the
   // separate "now push it" step for people who always do both anyway.
   commitAndPush: boolean
+  // Empty keeps the original message and follows the interface language, respectively.
+  commitTemplate: string
+  commitLanguage: string
   // When true, commits made through the app carry a Co-authored-by trailer
   // crediting OpenGitDesktop — the way users can support the project.
   coAuthorProject: boolean

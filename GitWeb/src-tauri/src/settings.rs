@@ -28,6 +28,8 @@ pub fn default_app_settings() -> Value {
     json!({
         "lastRepositoryPath": null,
         "commitAndPush": false,
+        "commitTemplate": "",
+        "commitLanguage": "",
         "coAuthorProject": false,
         "sensitiveCheck": true,
         "sensitiveCheckMode": "block",
@@ -53,8 +55,16 @@ fn object(value: Value) -> Map<String, Value> {
     }
 }
 
-pub fn is_language_preference(value: &Value) -> bool {
-    matches!(value.as_str(), Some("system" | "pt-BR" | "en" | "es"))
+fn language_preference(value: &Value) -> &'static str {
+    let tag = value.as_str().unwrap_or_default().to_ascii_lowercase();
+    let mut parts = tag.split(['-', '_']);
+    match parts.next() {
+        Some("system") if tag == "system" => "system",
+        Some("pt") => "pt-BR",
+        Some("es") => "es",
+        Some("zh") if matches!(parts.next(), None | Some("cn" | "hans" | "sg")) => "zh-CN",
+        _ => "en",
+    }
 }
 
 /// A colour as `#rrggbb` (lower case), or null when it is not one.
@@ -119,8 +129,9 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
         out.insert(key.clone(), value.clone());
     }
     out.insert("colorScheme".into(), pick_one_of("colorScheme", &["dark", "light", "system"]));
-    let language = stored.get("language").filter(|v| is_language_preference(v)).cloned();
-    out.insert("language".into(), language.unwrap_or_else(|| defaults["language"].clone()));
+    let language = stored.get("language").map(language_preference).unwrap_or("system");
+    out.insert("language".into(), json!(language));
+    normalize_commit_preferences(&mut out);
     out.insert("coAuthorProject".into(), pick_bool("coAuthorProject"));
     out.insert("sensitiveCheck".into(), pick_bool("sensitiveCheck"));
     out.insert("sensitiveCheckMode".into(), pick_one_of("sensitiveCheckMode", &["warn", "block"]));
@@ -138,6 +149,22 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
     out
 }
 
+fn normalize_commit_preferences(settings: &mut Map<String, Value>) {
+    static LANGUAGE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^[\p{L}\p{M}][\p{L}\p{M}\p{N} .()\x{FF08}\x{FF09}_-]*$").unwrap()
+    });
+    if !settings["commitTemplate"].as_str().is_some_and(|s| s.chars().count() <= 4000 && !s.contains('\0')) {
+        settings.insert("commitTemplate".into(), json!(""));
+    }
+    let language = settings["commitLanguage"]
+        .as_str()
+        .filter(|s| s.chars().count() <= 48 && !s.chars().any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')))
+        .map(str::trim)
+        .filter(|s| *s != "system" && LANGUAGE.is_match(s))
+        .unwrap_or_default();
+    settings.insert("commitLanguage".into(), json!(language));
+}
+
 pub fn get_settings(dir: &Path) -> Map<String, Value> {
     normalize_settings(read_json(&dir.join(FILE_NAME)).unwrap_or_else(default_app_settings))
 }
@@ -148,8 +175,10 @@ pub fn set_app_settings(dir: &Path, partial: Map<String, Value>) -> AppResult<Ma
     Ok(update_json(&dir.join(FILE_NAME), |current| {
         let mut next = normalize_settings(current.unwrap_or_else(default_app_settings));
         for (key, value) in partial {
+            let value = if key == "language" { json!(language_preference(&value)) } else { value };
             next.insert(key, value);
         }
+        normalize_commit_preferences(&mut next);
         next
     })?)
 }
@@ -169,7 +198,10 @@ pub fn mark_fresh_install(dir: &Path) -> AppResult<()> {
     if !crate::recent_repos::list(dir).repos.is_empty() {
         return Ok(());
     }
-    set_app_settings(dir, Map::from_iter([("welcomePending".to_string(), json!(true))]))?;
+    set_app_settings(dir, Map::from_iter([
+        ("welcomePending".to_string(), json!(true)),
+        ("language".to_string(), json!("zh-CN")),
+    ]))?;
     Ok(())
 }
 
@@ -179,7 +211,7 @@ pub fn mark_fresh_install(dir: &Path) -> AppResult<()> {
 /// nothing.
 pub fn migrate_legacy_ai_language(dir: &Path) -> AppResult<()> {
     let app = read_json(&dir.join(FILE_NAME)).unwrap_or_else(|| json!({}));
-    if app.get("language").is_some_and(is_language_preference) {
+    if app.get("language").is_some() {
         return Ok(());
     }
     let ai = read_json(&dir.join(AI_FILE_NAME)).unwrap_or_else(|| json!({}));
@@ -418,6 +450,47 @@ mod tests {
     }
 
     #[test]
+    fn commit_preferences_round_trip_and_preserve_legacy_settings() {
+        let dir = TempDir::new("commit-preferences");
+        let path = dir.0.join(FILE_NAME);
+        std::fs::write(&path, r#"{"language":"zh-CN","future":{"a":1}}"#).unwrap();
+        let old = get_settings(&dir.0);
+        assert_eq!(old["commitTemplate"], "");
+        assert_eq!(old["commitLanguage"], "");
+        let template = "{{summary}}\n\n  {{description}}\n";
+        set_app_settings(&dir.0, object(json!({"commitTemplate":template}))).unwrap();
+        for language in ["zh-CN", "en", "pt-BR", "es", "ja", " \u{97E9}\u{8BED} ", ""] {
+            set_app_settings(&dir.0, object(json!({"commitLanguage":language}))).unwrap();
+            let saved = get_settings(&dir.0);
+            assert_eq!(saved["commitTemplate"], template);
+            assert_eq!(saved["commitLanguage"], language.trim());
+            assert_eq!(saved["language"], "zh-CN");
+            assert_eq!(saved["future"], json!({"a":1}));
+        }
+    }
+
+    #[test]
+    fn commit_preferences_enforce_unicode_limits_on_read_and_write() {
+        let dir = TempDir::new("commit-limits");
+        let valid = json!({"commitTemplate":"\u{1f4dd}".repeat(4000), "commitLanguage":"\u{5B57}".repeat(48)});
+        let saved = set_app_settings(&dir.0, object(valid.clone())).unwrap();
+        for key in ["commitTemplate", "commitLanguage"] {
+            assert_eq!(saved[key], valid[key]);
+        }
+        for bad in [json!("system"), json!("en!"), json!("1ab"), json!(false), json!("en\n"), json!("a\tb"), json!("\u{85}"), json!("a\u{2028}b"), json!("\u{5B57}".repeat(49))] {
+            let invalid = json!({"commitLanguage":bad, "commitTemplate":"\u{5B57}".repeat(4001)});
+            let read = normalize_settings(invalid.clone());
+            set_app_settings(&dir.0, object(invalid)).unwrap();
+            let disk = read_json(&dir.0.join(FILE_NAME)).unwrap();
+            for key in ["commitTemplate", "commitLanguage"] {
+                assert_eq!(read[key], "");
+                assert_eq!(disk[key], "");
+            }
+        }
+        assert_eq!(normalize_settings(json!({"commitTemplate":42}))["commitTemplate"], "");
+    }
+
+    #[test]
     fn updates_merge_and_persist() {
         let dir = TempDir::new("settings-update");
         set_last_repository_path(&dir.0, Some("C:\\repo".into())).unwrap();
@@ -431,6 +504,17 @@ mod tests {
         let dir = TempDir::new("settings-fresh");
         mark_fresh_install(&dir.0).unwrap();
         assert_eq!(get_settings(&dir.0)["welcomePending"], json!(true));
+        migrate_legacy_ai_language(&dir.0).unwrap();
+        assert_eq!(get_settings(&dir.0)["language"], json!("zh-CN"));
+        for (input, expected) in [
+            ("zh", "zh-CN"), ("zh_Hans", "zh-CN"), ("zh-CN", "zh-CN"), ("unknown", "en"),
+            ("pt-BR", "pt-BR"), ("en", "en"), ("es", "es"), ("system", "system"),
+        ] {
+            let saved = set_app_settings(&dir.0, Map::from_iter([("language".into(), json!(input))])).unwrap();
+            assert_eq!(saved["language"], json!(expected));
+            mark_fresh_install(&dir.0).unwrap();
+            assert_eq!(get_settings(&dir.0)["language"], json!(expected));
+        }
 
         let old = TempDir::new("settings-old");
         std::fs::write(old.0.join(AI_FILE_NAME), "{}").unwrap();

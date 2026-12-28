@@ -39,7 +39,8 @@ import ReorganizeReposDialog from '../components/ReorganizeReposDialog'
 import AiSettingsForm from '../components/AiSettingsForm'
 import { AI_SETTINGS_SECTION_ID, useSettingsTabStore, type SettingsTab } from '../lib/openAiSettings'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
-import { useT } from '../lib/i18n'
+import { useLocale, useT } from '../lib/i18n'
+import CommitPreferences from '../components/settings/CommitPreferences'
 
 
 
@@ -48,6 +49,7 @@ function GeneralPanel(): JSX.Element {
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
   const setView = useRepoStore((s) => s.setView)
   const t = useT().settings
+  const locale = useLocale()
   const [reorganizeOpen, setReorganizeOpen] = useState(false)
 
   return (
@@ -84,6 +86,7 @@ function GeneralPanel(): JSX.Element {
             {PROJECT_CO_AUTHOR_TRAILER}
           </code>
         </SettingRow>
+        {settings && <CommitPreferences settings={settings} locale={locale} onSave={updateSettings} />}
         </div>
       </section>
 

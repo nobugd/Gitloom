@@ -2,7 +2,7 @@ import { resolveActiveConfig, type AiSettings } from '../../../../shared/ai'
 import { commitMessageLanguageInstruction } from '../../../../shared/aiPrompts'
 import { sendChatRequest, wholeContent } from './providers'
 import { getLocale } from '../i18n'
-import type { AiLanguage } from '../../../../shared/aiPrompts'
+import { commitLanguageName } from '../../../../shared/commitTemplate'
 
 export interface GeneratedCommitMessage {
   summary: string
@@ -96,8 +96,11 @@ function extractJson(text: string): GeneratedCommitMessage {
 // in the original WinUI app — this exact structure (short summary + blank
 // line + 3-8 concrete bullets + optional impact sentence) is what produces
 // commit messages worth reading, as opposed to a generic one-liner.
-function buildPrompt(branch: string, status: string, diff: string, language: AiLanguage): string {
-  const languageInstruction = commitMessageLanguageInstruction(language)
+function buildPrompt(branch: string, status: string, diff: string, commitLanguage: string): string {
+  const locale = getLocale()
+  const languageInstruction = commitLanguage.trim()
+    ? `Write summary and description in ${commitLanguageName(commitLanguage, locale)}.`
+    : commitMessageLanguageInstruction(locale)
 
   return `Analyze the Git changes below and generate a commit message like GitHub Copilot would.
 
@@ -134,10 +137,11 @@ export async function generateCommitMessage(
   apiKey: string,
   branch: string,
   status: string,
-  diff: string
+  diff: string,
+  commitLanguage = ''
 ): Promise<GeneratedCommitMessage> {
   const truncatedDiff = diff.slice(0, settings.maxDiffChars)
-  const prompt = buildPrompt(branch, status, truncatedDiff, getLocale())
+  const prompt = buildPrompt(branch, status, truncatedDiff, commitLanguage)
 
   const response = await sendChatRequest(resolveActiveConfig(settings), apiKey, [
     { role: 'system', content: 'You write accurate Git commit messages.' },

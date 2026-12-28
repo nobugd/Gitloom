@@ -1,3 +1,38 @@
+# 枝序 Branchloom
+
+枝序是 [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) 的独立开发分支，沿用 GPL-2.0 许可。首次打开默认使用简体中文，在设置中可以更换语言或跟随系统。应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。
+
+## 从源码运行
+
+安装 Git、Node.js 22.12 以上的受支持版本、稳定版 Rust 和 [Tauri 桌面开发依赖](https://v2.tauri.app/start/prerequisites/)，在项目根目录执行以下命令。
+
+```sh
+cd GitWeb
+npm ci
+npm run dev
+```
+
+`npm run dev:web` 使用浏览器模拟数据。要在本地仓库中操作 Git，请运行桌面版。可用 `npm run typecheck`、`npm run lint`、`npm test` 和 `cargo test --manifest-path src-tauri/Cargo.toml --lib` 检查改动。
+
+## 提交偏好
+
+打开 **设置 → 常规 → 提交**。提交语言控制 AI 生成的提交摘要和正文，留空时跟随界面。它不翻译手写内容，也不改变对话和拉取请求的语言。模板保存在本机，手写或 AI 生成的提交都可以使用。
+
+```text
+[{{branch}}] {{summary}}
+
+{{description}}
+
+{{date}} · {{count}} 个文件
+{{files}}
+```
+
+首行必须包含且仅包含一个 `{{summary}}` 占位符，可以加固定文字或分支名。`{{description}}` 和 `{{files}}` 只能放在正文。未写 `{{description}}` 时仍保留输入的正文。留空模板可恢复普通提交，在更改页也能临时取消套用。
+
+## 上游项目资料
+
+以下介绍、安装脚本和下载链接指向上游 OpenGitDesktop。要使用枝序，请按上面的步骤从源码启动。
+
 <div align="center">
 
 <img src="docs/readme/hero-en.svg" alt="OpenGitDesktop — the Git client that works with you, not instead of you. A real Git client with an AI assistant that runs real actions on your repo, only after you approve. Open source, for Windows, macOS and Linux." width="100%">

@@ -1,4 +1,6 @@
-# OpenGitDesktop
+# Branchloom · 枝序
+
+This fork of OpenGitDesktop uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
 
 [Português](README.md) · **English** · [Español](README.es.md)
 
@@ -41,9 +43,9 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # the UI only (out/renderer), no packaging
 ```
 
-Real cross-platform packaging runs in CI (`.github/workflows/gitweb-build.yml`, Windows/macOS/Linux matrix). Packaging also produces the signed auto-update files: without the key in `TAURI_SIGNING_PRIVATE_KEY` the build fails — to try it without one, `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+Branchloom builds disable updater artifacts and automatic update checks. The upstream signing key, release endpoint and legacy Electron uninstaller hook are disconnected. Do not enable publishing until the fork has its own signing and release configuration.
 
-## Release
+## Upstream release workflow
 
 **Automatic:** every push to `main`/`master` that changes `GitWeb/` (other than `.md` files, which only change the docs) produces a **patch** release (e.g. 0.1.0 → 0.1.1) once lint, typecheck and tests pass: it pushes the tag and publishes the installers (Windows/macOS/Linux) to the GitHub Release. A push whose last commit says `[skip release]` makes no release — in a PR merge that commit is the merge commit, which carries the PR title, so put the marker in the title. The workflow is `.github/workflows/gitweb-auto-release.yml`.
 

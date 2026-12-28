@@ -166,17 +166,15 @@ function App(): JSX.Element {
     void repo.refreshBranches()
   }, [currentRepoPath, checkedOutBranch])
 
-  // Below the compact width the docked chat would turn into an overlay over
-  // the work area. Narrowing the window steps it aside instead, and widening
-  // brings it back — unless the assistant is mid-turn or waiting on an
-  // approval, which must stay in view. A chat the user floats on purpose, or
-  // opens while compact, is left alone.
+  // Keep settings controls reachable under an idle floating chat. Preserve
+  // explicit opens, docked panels and any turn awaiting the user's approval.
   const chatAutoCollapsedRef = useRef(false)
+  const settingsOverlay = view === 'settings' && floating
+  const tuckChat = settingsOverlay || (compactShell && !floating)
   useEffect(() => {
     const ai = useAiStore.getState()
-    if (compactShell) {
-      const waitingOnUser = ai.messages.some((m) => m.toolCalls?.some((c) => c.status === 'pending'))
-      if (ai.panelOpen && !ai.floating && !ai.isBusy && !waitingOnUser) {
+    if (tuckChat) {
+      if (ai.panelOpen && !ai.isBusy && !ai.messages.some((m) => m.toolCalls?.some((c) => c.status === 'pending'))) {
         chatAutoCollapsedRef.current = true
         ai.setPanelOpen(false)
       }
@@ -184,7 +182,7 @@ function App(): JSX.Element {
       chatAutoCollapsedRef.current = false
       if (!ai.panelOpen) ai.setPanelOpen(true)
     }
-  }, [compactShell])
+  }, [tuckChat])
 
   useEffect(() => {
     if (!prSuccessMessage) return

@@ -1,4 +1,4 @@
-# Gitloom · Git 织
+# Gitloom
 
 This fork of OpenGitDesktop uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
 

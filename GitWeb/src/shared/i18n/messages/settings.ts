@@ -953,7 +953,7 @@ const zhCN: M = {
     signInHint: '登录后即可查看和管理仓库的拉取请求。',
     signIn: '使用 GitHub 登录',
     revokeHintBefore:
-      '本机令牌已删除。你的 GitHub 账号仍保留对Git 织 Gitloom 的授权。如需彻底移除授权，请',
+      '本机令牌已删除。你的 GitHub 账号仍保留对Gitloom 的授权。如需彻底移除授权，请',
     revokeHintLink: '前往 GitHub 撤销应用的访问权限',
     revokeHintAfter: '。'
   },
@@ -963,7 +963,7 @@ const zhCN: M = {
     autoPushHint: '提交后立即将更改推送到远程仓库，无需再点击“推送到 origin”。',
     coAuthor: '为原项目 OpenGitDesktop 署名',
     coAuthorHint:
-      '启用后，通过Git 织 Gitloom 创建的每个提交都会将原项目 OpenGitDesktop 列为共同作者。这样可以在仓库历史记录中保留原项目署名，支持原项目。',
+      '启用后，通过Gitloom 创建的每个提交都会将原项目 OpenGitDesktop 列为共同作者。这样可以在仓库历史记录中保留原项目署名，支持原项目。',
     coAuthorPreview: '将在提交说明中添加以下一行：'
   },
   clone: {
@@ -1222,7 +1222,7 @@ const zhCN: M = {
   },
   app: {
     heading: '应用',
-    about: '关于Git 织 Gitloom',
+    about: '关于Gitloom',
     aboutHint: '名称、版本和构建日期。'
   },
   connectedTo: (host) => `已连接到 ${host}`,

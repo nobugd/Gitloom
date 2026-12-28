@@ -134,7 +134,7 @@ const es: M = {
 const zhCN: M = {
   progressAria: (step, total) => `第 ${step} 步，共 ${total} 步`,
   skipSetup: '跳过设置',
-  languageTitle: '欢迎使用Git 织 Gitloom',
+  languageTitle: '欢迎使用Gitloom',
   languageHint: '你想使用哪种语言？',
   themeTitle: '选择外观',
   themeHint: '以后可以在设置中更改。',

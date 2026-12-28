@@ -27,7 +27,7 @@
     ],
     "createUpdaterArtifacts": false,
     "category": "DeveloperTool",
-    "shortDescription": "Git 织 Gitloom · Git 桌面客户端",
+    "shortDescription": "Gitloom · Git 桌面客户端",
     "longDescription": "Gitloom is an independent desktop Git client based on OpenGitDesktop.",
     "publisher": "nobugd",
     "homepage": "https://github.com/nobugd/OpenGitDesktop",

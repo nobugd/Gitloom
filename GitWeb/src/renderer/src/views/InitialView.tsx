@@ -749,7 +749,7 @@ function InitialView(): JSX.Element {
           <div className="rise-in flex items-center gap-3.5">
             <LaneMark size={48} />
             <h1 className="min-w-0 truncate text-headline font-semibold text-primary-text">
-              {locale === 'zh-CN' ? 'Git 织 Gitloom' : 'Gitloom'}
+              {locale === 'zh-CN' ? 'Gitloom' : 'Gitloom'}
             </h1>
           </div>
 

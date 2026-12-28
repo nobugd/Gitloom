@@ -342,7 +342,7 @@ const zhCN: M = {
   noRecents: '最近没有打开过仓库。',
   noRecentsHint: '打开、克隆或创建仓库即可开始。',
   settings: '设置',
-  about: '关于Git 织 Gitloom',
+  about: '关于Gitloom',
   pulseWindow: (days) => `${days} 天`,
   pulseTitle: (days) => `各仓库在过去 ${days} 天内的最后一次提交`,
   deleteFolderTitle: (name) => `删除文件夹“${name}”？`,

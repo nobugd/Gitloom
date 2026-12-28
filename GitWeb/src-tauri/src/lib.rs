@@ -92,7 +92,7 @@ pub fn run() {
             // The window gets the whole git and credential surface, so it must
             // never show a page we did not ship: links leave for the browser.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Git 织 Gitloom")
+                .title("Gitloom")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(960.0, 600.0)
                 .disable_drag_drop_handler()

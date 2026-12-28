@@ -609,7 +609,7 @@ const zhCN: M = {
   abortMergeTitle: '中止合并？',
   abortOperationTitle: (operation) => `中止${operation}？`,
   abortMergeMessage:
-    '这将取消正在进行的合并或变基，并丢弃尚未提交的冲突解决结果。Git 织 Gitloom 无法撤销此操作。',
+    '这将取消正在进行的合并或变基，并丢弃尚未提交的冲突解决结果。Gitloom 无法撤销此操作。',
   discardManyTitle: (count) => `丢弃 ${count} 项更改？`,
   discardTitle: '丢弃更改？',
   undoTitle: '撤销最近一次提交？',

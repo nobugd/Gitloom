@@ -430,7 +430,7 @@ export default function WelcomeView(): JSX.Element {
     <div className="welcome">
       <header className="welcome-brand">
         <LaneMark size={36} />
-        <span>{locale === 'zh-CN' ? 'Git 织 Gitloom' : 'Gitloom'}</span>
+        <span>{locale === 'zh-CN' ? 'Gitloom' : 'Gitloom'}</span>
       </header>
 
       <div className="welcome-frame">

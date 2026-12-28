@@ -140,7 +140,7 @@ const zhCN: M = {
   restartAndInstall: '重启并安装',
   downloadingButton: '正在下载…',
   checkForUpdates: '检查更新（当前未启用）',
-  graphLabel: 'Git 织 Gitloom 版本图以 HEAD 表示已安装的版本。当前未启用软件更新。',
+  graphLabel: 'Gitloom 版本图以 HEAD 表示已安装的版本。当前未启用软件更新。',
   author: '原作者',
   builtAt: '构建时间',
   license: '许可证',

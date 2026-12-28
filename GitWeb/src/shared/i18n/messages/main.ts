@@ -831,7 +831,7 @@ const zhCN: MainMessages = {
       `AI 规则（设置 › AI 操作）已将 ${branch} 设为受保护分支。Gitin 无法在此分支上提交、推送、改写提交或将其他分支合入此分支。请先创建并切换到其他分支。`,
     protectedBranchDeleteBlocked: (branches) =>
       `以下分支受 AI 规则（设置 › AI 操作）保护，Gitin 无法删除：${branches}。请从列表中移除这些分支。`,
-    sensitiveOmitted: '[Git 织 Gitloom 已省略敏感内容]',
+    sensitiveOmitted: '[Gitloom 已省略敏感内容]',
     localBaseUrlRequired: '请在 AI 设置中填写本地服务提供商的基础 URL。',
     invalidBaseUrl: (url) => `基础 URL“${url}”无效。请在 AI 设置中使用 http:// 或 https:// 地址。`,
     listModelsFailed: (status) => `无法获取模型列表（HTTP ${status}）。`,

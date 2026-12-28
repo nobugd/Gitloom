@@ -611,9 +611,12 @@ pub async fn locate_file_in_history(cwd: &str, relative_path: &str) -> AppResult
     // deletions, so the fix commit that only drops the file is never mistaken
     // for the offending one. Diff merges against their first parent too:
     // conflict resolutions can add content absent from both parents. This does
-    // not limit history traversal. --no-patch drops the patch output
-    // --diff-merges turns on; only metadata is needed.
-    let mut log_args = vec!["log", "--full-history", "--diff-merges=first-parent", "--no-patch", "--diff-filter=d", "--format=%H%x09%h%x09%s"];
+    // not limit history traversal. On Git 2.45, --no-patch with this filter
+    // drops non-merge commits. Request names and read only marked headers.
+    // Git quotes control characters in paths, so a filename cannot look like a header.
+    let mut log_args = vec![
+        "log", "--full-history", "--diff-merges=first-parent", "--name-only", "--diff-filter=d", "--format=%x1e%H%x09%h%x09%s",
+    ];
     log_args.extend(UNPUBLISHED_RANGE);
     log_args.extend(["--", &literal]);
     let touching = read(&log_args, repo).await?;
@@ -621,7 +624,7 @@ pub async fn locate_file_in_history(cwd: &str, relative_path: &str) -> AppResult
         touching
             .stdout
             .split('\n')
-            .filter(|line| !line.is_empty())
+            .filter_map(|line| line.strip_prefix('\x1e'))
             .map(|line| {
                 let mut fields = line.split('\t');
                 let hash = fields.next().unwrap_or_default().to_string();

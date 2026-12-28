@@ -22,7 +22,8 @@ import { AiChoiceTile } from './settings/ChoicePickers'
 import SectionHint from './SectionHint'
 import Combobox from './Combobox'
 import type { Messages } from '../../../shared/i18n'
-import { useT } from '../lib/i18n'
+import { useLocale, useT } from '../lib/i18n'
+import { useAiUi } from '../lib/useAiUi'
 
 type AiSettingsMessages = Messages['aiSettings']
 
@@ -43,6 +44,33 @@ const INVESTIGATION_CONTEXT_OPTIONS = [
   { value: '98304', label: '96k' },
   { value: '131072', label: '128k' }
 ]
+
+const localHints = {
+  'pt-BR': {
+    found: 'Encontrado no computador',
+    model: 'Informe provedor/modelo ou deixe em branco para usar o padrão do OpenCode. Salvar não envia mensagens.',
+    missing: 'OpenCode não encontrado. Instale a CLI do OpenCode, adicione-a ao PATH e verifique novamente.',
+    rescan: 'Verificar novamente'
+  },
+  en: {
+    found: 'Found on this computer',
+    model: 'Enter provider/model or leave blank for the OpenCode default. Saving sends no messages.',
+    missing: 'OpenCode was not found. Install the OpenCode CLI, add it to PATH and scan again.',
+    rescan: 'Scan again'
+  },
+  es: {
+    found: 'Encontrado en este equipo',
+    model: 'Escribe proveedor/modelo o deja el campo vacío para usar el predeterminado de OpenCode. Guardar no envía mensajes.',
+    missing: 'No se encontró OpenCode. Instala la CLI de OpenCode, añádela al PATH y vuelve a buscar.',
+    rescan: 'Volver a buscar'
+  },
+  'zh-CN': {
+    found: '已在本机找到',
+    model: '输入提供商/模型，留空则使用 OpenCode 默认模型。保存设置不会发送消息。',
+    missing: '本机未找到 OpenCode。请安装 OpenCode CLI，将其加入 PATH 后重新检测。',
+    rescan: '重新检测'
+  }
+} satisfies Record<ReturnType<typeof useLocale>, Record<'found' | 'model' | 'missing' | 'rescan', string>>
 
 /**
  * A labelled control with an optional hint. The hint sits outside the <label>
@@ -280,6 +308,11 @@ function AiSettingsForm(): JSX.Element | null {
   const updateInvestigation = useAiStore((s) => s.updateInvestigationSettings)
   const t = useT().aiSettings
 
+  const hints = localHints[useLocale()]
+  const { chatModelEmpty } = useAiUi()
+  const [rescanning, setRescanning] = useState(false)
+  const modelHintId = useId()
+  const [modelError, setModelError] = useState<string | null>(null)
   const [draft, setDraft] = useState<AiSettings | null>(settings)
   const [apiKeyDraft, setApiKeyDraft] = useState('')
   const [savedFlash, setSavedFlash] = useState(false)
@@ -296,9 +329,14 @@ function AiSettingsForm(): JSX.Element | null {
     if (!settings) void loadSettings()
   }, [settings, loadSettings])
 
-  useEffect(() => {
-    void window.api.ai.detectHarnesses().then(setHarnesses)
-  }, [])
+  function detectHarnesses(): void {
+    void window.api.ai.detectHarnesses()
+      .then(setHarnesses)
+      .catch(() => setHarnesses((current) => current ?? []))
+      .finally(() => setRescanning(false))
+  }
+
+  useEffect(detectHarnesses, [])
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- seeds the editable draft once settings arrive from the store
@@ -344,7 +382,11 @@ function AiSettingsForm(): JSX.Element | null {
   async function handleSave(): Promise<void> {
     if (!draft) return
     if (!isHarnessProvider(draft.activeProvider)) await window.api.secrets.save(credentialKey(draft.activeProvider), apiKeyDraft)
-    await saveSettings(draft)
+    const model = draft.providers[draft.activeProvider].model.trim()
+    if (draft.activeProvider === 'opencode') updateProvider('model', model)
+    await saveSettings(draft.activeProvider === 'opencode'
+      ? { ...draft, providers: { ...draft.providers, opencode: { ...draft.providers.opencode, model } } }
+      : draft)
     // saveSettings applies the floor; show the value that was really saved.
     setDraft((d) => (d ? { ...d, maxDiffChars: normalizeMaxDiffChars(d.maxDiffChars) } : d))
     setSavedFlash(true)
@@ -363,13 +405,18 @@ function AiSettingsForm(): JSX.Element | null {
 
   async function handleLoadModels(): Promise<void> {
     await handleSave()
+    setModelError(null)
     await loadModels()
+    const result = useAiStore.getState()
+    setModelError(result.error ?? (result.models.length ? null : chatModelEmpty))
   }
 
   const activeProviderConfig = draft.providers[draft.activeProvider]
   const activeHarness = isHarnessProvider(draft.activeProvider) ? draft.activeProvider : null
   const detectedHarness = harnesses?.find((h) => h.id === activeHarness)
-  const modelOptions = modelChoices(models, activeProviderConfig.model, activeHarness !== null).map((m) => ({
+  const openCodeUnavailable = activeHarness === 'opencode' && !detectedHarness
+  const providerModels = settings?.activeProvider === draft.activeProvider ? models : []
+  const modelOptions = modelChoices(providerModels, activeProviderConfig.model, activeHarness !== null).map((m) => ({
     value: m,
     label: m || t.harnessDefaultModel
   }))
@@ -413,7 +460,7 @@ function AiSettingsForm(): JSX.Element | null {
                 checked={draft.activeProvider === id}
                 icon={<SquareTerminal size={18} aria-hidden />}
                 name={HARNESS_NAMES[id]}
-                detail={found ? found.version : harnesses === null ? t.detecting : t.notFound}
+                detail={found ? found.version || hints.found : harnesses === null ? t.detecting : t.notFound}
                 onPick={() => update('activeProvider', id)}
               />
             )
@@ -429,7 +476,24 @@ function AiSettingsForm(): JSX.Element | null {
           />
         </div>
         {harnesses === null && <p className="text-caption text-tertiary-text">{t.detecting}</p>}
-        {activeHarness && harnesses && !detectedHarness && (
+        {harnesses && !harnesses.some((h) => h.id === 'opencode') && (
+          <div className="flex items-center gap-2 text-caption text-secondary-text" role="status">
+            <span>{hints.missing}</span>
+            <button
+              type="button"
+              className="btn-secondary shrink-0"
+              disabled={rescanning}
+              onClick={() => {
+                setRescanning(true)
+                setModelError(null)
+                detectHarnesses()
+              }}
+            >
+              <RotateCcw size={13} aria-hidden /> {rescanning ? t.detecting : hints.rescan}
+            </button>
+          </div>
+        )}
+        {activeHarness && activeHarness !== 'opencode' && harnesses && !detectedHarness && (
           <p className="text-caption text-tertiary-text">{t.harnessMissing(HARNESS_NAMES[activeHarness])}</p>
         )}
       </section>
@@ -485,7 +549,8 @@ function AiSettingsForm(): JSX.Element | null {
           </>
         )}
 
-        <Field label={t.model}>
+        <div className="flex flex-col gap-1.5 text-caption text-secondary-text">
+          <span>{t.model}</span>
           <div className="flex gap-2">
             <Combobox
               className="flex-1"
@@ -499,15 +564,30 @@ function AiSettingsForm(): JSX.Element | null {
             <button
               type="button"
               onClick={() => void handleLoadModels()}
-              disabled={isBusy}
+              disabled={isBusy || openCodeUnavailable}
               title={t.loadModels}
               aria-label={t.loadModels}
               className="btn-ghost shrink-0 border border-default-border px-2.5"
             >
-              <RotateCcw size={13} className={isBusy ? 'animate-spin' : ''} />
+              <RotateCcw size={13} className={isBusy ? 'animate-spin' : ''} aria-hidden />
             </button>
           </div>
-        </Field>
+          {activeHarness === 'opencode' && (
+            <>
+              <input
+                type="text"
+                className="field"
+                aria-label={t.modelAria}
+                aria-describedby={modelHintId}
+                placeholder={t.harnessDefaultModel}
+                value={activeProviderConfig.model}
+                onChange={(e) => updateProvider('model', e.target.value)}
+              />
+              <span id={modelHintId}>{hints.model}</span>
+              {settings?.activeProvider === 'opencode' && modelError && <p role="alert">{modelError}</p>}
+            </>
+          )}
+        </div>
 
         <button
           type="button"
@@ -601,7 +681,7 @@ function AiSettingsForm(): JSX.Element | null {
           <button
             type="button"
             onClick={() => void handleTest()}
-            disabled={isBusy}
+            disabled={isBusy || openCodeUnavailable}
             className="btn-secondary flex-1 justify-center"
           >
             {testing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}

@@ -118,7 +118,7 @@ fn failed(message: impl Into<String>) -> HarnessOutcome {
 
 /// Aliases Claude Code resolves to the latest model of each family.
 const CLAUDE_CODE_MODELS: [&str; 4] = ["fable", "opus", "sonnet", "haiku"];
-const OPENCODE_AGENT: &str = "opengitdesktop";
+const OPENCODE_AGENT: &str = "branchloom";
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -401,6 +401,14 @@ async fn run_process(
 pub async fn detect_harnesses() -> Vec<DetectedHarness> {
     let found = futures_util::future::join_all(Harness::all().map(|id| async move {
         let launch = find_executable(id.command()).await?;
+        // Automatic scans only locate OpenCode. Listing its models requires a user action.
+        if id == Harness::Opencode {
+            return Some(DetectedHarness {
+                id: id.id(),
+                path: launch.path,
+                version: String::new(),
+            });
+        }
         let args = [launch.args.clone(), vec!["--version".to_string()]].concat();
         let options = ProcessOptions {
             input: String::new(),
@@ -724,7 +732,7 @@ fn opencode_args(model: &str) -> Vec<String> {
         "--standalone",
         "--archived",
         "--title",
-        "OpenGitDesktop",
+        OPENCODE_AGENT,
         "--format",
         "json",
         "--agent",
@@ -991,7 +999,7 @@ fn run_spec(
 fn work_dir() -> AppResult<String> {
     let dir = paths::join(&[
         &std::env::temp_dir().to_string_lossy(),
-        "opengitdesktop-harness",
+        "branchloom-harness",
     ]);
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);
@@ -1158,12 +1166,16 @@ pub async fn list_harness_models(id: Harness) -> AppResult<Vec<String>> {
     if matches!(id, Harness::Cursor | Harness::Antigravity) {
         return Ok(parse_model_table(&output.stdout));
     }
+    Ok(parse_opencode_models(&output.stdout))
+}
+
+fn parse_opencode_models(stdout: &str) -> Vec<String> {
     static MODEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[^\s/]+/\S+$").unwrap());
-    Ok(lines(&output.stdout)
+    lines(stdout)
         .map(js::trim)
         .filter(|l| MODEL.is_match(l))
         .map(str::to_string)
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]
@@ -1245,6 +1257,26 @@ mod tests {
         );
         assert_eq!(parse_claude_code_output(""), None);
         assert_eq!(parse_claude_code_output("Error: not logged in"), None);
+    }
+
+    #[test]
+    fn opencode_models_only_include_qualified_ids() {
+        assert_eq!(
+            parse_opencode_models("Loading models...\n vendor/model \r\ninvalid/\na/b/c"),
+            strings(&["vendor/model", "a/b/c"])
+        );
+    }
+
+    #[test]
+    fn opencode_preserves_approval_and_only_passes_an_explicit_model() {
+        let config: Value = serde_json::from_str(&opencode_config("prompt.txt")).unwrap();
+        assert_eq!(config["agent"][OPENCODE_AGENT]["permission"], json!({"*": "ask"}));
+        let args = opencode_args("");
+        assert!(args.windows(2).any(|pair| pair == ["--title", "branchloom"]));
+        assert!(args.windows(2).any(|pair| pair == ["--agent", "branchloom"]));
+        assert!(args.contains(&"--standalone".to_string()));
+        assert!(!args.contains(&"-m".to_string()));
+        assert!(opencode_args("vendor/model").ends_with(&strings(&["-m", "vendor/model"])));
     }
 
     #[test]

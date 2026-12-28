@@ -22,6 +22,7 @@ function ModelPicker({ disabled }: { disabled?: boolean }): JSX.Element | null {
   const isBusy = useAiStore((s) => s.isBusy)
   const loadModels = useAiStore((s) => s.loadModels)
   const saveSettings = useAiStore((s) => s.saveSettings)
+  const [modelError, setModelError] = useState<string | null>(null)
   const ui = useAiUi()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -44,7 +45,8 @@ function ModelPicker({ disabled }: { disabled?: boolean }): JSX.Element | null {
 
   function toggle(): void {
     // saveSettings empties the list, so an empty one is always stale (or never loaded).
-    if (!open && models.length === 0) void loadModels()
+    if (provider !== 'opencode' && !open && models.length === 0) void loadModels()
+    setModelError(null)
     setSearch('')
     setOpen((o) => !o)
   }
@@ -105,7 +107,12 @@ function ModelPicker({ disabled }: { disabled?: boolean }): JSX.Element | null {
             <p className="flex-1 text-body font-semibold text-primary-text">{ui.chatModel}</p>
             <button
               type="button"
-              onClick={() => void loadModels()}
+              onClick={async () => {
+                setModelError(null)
+                await loadModels()
+                const result = useAiStore.getState()
+                setModelError(result.error ?? (result.models.length ? null : ui.chatModelEmpty))
+              }}
               disabled={isBusy}
               className="hit-area effort-reset shrink-0 rounded-sm p-0.5 text-tertiary-text hover:text-primary-text disabled:opacity-40"
               aria-label={ui.chatModelReload}
@@ -115,6 +122,9 @@ function ModelPicker({ disabled }: { disabled?: boolean }): JSX.Element | null {
             </button>
           </div>
 
+          {provider === 'opencode' && modelError && (
+            <p role="alert" className="break-words px-1.5 pb-2 text-caption text-secondary-text">{modelError}</p>
+          )}
           {withSearch && (
             <label className="field mb-1.5 flex h-[32px] items-center gap-2 py-0">
               <Search size={13} className="shrink-0 text-tertiary-text" aria-hidden />

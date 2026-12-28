@@ -28,7 +28,7 @@ export type HarnessId = DetectedHarness['id']
 export const HARNESS_NAMES: Record<HarnessId, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
-  opencode: 'opencode',
+  opencode: 'OpenCode',
   cursor: 'Cursor',
   copilot: 'GitHub Copilot',
   antigravity: 'Antigravity'

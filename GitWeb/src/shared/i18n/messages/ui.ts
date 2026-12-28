@@ -238,4 +238,83 @@ const es: M = {
   reloadUi: 'Recargar interfaz'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  folderName: '文件夹名称',
+  renameFolder: '重命名文件夹',
+  renameFolderAria: (name) => `重命名文件夹 ${name}`,
+  deleteFolder: '删除文件夹（其中的仓库会移回“未归类”）',
+  deleteFolderAria: (name) => `删除文件夹 ${name}`,
+  dropReposHere: '将仓库拖到这里。',
+
+  prMergedInto: (n, base) => `PR #${n} 已合并到 ${base}`,
+  nextSteps: '建议接下来执行以下操作：',
+  dismissNextSteps: '关闭后续操作建议',
+  pullFailed: 'git pull 失败。',
+  updateBase: (base) => `更新 ${base}`,
+  switchAndUpdate: (base) => `切换到 ${base} 并更新`,
+  switchBeforeDelete: (head) => `删除“${head}”前，请先切换到其他分支。`,
+  branchDeleted: (head) => `已删除“${head}”`,
+  deleteBranch: (head) => `删除分支“${head}”`,
+  goToBaseFirst: (base) => `请先切换到 ${base}，再删除该分支。`,
+  deleteMergedTitle: '删除已合并的分支？',
+  deleteMergedMessage: (head, alsoLocal, base, n) =>
+    `要从远程仓库（origin）${alsoLocal ? '和本地仓库' : ''}删除分支“${head}”吗？该分支的内容已通过 PR #${n} 合并到 ${base}。`,
+  delete: '删除',
+
+  discardChanges: '丢弃更改',
+  ignoreFolder: '忽略文件夹（添加到 .gitignore）',
+  ignoreFile: '忽略文件（添加到 .gitignore）',
+  ignoreExtension: (ext) => `忽略所有 ${ext} 文件（添加到 .gitignore）`,
+  copyFullPath: '复制文件路径',
+  copyRelativePath: '复制相对路径',
+  showInExplorer: '在文件资源管理器中显示',
+  openDefault: '使用默认程序打开',
+
+  commentLine: (line) => `评论第 ${line} 行`,
+  stageHunk: '暂存此区块',
+  discardHunk: '丢弃此区块',
+  unstageHunk: '取消暂存此区块',
+  selectFileForDiff: '选择文件以查看差异。',
+  selectFileForDiffHint: '点击旁边列表中的文件，或将焦点移至列表后用 ↑↓ 键选择。',
+  discardHunkConfirm: '要丢弃工作树中此区块的更改吗？',
+  discard: '丢弃',
+
+  conflictsIn: (n) => (n === 1 ? '以下文件中有 1 处冲突：' : `以下文件中有 ${n} 处冲突：`),
+  ours: '我方版本',
+  theirs: '对方版本',
+  useOurs: '使用我方版本',
+  useTheirs: '使用对方版本',
+  keepBoth: '保留双方版本',
+  saveResolved: '保存并标记为已解决',
+  wholeFileConflictTitle: '以下文件存在冲突，但没有可选的文本区块：',
+  wholeFileConflictHint:
+    '文件可能是二进制文件，已被一方删除，或冲突标记已手动移除，因此无法逐块选择。请选择要保留的完整文件版本。',
+  rebaseSidesHint: '变基时，“我方版本”指目标分支的版本，“对方版本”指正在重放的你自己的提交。',
+  keepOursFile: '保留我方版本',
+  keepTheirsFile: '保留对方版本',
+  deleteLikeOurs: '按我方版本删除文件',
+  deleteLikeTheirs: '按对方版本删除文件',
+
+  searchPlaceholder: '搜索…',
+  searchOption: '搜索选项',
+  selectPlaceholder: '选择…',
+  noResults: '没有结果。',
+
+  previousPage: '上一页',
+  pageOf: (page, count) => `第 ${page} 页，共 ${count} 页`,
+  nextPage: '下一页',
+
+  reposFound: (n) => `找到 ${n} 个仓库`,
+  pickRepos: '选择要添加到最近打开列表的仓库。',
+  deselectAll: '取消全选',
+  selectAll: '全选',
+  add: (n) => (n > 0 ? `添加 ${n} 个仓库` : '添加'),
+
+  applying: '正在应用…',
+
+  crashTitle: '界面出现问题',
+  crashMessage: '仓库和设置均未受影响。请重新加载界面以继续。',
+  reloadUi: '重新加载界面'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

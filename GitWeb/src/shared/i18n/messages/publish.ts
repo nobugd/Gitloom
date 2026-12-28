@@ -146,4 +146,50 @@ const es: M = {
     `Repositorio ${fullName} creado en GitHub (${url}), configurado como origin, y la rama ${branch} se envió con upstream.`
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  createTitle: '创建仓库',
+  createLead: '在本机文件夹中新建 Git 仓库。',
+  folder: '文件夹',
+  chooseFolder: '选择文件夹',
+  noFolder: '尚未选择文件夹',
+  initialCommit: '创建首次提交',
+  initialCommitHint: '提交文件夹中的文件。如果文件夹为空，将创建 README.md。',
+  alsoPublish: '同时在 GitHub 上创建仓库',
+  alsoPublishHint: '本地仓库创建完成后，将打开“发布到 GitHub”，以便创建远程仓库并推送。',
+  createAction: '创建',
+  topBarLabel: '发布到 GitHub',
+  topBarHint: '创建仓库并推送',
+  title: '发布到 GitHub',
+  lead: (branch) => `将在 GitHub 上创建仓库，将其设为 origin，然后推送 ${branch} 分支。`,
+  name: '名称',
+  nameHint: '可使用字母、数字、点号、连字符和下划线。空格会替换为“-”。',
+  description: '描述（可选）',
+  owner: '所有者',
+  ownerYou: (login) => `${login}（你）`,
+  visibility: '可见性',
+  private: '私有',
+  privateHint: '仅你和受邀者可见。',
+  public: '公开',
+  publicHint: '互联网上的任何人都能看到。',
+  publish: '发布',
+  publishing: '正在发布…',
+  signInLead: '请登录 GitHub，以便在你的账户下创建仓库。',
+  signIn: '登录 GitHub',
+  checking: '正在检查提交历史…',
+  historyBlocked:
+    '本地历史中含有敏感文件。发布时会推送所有提交，包括含有这些文件的提交。请先撤销相关提交，再发布。',
+  historyWarn: '本地历史中可能含有敏感文件。发布时会推送所有提交，包括含有这些文件的提交。',
+  acknowledge: '我已了解风险，继续发布',
+  doneTitle: '已发布到 GitHub',
+  doneLead: (fullName, branch) => `已创建 ${fullName} 并推送 ${branch} 分支。`,
+  open: '在 GitHub 上打开',
+  close: '关闭',
+  aiHeadline: (fullName) => `将 ${fullName} 发布到 GitHub`,
+  aiBranch: '已推送的分支',
+  aiNotSignedIn: '应用内尚未登录 GitHub。请让用户前往“设置 → 常规”登录 GitHub 后重试。',
+  aiHistoryWarn: (list) => `发布会推送完整历史，其中可能含有敏感文件（${list}）。请检查后再批准。`,
+  aiHistoryBlocked: (list) => `安全检查已阻止发布。本地历史中含有 ${list}，发布会推送相关提交。请向用户说明，必须先撤销含有这些文件的提交才能发布。切勿复述任何密钥或其他机密值。`,
+  aiPublished: (fullName, url, branch) => `已在 GitHub 上创建仓库 ${fullName}（${url}）并将其设为 origin，已推送 ${branch} 分支并设置上游分支。`
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

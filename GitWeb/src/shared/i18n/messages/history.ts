@@ -105,4 +105,38 @@ const es: M = {
   selectCommit: 'Selecciona un commit.'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  title: '历史记录',
+  noCommits: '未找到提交。',
+  searchPlaceholder: '搜索提交信息、作者或哈希值',
+  search: '搜索历史记录',
+  backToCommits: '返回提交列表',
+  commits: '提交',
+  copyHashTitle: '复制完整的提交哈希值',
+  copied: '已复制',
+  copyHash: '复制哈希值',
+  branchHereTitle: '以此提交为起点创建分支',
+  branchHere: '从这里新建分支',
+  revertTitle: '创建一次新提交，撤销此次提交的更改',
+  revert: '还原提交',
+  changedFiles: '已更改的文件',
+  noChangedFiles:
+    '与上一次提交相比，文件没有变化。合并时保留当前分支的版本就可能出现这种情况。',
+  fileHistoryTitle: (path) => `${path} 的历史记录`,
+  fileHistoryAria: (path) => `只显示 ${path} 的历史记录`,
+  resizeFiles: '调整文件列表大小',
+  branchFromTitle: '从此提交新建分支',
+  branchFromMessage: (hash) => `新分支将从 ${hash} 开始，创建后会自动切换到该分支。`,
+  branchName: '分支名称',
+  createBranch: '创建分支',
+  revertDialogTitle: '还原提交？',
+  revertDialogMessage: (summary, hash) => `将创建一次新提交来撤销“${summary}”（${hash}）的更改。此操作保留原有历史，即使该提交已推送到远程仓库，也可以安全还原。`,
+  revertConfirm: '还原',
+  stopWorkTitle: '停止当前任务？',
+  stopWorkMessage: '正在进行一项分析。要停止分析并查看这次提交，还是等待分析完成？',
+  stopAndStart: '停止并开始新分析',
+  letFinish: '等待完成',
+  selectCommit: '请选择一次提交。'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

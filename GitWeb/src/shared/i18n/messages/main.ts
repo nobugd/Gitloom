@@ -231,7 +231,7 @@ const ptBR = {
   updater: {
     releasesUnavailable: (repo: string) =>
       `Não foi possível consultar as releases de ${repo}. Verifique sua conexão e tente de novo.`,
-    onlyInstalled: 'Atualizações automáticas só funcionam na versão instalada.'
+    onlyInstalled: 'As atualizações automáticas estão desativadas nesta versão.'
   }
 }
 
@@ -460,7 +460,7 @@ const en: MainMessages = {
   updater: {
     releasesUnavailable: (repo) =>
       `Could not read the releases of ${repo}. Check your connection and try again.`,
-    onlyInstalled: 'Automatic updates only work in the installed version.'
+    onlyInstalled: 'Automatic updates are disabled in this build.'
   }
 }
 
@@ -688,8 +688,212 @@ const es: MainMessages = {
   updater: {
     releasesUnavailable: (repo) =>
       `No se pudieron consultar las releases de ${repo}. Revisa tu conexión e inténtalo de nuevo.`,
-    onlyInstalled: 'Las actualizaciones automáticas solo funcionan en la versión instalada.'
+    onlyInstalled: 'Las actualizaciones automáticas están desactivadas en esta versión.'
   }
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: MainMessages = {
+  sentences: (first, second) => `${first}${second}`,
+  git: {
+    sensitiveBlocked: (paths) =>
+      `已阻止提交。${paths} 中可能包含敏感文件（如密码、密钥或令牌）。请将这些文件移出本次提交，或在“设置 › 安全”中改为“警告”。`,
+    cloneUrlStartsWithDash: '仓库 URL 无效，不能以“-”开头。',
+    cloneUrlNotAllowed:
+      'URL 无效。请使用 https://、ssh://、git@host:owner/repo 或本地路径。不支持“ext::”等传输方式。',
+    optionLabel: {
+      baseBranch: '基准分支',
+      sourceBranch: '源分支',
+      remoteBranch: '远程分支',
+      branchName: '分支名',
+      remoteName: '远程仓库名',
+      newBranchName: '新分支名'
+    },
+    optionLikeValue: (label) => `${label}无效，不能以“-”开头。`,
+    upstreamMissing: '此仓库尚未配置 upstream 远程仓库（派生仓库的原始仓库），或尚未从中抓取数据。',
+    upstreamNoLocalBranch: (branch) => `本地没有 ${branch} 分支来接收原始仓库的更新。请从 upstream/${branch} 创建该分支。`,
+    upstreamDiverged: (branch, ahead, behind) =>
+      `你的 ${branch} 分支有 ${ahead} 个原始仓库没有的提交，原始仓库也有 ${behind} 个新提交。为便于你先查看差异，应用未自动合并。请在历史记录或分支菜单中将 upstream/${branch} 合并到你的 ${branch} 分支。`,
+    gitNotFound: '找不到 Git。请确认已安装 Git，然后重新打开应用。',
+    folderMissing: (path) => `文件夹“${path}”已不存在，可能已被移动、重命名或删除。`,
+    labels: {
+      commitRef: '提交引用',
+      stashRef: '贮藏引用',
+      ref: '引用',
+      defaultBranch: '默认分支',
+      branchName: '分支名'
+    },
+    undoParentUnavailable: '无法撤销提交。此仓库缺少上一个提交，可能是因为使用了浅克隆或历史记录已被截断。',
+    noRemote: '此仓库尚未配置远程仓库。',
+    fetchFailed: '从远程仓库抓取失败。',
+    noDefaultBranchDetected: '无法确定远程仓库的默认分支。',
+    baseBranchNotFound: (branch) => `在本地和 origin 上均未找到基准分支“${branch}”。`,
+    protectedBranch: (branch) => `“${branch}”是受保护的分支，Gitin 在任何情况下都不能删除它。`,
+    notALocalBranch: (branch) => `“${branch}”不是此仓库的本地分支。`,
+    cannotDeleteCurrent: (branch) => `“${branch}”是当前分支，请先切换到其他分支再删除它。`,
+    branchNotIntegrated: (branch, ahead, base) => `“${branch}”有 ${ahead} 个提交尚未合入 ${base}，未删除该分支。`,
+    deleteBranchFailed: (branch) => `删除“${branch}”失败。`,
+    branchMovedSinceCheck: (branch) => `检查后“${branch}”又有了新提交。请重新尝试删除以查看最新状态。`,
+    behindDefault: (count, branch) => `落后 origin/${branch} 共 ${count} 个提交。`,
+    noLocalDefaultToAdvance: (branch) =>
+      `本地没有可快进的“${branch}”分支。请打开仓库并检出该分支，或在当前分支上拉取。`,
+    localDefaultDivergedDetail: (branch, ahead, behind) =>
+      `本地分支“${branch}”已与远程分支分叉。本地独有 ${ahead} 个提交，远程独有 ${behind} 个提交。`,
+    upToDateWith: (branch) => `已与 origin/${branch} 同步。`,
+    noDefaultBranch: '远程仓库没有默认分支。',
+    noLocalBranch: (branch) => `本地没有“${branch}”分支。`,
+    compareFailed: (branch) => `无法与 origin/${branch} 比较。`,
+    alreadyUpToDate: (branch) => `“${branch}”已是最新。`,
+    localDefaultDiverged: (branch, ahead) => `本地分支“${branch}”已与远程分支分叉（本地独有 ${ahead} 个提交）。`,
+    uncommittedChanges: (count) => `本地有 ${count} 项未提交的更改。`,
+    pullFfOnlyFailed: '执行 git pull --ff-only 失败。',
+    commitsPulled: (count, branch) => `已将 ${count} 个提交拉取到“${branch}”。`,
+    advanceFailed: (branch) => `快进“${branch}”失败。`,
+    detachedHead: 'HEAD 分离状态',
+    advancedWhileOnOther: (branch, count, current) => `“${branch}”已快进 ${count} 个提交，你仍在“${current}”上。`,
+    divergedMergeFailed: '本地分支已与远程分支分叉，合并失败。请解决冲突后重试。',
+    divergedRebaseFailed: '本地分支已与远程分支分叉，变基失败。请解决冲突后重试。',
+    historyRewritten: '你通过撤销或修补上次提交改写了已推送的提交。发布时需要强制推送，这会替换远程仓库中被改写的提交。',
+    patchNotUtf8: '此差异块所在的文件未使用 UTF-8 编码，应用该差异块会导致带重音符号的字符乱码。请暂存或丢弃整个文件的更改。',
+    fileNotUtf8: (path) => `“${path}”未使用 UTF-8 编码，在此写入会导致带重音符号的字符乱码。请用其他程序编辑，或在解决冲突时完整保留一方的版本。`,
+    operationBlocksSync: '正在执行合并、变基、拣选或还原操作，且远程仓库有新提交。请先完成或中止当前操作再同步。',
+    rebaseWouldOverwrite: (path) => `工作区中的“${path}”尚未跟踪，但待整理的提交包含该路径。继续变基会覆盖并删除此文件。请将其移到仓库外再重试。`,
+    noCommitsYet: '此仓库还没有提交。',
+    lastCommitChanged: '自你批准操作后，上次提交已发生变化。请重新请求以查看当前提交。',
+    commitTargetChanged: '生成确认卡片后，仓库发生了变化（切换分支、拉取、新增提交或编辑文件）。未提交或暂存任何更改。请重新请求提交以查看最新状态。',
+    mergeInProgress: '正在合并。请先完成或中止合并，再撤销提交。',
+    noOperationInProgress: '当前没有可中止的合并、变基、拣选或还原操作。',
+    stashMoved: (ref) => `未执行任何操作。期间有贮藏被创建或移除，${ref} 已不再指向所选贮藏。请检查列表后重试。`,
+    nothingToContinue: '当前没有可继续的变基、拣选或还原操作。要完成合并，请创建提交。',
+    skipNotEmpty: '操作暂停处的提交仍含有更改，跳过会丢失这些更改。请选择“继续”。',
+    notConflicted: (path) => `“${path}”没有冲突。`,
+    lastCommitPublished: '上次提交已推送到远程仓库。撤销后需要强制推送，此步骤须手动执行，Gitin 无法在聊天中代为操作。',
+    agentReadGitDir: (path) => `“${path}”位于 .git/ 中。该目录包含凭据和内部状态，AI 无权读取。`,
+    agentReadSensitive: (path) => `根据“设置 › 安全”中的敏感文件检查，${path} 可能包含机密信息，其内容不会发送给 AI。`,
+    agentReadIgnored: (path) => `“${path}”已被 .gitignore 忽略。此类文件常含机密信息，AI 无权读取。`,
+    agentReadBinary: (path) => `“${path}”似乎是二进制文件，无法作为文本读取。`,
+    agentReadTooLarge: (path, megabytes) => `“${path}”超过 ${megabytes} MB，文件过大，AI 无法读取。`,
+    gitignorePatternExists: '.gitignore 中已有此匹配规则。',
+    gitignorePatternMultiline: '.gitignore 匹配规则无效，不能包含换行符。',
+    invalidValue: (value) => `无效值：“${value}”。`,
+    gitignoreAdded: (patterns) => `已添加到 .gitignore：${patterns}`,
+    stopTrackingFailed: '停止跟踪文件失败。',
+    caseCollisionConflicted: (path) => `“${path}”有合并冲突。请先解决冲突，再选择保留一个文件名。`,
+    caseCollisionGone: (path) => `Git 已不再同时跟踪“${path}”和另一个仅大小写不同的文件名。请刷新后查看。`,
+    caseCollisionNoDiskFile: (path) => `磁盘上不存在“${path}”，没有可保留的磁盘内容。`,
+    caseCollisionTrashFailed: (path) => `无法将“${path}”移到回收站，且其中有未保存到任何版本的更改。未从磁盘删除任何内容。`,
+    tagNameInvalid: (name) => `标签名无效：“${name}”。`,
+    tagExists: (name) => `标签“${name}”已存在。`,
+    tagMissing: (name) => `此仓库中不存在标签“${name}”。`,
+    rebaseHeadChanged: '生成变基计划后，分支已发生变化。请重新打开计划以查看当前提交。',
+    rebaseBlocked: (reason) => `目前无法通过变基整理提交：${reason}`,
+    rebasePlanMismatch: '变基计划与此分支的本地提交不符。请重新生成计划。',
+    rebaseStepFailed: (summary, detail) =>
+      `变基在“${summary}”处停止并已回滚，分支已恢复原状。Git 返回：${detail}`,
+    rebaseBlockReason: {
+      detached: '未检出任何分支（HEAD 处于分离状态）。',
+      dirty: '有未提交的更改。请先提交或贮藏。',
+      operationInProgress: '正在执行合并、变基或拣选操作。',
+      merges: '本地提交中包含合并提交。',
+      root: '本地提交包含仓库的首次提交。',
+      tooFew: '至少需要 2 个尚未推送的提交。',
+      tooMany: '本地提交过多（超过 100 个）。'
+    }
+  },
+  secrets: {
+    encryptionUnavailable: '此设备无法使用操作系统提供的机密信息加密功能。',
+    decryptFailed: (key, reason) => `无法解密机密信息“${key}”：${reason}`,
+    storeCorrupt: (path) => `机密信息存储文件已损坏，已保留原文件：${path}`
+  },
+  paths: {
+    outsideRepo: (path) => `路径“${path}”超出了仓库根目录的范围。`,
+    insideGitDir: (path) => `“${path}”位于 .git/ 中，应用不会在此读取或修改该目录的内部文件。`,
+    gitTimedOut: (command, seconds) => `git ${command} 执行超时（${seconds} 秒）。`
+  },
+  shell: {
+    fileNotFound: (path) => `找不到文件：${path}`
+  },
+  network: {
+    cancelled: '请求已取消。',
+    where: (origin) => `（${origin}）`,
+    localHint: '即使端口已开放，AI 进程也可能未响应 HTTP 请求。请重启本地服务器并检查设置中的 URL。',
+    remoteHint: '请检查网络连接、代理或会检查 HTTPS 流量的杀毒软件。',
+    connectionReset: (where, hint) => `连接${where}已关闭（连接被重置）。${hint}`,
+    dnsFailed: (where) => `无法解析地址${where}。请检查网络连接和 DNS。`,
+    timedOut: (where) => `连接${where}超时。请重试。`,
+    refused: (where) => `服务器${where}拒绝连接。请确认服务正在运行，并检查设置中的 URL。`,
+    certificate: (where) => `HTTPS 证书验证失败${where}。代理或杀毒软件可能拦截了连接。`,
+    failedWithCause: (where, cause, hint) => `网络故障${where}（${cause}）。${hint}`,
+    requestTimedOut: (origin, seconds) => `发往 ${origin} 的请求已超过 ${seconds} 秒的时限。`,
+    bodyTooLarge: (origin, megabytes) => `来自 ${origin} 的响应超过 ${megabytes} MB，已停止接收。`
+  },
+  ai: {
+    protectedBranchBlocked: (branch) =>
+      `AI 规则（设置 › AI 操作）已将 ${branch} 设为受保护分支。Gitin 无法在此分支上提交、推送、改写提交或将其他分支合入此分支。请先创建并切换到其他分支。`,
+    protectedBranchDeleteBlocked: (branches) =>
+      `以下分支受 AI 规则（设置 › AI 操作）保护，Gitin 无法删除：${branches}。请从列表中移除这些分支。`,
+    sensitiveOmitted: '[枝序 Branchloom 已省略敏感内容]',
+    localBaseUrlRequired: '请在 AI 设置中填写本地服务提供商的基础 URL。',
+    invalidBaseUrl: (url) => `基础 URL“${url}”无效。请在 AI 设置中使用 http:// 或 https:// 地址。`,
+    listModelsFailed: (status) => `无法获取模型列表（HTTP ${status}）。`,
+    harnessNotFound: (name) => `此设备上找不到 ${name}。请安装该工具，或在 AI 设置中选择其他服务提供商。`,
+    harnessFailed: (name, exitCode, detail) =>
+      `${name} 异常退出${exitCode === null ? '' : `（退出码 ${exitCode}）`}${detail ? `：${detail}` : '。'}`,
+    harnessInvalidModel: '模型名称无效，不能以“-”开头。',
+    harnessUnsafeDir: (dir) => `文件夹 ${dir} 属于其他用户，或其他用户有权读取。请删除该文件夹后重试。`,
+    harnessNoNativeTools: '本地运行工具不支持原生工具调用，请使用文本协议。',
+    harnessToolDenied: (name, actions) =>
+      `${name} 尝试调用自身的工具（${actions}），操作被阻止，未返回答复。请重试或更换模型。`
+  },
+  publish: {
+    hasRemote: '此仓库已有远程仓库（origin）。请使用“发布分支”进行推送。',
+    initialCommitMessage: '初始提交',
+    noCommits: '请先创建首次提交再发布。仓库还没有可推送的提交。',
+    noBranch: '未检出任何分支（HEAD 处于分离状态）。请先切换到一个分支再发布。',
+    invalidName: '仓库名无效。只能使用字母、数字、“.”、“-”或“_”。',
+    blocked: (paths) => `已阻止发布。本地历史记录的 ${paths} 中可能包含敏感文件。发布会推送所有提交，包括含有这些文件的提交。`,
+    pushFailed: (url, reason) => `已创建仓库 ${url} 并将其设为 origin，但推送失败：${reason} 请使用“发布分支”重试。`
+  },
+  identity: {
+    invalidName: '姓名无效，不能包含 < 或 >。',
+    invalidEmail: (email) => `电子邮箱地址无效：“${email}”。`,
+    invalidProfile: '身份配置不完整。每份配置都需要有效的姓名和电子邮箱地址。',
+    profileNotFound: '该身份配置已不存在。请打开“设置 › 身份”检查配置。'
+  },
+  diagnostics: {
+    unknownFix: '该修复方案不存在。'
+  },
+  github: {
+    notAuthenticated: (host) => `尚未登录 ${host}。请使用 GitHub 登录后重试。`,
+    requestRejected: (status) => `GitHub 拒绝了请求（${status}）。`,
+    checkRunsTruncated: (shown, total) => `仅读取了前 ${shown} 条检查运行记录，共 ${total} 条`,
+    statusesTruncated: (shown, total) => `仅读取了前 ${shown} 条提交状态，共 ${total} 条`,
+    listTooLong: (count) => `GitHub 列表超过 ${count} 项，已超出应用单次读取上限。`,
+    issueIsPullRequest: (number) => `#${number} 是拉取请求，不是议题。请使用拉取请求工具。`,
+    ciLogGone: '此作业的日志已不可用（GitHub 会删除旧日志）。',
+    workflowYamlError: (reason) => `YAML 无效：${reason}。`,
+    workflowNotMapping: '工作流格式无效。文件应以 name:、on: 和 jobs: 等键开头。',
+    workflowNoTrigger: '缺少工作流触发条件。请在 on: 中指定 push 或 workflow_dispatch 等事件。',
+    workflowNoJobs: '未在 jobs: 中指定工作流要执行的作业。',
+    invitationGone: '此邀请已不可用，可能已取消或过期。请刷新列表。',
+    collaboratorNotFound: (username) => `GitHub 找不到 ${username}，或你的账号无权管理此仓库。`,
+    collaboratorsForbidden: (reason) =>
+      `组织不允许当前登录身份读取协作者列表。请让组织管理员批准此应用。如果使用令牌登录，请检查令牌权限。（${reason}）`,
+    tokenRequired: '请输入令牌。',
+    invalidCommit: (sha) => `提交无效：“${sha}”。`,
+    invalidLogin: (login) => `GitHub 用户名无效：“${login}”。`,
+    invalidHost: (host) => `GitHub 主机名无效：“${host}”。请仅填写主机名，如 github.com 或 github.company.com。`,
+    deviceFlowGithubOnly: '只有 github.com 支持 OAuth 设备授权流程。使用 GitHub Enterprise 时，请使用个人访问令牌。',
+    deviceFlowStartFailed: (status) => `启动 OAuth 登录时，GitHub 返回了 ${status}。`,
+    deviceFlowPollFailed: (status, detail) => `检查令牌时，GitHub 返回了 ${status}${detail ? `：${detail}` : ''}。`,
+    loginExpired: '登录已过期。请重新登录。',
+    unknownError: '未知的 GitHub 错误。',
+    forkSourceNotFound: (name) => `GitHub 找不到 ${name}，或你的账号无权查看该仓库。`,
+    forkNotReady: (url) => `已创建派生仓库（${url}），GitHub 仍在复制仓库内容。请稍后从 GitHub 选项卡克隆。`
+  },
+  updater: {
+    releasesUnavailable: (repo) => `无法获取 ${repo} 的发布版本。请检查网络连接后重试。`,
+    onlyInstalled: '本版本暂未启用自动更新。'
+  }
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

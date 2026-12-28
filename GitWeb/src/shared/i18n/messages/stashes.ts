@@ -94,4 +94,34 @@ const es: M = {
   dropDialogMessage: (ref) => `¿Descartar "${ref}" definitivamente? Esto no se puede deshacer.`
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  newStash: '新建贮藏',
+  askAiTitle: '询问 Gitin 如何安全使用贮藏',
+  aiNotConfigured: '请先配置 Gitin 以获取帮助',
+  askAiAria: '向 Gitin 咨询贮藏操作',
+  aiTopic: '贮藏以及“应用”“恢复并移除”和“丢弃”的用法',
+  aiTopicStash: (ref, message) => `贮藏 ${ref}（“${message}”），以及如何在“应用”和“恢复并移除”之间选择`,
+  messagePlaceholder: '贮藏说明（可选）',
+  messageLabel: '贮藏说明',
+  stashChanges: '贮藏当前更改',
+  noChanges: '没有可贮藏的更改。',
+  previewTitle: '查看此贮藏的内容',
+  askAiStashTitle: '请 Gitin 指导如何处理此贮藏',
+  askAiStashAria: (ref) => `请 Gitin 指导如何处理 ${ref}`,
+  applyTitle: '应用并保留此贮藏',
+  apply: '应用',
+  popTitle: '恢复更改并移除此贮藏',
+  popAria: (ref) => `恢复并移除贮藏 ${ref}`,
+  pop: '恢复并移除',
+  drop: '丢弃',
+  dropAria: (ref) => `丢弃贮藏 ${ref}`,
+  loadingContent: '正在加载内容…',
+  noTextDiff: '此贮藏没有可显示的文本差异。',
+  empty: '暂无贮藏。',
+  popDialogTitle: '恢复并移除贮藏？',
+  popDialogMessage: (ref) => `要将“${ref}”恢复到工作区并删除这条贮藏记录吗？如果发生冲突，贮藏可能会保留。`,
+  dropDialogTitle: '丢弃贮藏？',
+  dropDialogMessage: (ref) => `要永久丢弃“${ref}”吗？此操作无法撤销。`
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

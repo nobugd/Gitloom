@@ -64,6 +64,7 @@ const AI_DEFAULTS: AiSettings = {
 
 let appSettings: AppSettings = {
   ...DEFAULT_APP_SETTINGS,
+  language: 'zh-CN',
   lastRepositoryPath: DEMO_PATH,
   cloneBaseFolders: ['C:\\Demo']
 }

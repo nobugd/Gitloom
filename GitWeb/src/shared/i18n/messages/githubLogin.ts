@@ -51,4 +51,21 @@ const es: M = {
   continueGithub: 'Continuar con GitHub'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  denied: 'GitHub 授权被拒绝。',
+  expired: '验证码已过期，请重试。',
+  cancelled: '已取消登录。',
+  failed: '使用 GitHub 登录失败。',
+  title: '使用 GitHub 登录',
+  visit: '访问',
+  enterCode: '并输入验证码：',
+  waiting: '正在等待授权…',
+  tryAgain: '重试',
+  scopesIntro: 'GitHub 将请求以下权限：',
+  scopeRepo: '允许读写你的公开和私有仓库；',
+  scopeWorkflow: 'GitHub 要求授予此权限，才能推送修改了以下目录中文件的提交：',
+  tokenStorage: '令牌只保存在本机的系统钥匙串中。',
+  continueGithub: '继续使用 GitHub 登录'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

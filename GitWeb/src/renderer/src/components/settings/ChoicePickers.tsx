@@ -90,7 +90,7 @@ export function ThemePicker({
   )
 }
 
-const LANGUAGE_SAMPLES: Record<string, string> = { 'pt-BR': 'Olá', en: 'Hello', es: 'Hola' }
+const LANGUAGE_SAMPLES: Record<string, string> = { 'pt-BR': 'Olá', en: 'Hello', es: 'Hola', 'zh-CN': '你好' }
 
 /** withSystem adds the "follow the OS" tile Settings offers; the welcome screen asks for a language. */
 export function LanguagePicker({
@@ -111,7 +111,7 @@ export function LanguagePicker({
     <div
       role="radiogroup"
       aria-label={tAll.languageAria}
-      className={`grid grid-cols-2 gap-3 ${withSystem ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}
+      className={withSystem ? 'grid grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-3' : 'grid grid-cols-2 gap-3 sm:grid-cols-4'}
     >
       {options.map((option) => (
         <button

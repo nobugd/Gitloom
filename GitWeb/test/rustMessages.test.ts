@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { getMessages, type Locale } from '../src/shared/i18n'
+import { getMessages, SUPPORTED_LOCALES } from '../src/shared/i18n'
 
 // The Rust backend names catalog messages with msg!("path.under.main", args…)
 // and the frontend renders them. A path that does not exist, or a
@@ -56,7 +56,7 @@ describe('messages named by the Rust backend', () => {
     expect(calls.length).toBeGreaterThan(0)
   })
 
-  it.each(['pt-BR', 'en', 'es'] as Locale[])('exist in %s with the arguments they are given', (locale) => {
+  it.each(SUPPORTED_LOCALES)('exist in %s with the arguments they are given', (locale) => {
     const main = getMessages(locale).main as unknown as Record<string, unknown>
     const problems: string[] = []
     for (const { key, arity, file } of calls) {

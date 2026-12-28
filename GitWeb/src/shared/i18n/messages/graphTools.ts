@@ -204,4 +204,69 @@ const es: M = {
   localMarker: '(local, sin enviar)'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  showInHistoryHeadline: (hash) => `在历史记录中显示 ${hash}`,
+  notInGraph: (ref) => `在此仓库的本地分支、远程分支和标签历史中找不到提交“${ref}”。它可能属于某条贮藏，或已被丢弃。`,
+  shownInHistory: (hash, summary) => `已为用户打开历史记录，定位到提交 ${hash}（“${summary}”）并在提交图中高亮显示。`,
+  containedInLine: (names) => `以下分支或标签包含此提交：${names}。`,
+  containedInNone: '目前仅创建此提交的分支包含它，其他分支和标签均未包含。',
+  parentsLine: (parents) => `父提交：${parents}。`,
+
+  fileHistoryHeadline: (path, line) => (line ? `${path} 的第 ${line} 行是怎么写成的？` : `解释 ${path} 的历史`),
+  pathLabel: '文件',
+  lineLabel: '行号',
+  lineOutOfRange: (line, total) => `文件只有 ${total} 行，不存在第 ${line} 行。`,
+  lineHeader: (line, content) => `第 ${line} 行：${content}`,
+  lastChange: (hash, summary, author, date) => `最近一次更改为 ${hash} · “${summary}”（${author}，${date}）。`,
+  uncommittedLine: '此行已修改，尚未提交。',
+  fullMessage: '完整提交信息：',
+  authorsHeader: '文件当前各作者的行数：',
+  timelineHeader: (n) => `最近修改过此文件的 ${n} 次提交：`,
+  insightOpened: '用户现在可以在屏幕上查看此文件的时间线和作者信息。',
+
+  listTagsHeadline: '列出标签',
+  noTags: '此仓库暂无标签。',
+  tagsHeader: (n) => `共 ${n} 个标签，最新的在前：`,
+
+  createTagHeadline: (name, hash) => `在 ${hash} 上创建标签“${name}”`,
+  tagLabel: '标签',
+  messageLabel: '说明',
+  createTagWarning: '标签仅保存在本机，推送后才会发布。',
+  tagCreated: (name, hash) => `已在 ${hash} 上创建标签“${name}”，尚未推送到远程仓库。`,
+  pushTagHeadline: (name) => `将标签“${name}”推送到远程仓库`,
+  pushTagWarning: '使用此远程仓库的所有人都能看到该标签。删除已发布的标签比较麻烦。',
+  tagPushed: (name) => `已将标签“${name}”推送到 origin。`,
+  tagUnknown: (name, list) => `标签“${name}”不存在。本地标签：${list || '（无）'}`,
+  tagInvalid: (name) => `“${name}”不是有效的标签名，请使用类似 v1.2.0 的名称。`,
+  tagTaken: (name) => `标签“${name}”已存在。`,
+
+  releaseHeadline: (from, to) => `收集用于撰写发行说明的提交（${from} → ${to}）`,
+  releaseFromStart: '仓库的首次提交',
+  releaseRangeLabel: '范围',
+  releaseHeader: (n, range) => `${range} 内共 ${n} 次提交：`,
+  releaseInstruction:
+    '请根据此列表用 Markdown 撰写发行说明。标题应包含版本号，正文分为“新增功能”“问题修复”和“其他更改”，略去空章节。每行用面向用户的语言说明一项更改，省略提交哈希值。',
+  releaseEmpty: (range) => `${range} 内没有提交。`,
+  releaseMore: (n) => `…另有 ${n} 次提交未列出。`,
+
+  rebaseHeadline: (before, after) => `将 ${before} 次本地提交整理为 ${after} 次`,
+  rebaseWarning: '仅处理尚未推送的提交。任一步骤失败，分支都会恢复原状。',
+  rebasePlanLabel: '计划',
+  rebaseBlocked: (reason) => `目前无法整理提交，原因是 ${reason}`,
+  rebaseBadLine: (line) => `无法识别变基计划中的这一行：“${line}”。请使用“pick|reword|squash|fixup|drop <hash> [提交信息]”。`,
+  rebaseProblem: {
+    unknown: (hash) => `提交 ${hash} 不在此分支的本地提交中。`,
+    ambiguous: (hash) => `哈希值 ${hash} 对应多个提交，请多输入几位。`,
+    duplicate: (hash) => `提交 ${hash} 在计划中重复出现。`,
+    missing: (hashes) => `计划必须列出所有本地提交。缺少 ${hashes}。`,
+    squashFirst: '保留的第一次提交（最早的一次）不能使用 squash 或 fixup。',
+    nothingKept: '此计划会丢弃所有提交，请至少保留一次。',
+    emptyMessage: (hash) => `对 ${hash} 使用 reword 时须提供新的提交信息。`
+  },
+  localCommitsHeader: '此分支的本地提交，最早的在前：',
+  rebaseDone: (n) => `本地提交已整理完毕，此分支现有 ${n} 次提交尚未推送。`,
+
+  localMarker: '（仅本地，尚未推送）'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -94,13 +94,13 @@ import { getLocale, getT } from '../lib/i18n'
 
 // Same language as the rest of the prompt: small models follow a playbook far
 // better when it doesn't switch language mid-prompt.
-const PR_SKILLS: Record<AiLanguage, string[]> = {
+const PR_SKILLS: Record<Exclude<AiLanguage, 'zh-CN'>, string[]> = {
   'pt-BR': [CREATE_PULL_REQUEST_SKILL_PT, MERGE_PULL_REQUEST_SKILL_PT, REVIEW_PULL_REQUEST_SKILL_PT],
   en: [CREATE_PULL_REQUEST_SKILL_EN, MERGE_PULL_REQUEST_SKILL_EN, REVIEW_PULL_REQUEST_SKILL_EN],
   es: [CREATE_PULL_REQUEST_SKILL_ES, MERGE_PULL_REQUEST_SKILL_ES, REVIEW_PULL_REQUEST_SKILL_ES]
 }
 
-const SCM_SKILLS: Record<AiLanguage, Record<ScmSkillId, string>> = {
+const SCM_SKILLS: Record<Exclude<AiLanguage, 'zh-CN'>, Record<ScmSkillId, string>> = {
   'pt-BR': {
     'git-workflow': GIT_WORKFLOW_SKILL_PT,
     'merge-branch': MERGE_BRANCH_SKILL_PT,
@@ -1158,28 +1158,32 @@ async function requestAssistantTurn(
   // Re-resolved (not just effort flipped) so sampling also switches to the
   // non-thinking set, matching what the settings hint promises for effort off.
   if (reasoningEffortUnsupported.has(key)) config = resolveActiveConfig(activeSettings, 'off')
-  const reasoning = reasoningInstruction(getLocale(), chatEffort)
-  const language = languageInstruction(getLocale())
+  // Keep the same language throughout this turn, even if settings change while Git is running.
+  const locale = getLocale()
+  // Reuse the complete upstream tool playbooks. The response language is set separately.
+  const playbookLocale = locale === 'zh-CN' ? 'en' : locale
+  const reasoning = reasoningInstruction(locale, chatEffort)
+  const language = languageInstruction(locale)
   const includePrSkills = shouldIncludePrSkills(messages)
   const scmSkillIds = selectScmSkills(messages)
-  const scmSkills = scmSkillIds.map((id) => SCM_SKILLS[getLocale()][id])
-  const fileFacts = scmSkillIds.includes('unwanted-file') ? await unwantedFileFacts(messages, getLocale()) : ''
-  const repoFacts = scmSkillIds.includes('publish-repository') ? await publishFacts(getLocale()) : ''
+  const scmSkills = scmSkillIds.map((id) => SCM_SKILLS[playbookLocale][id])
+  const fileFacts = scmSkillIds.includes('unwanted-file') ? await unwantedFileFacts(messages, locale) : ''
+  const repoFacts = scmSkillIds.includes('publish-repository') ? await publishFacts(locale) : ''
   // No request is registered yet, so a Stop meanwhile has nothing to abort.
   if (turn !== activeTurn) return
 
   function buildSystemContent(useNative: boolean): string {
     return [
-      appSystemPrompt(getLocale()),
+      appSystemPrompt(locale),
       language,
       useNative ? TOOL_RULES_SECTION : buildTextualToolsPrompt(TOOL_CATALOG),
-      ...(includePrSkills ? PR_SKILLS[getLocale()] : []),
+      ...(includePrSkills ? PR_SKILLS[playbookLocale] : []),
       ...scmSkills,
       fileFacts,
       repoFacts,
       reasoning,
-      buildRepoContext(getLocale()),
-      personaReminder(getLocale())
+      buildRepoContext(locale),
+      personaReminder(locale)
     ]
       .filter(Boolean)
       .join('\n\n')

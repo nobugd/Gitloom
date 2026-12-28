@@ -133,4 +133,47 @@ const es: M = {
     `Commit bloqueado por la verificación de seguridad (Configuración › Seguridad): ${list}. Sugiere sacar esos archivos del commit — ignore_files para archivos como .env — o quitar el secreto del código. Nunca repitas el valor de un secreto.`
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  kinds: {
+    envFile: '环境变量文件（.env）',
+    privateKeyFile: '私钥文件',
+    sshKey: 'SSH 私钥',
+    keystore: '证书存储区',
+    credentialsFile: '凭据文件',
+    privateKey: '私钥',
+    githubToken: 'GitHub 令牌',
+    gitlabToken: 'GitLab 令牌',
+    awsKey: 'AWS 访问密钥',
+    openaiKey: 'OpenAI API 密钥',
+    anthropicKey: 'Anthropic API 密钥',
+    googleKey: 'Google API 密钥',
+    slackToken: 'Slack 令牌',
+    stripeKey: 'Stripe 密钥',
+    npmToken: 'npm 令牌',
+    genericSecret: '代码中的密码或密钥'
+  },
+  line: (line) => `第 ${line} 行`,
+  warnTitle: '本次提交可能包含敏感信息',
+  blockTitle: '已阻止提交敏感文件',
+  warnLead:
+    '这些文件通常包含密码、密钥或令牌。推送后，所有能访问仓库的人都能看到这些信息，而且很难从历史记录中彻底清除。',
+  blockLead: '安全检查已设为阻止提交。请从本次提交中移除这些文件再继续。',
+  contentTip: '代码中含有令牌。请删除令牌，改为从环境变量中读取。',
+  unstage: '取消暂存',
+  ignore: '添加到 .gitignore',
+  ignorePreview: '将写入 .gitignore 的内容：',
+  codeOnlyUnstaged: (files) =>
+    `${files}：仅取消暂存。这些是代码文件，加入 .gitignore 会导致 Git 忽略它们。`,
+  commitAnyway: '仍然提交',
+  settingsLink: '安全设置',
+  aiCardLead: '助手尝试提交更改，但以下文件可能包含密码、密钥或令牌。',
+  doneUnstaged: '已取消暂存这些文件。请让助手重新提交。',
+  doneIgnored: '已将这些文件添加到 .gitignore 并取消暂存。请让助手重新提交。',
+  more: (count) => `另有 ${count} 项`,
+  aiWarning: (list) => `本次提交可能包含敏感文件：${list}。请核查后再批准。`,
+  scanPartial: '仅完成部分检查。受文件、大小或提交上限影响，部分内容未读取。',
+  aiBlocked: (list) =>
+    `安全检查（设置 › 安全）已阻止提交：${list}。请建议用户从本次提交中移除这些文件（对 .env 等文件使用 ignore_files），或删除代码中的敏感信息。切勿复述敏感信息的具体值。`
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

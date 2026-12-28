@@ -1,5 +1,6 @@
 const ptBR = {
   progressAria: (step: number, total: number) => `Passo ${step} de ${total}`,
+  skipSetup: 'Pular configuração',
   languageTitle: 'Boas-vindas',
   languageHint: 'Em qual idioma prefere usar o app?',
   themeTitle: 'Escolha o visual',
@@ -45,6 +46,7 @@ type M = typeof ptBR
 
 const en: M = {
   progressAria: (step, total) => `Step ${step} of ${total}`,
+  skipSetup: 'Skip setup',
   languageTitle: 'Welcome',
   languageHint: 'Which language would you like to use?',
   themeTitle: 'Pick a look',
@@ -87,6 +89,7 @@ const en: M = {
 
 const es: M = {
   progressAria: (step, total) => `Paso ${step} de ${total}`,
+  skipSetup: 'Omitir configuración',
   languageTitle: 'Bienvenida',
   languageHint: '¿En qué idioma prefieres usar la app?',
   themeTitle: 'Elige el aspecto',
@@ -128,4 +131,47 @@ const es: M = {
   start: 'Empezar'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  progressAria: (step, total) => `第 ${step} 步，共 ${total} 步`,
+  skipSetup: '跳过设置',
+  languageTitle: '欢迎使用枝序 Branchloom',
+  languageHint: '你想使用哪种语言？',
+  themeTitle: '选择外观',
+  themeHint: '以后可以在设置中更改。',
+  folderTitle: '你的仓库存放在哪里？',
+  folderHint: '新克隆的仓库会保存在这里，应用也会查找这里已有的仓库。',
+  choose: '选择…',
+  checking: '正在检查文件夹…',
+  exists: '文件夹已存在',
+  willCreate: '将创建此文件夹',
+  notFolder: '该路径指向文件，请选择文件夹',
+  writable: '可以写入',
+  notWritable: '没有写入权限',
+  isRepository: '这个文件夹本身就是一个仓库，请选择存放各个仓库的上级文件夹',
+  found: (count) => `找到 ${count} 个仓库，将添加到列表中`,
+  empty: '这里还没有仓库，可以克隆第一个仓库了',
+  githubTitle: '使用 GitHub 登录',
+  githubHint: '可选。关联 GitHub 账号后，除了本地 Git 操作，你还可以：',
+  githubPerks: ['克隆和发布仓库', '发起和审查拉取请求', '查看通知'],
+  aiTitle: '连接 AI 助手',
+  aiHint: '助手可以帮你撰写提交说明、审查更改并解答问题。',
+  apiKeyHint: 'OpenAI、Claude 或 OpenRouter',
+  providerAria: '服务提供商',
+  keyPlaceholder: '在此粘贴密钥',
+  keyAria: 'API 密钥',
+  test: '测试',
+  testing: '正在测试…',
+  works: '连接正常',
+  needsModel: '密钥有效，还需在设置中选择模型。',
+  later: '稍后设置',
+  gitinTitle: '认识一下 Gitin',
+  gitinHint: '为你的助手选个造型吧。',
+  doneTitle: '设置完成',
+  doneWithAi: '需要帮助时，点一下角落里的 Gitin 就行。',
+  doneWithoutAi: '你可以随时在设置中启用 AI。',
+  back: '上一步',
+  next: '继续',
+  start: '开始使用'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

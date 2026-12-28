@@ -27,7 +27,7 @@ const ptBR = {
     signInHint: 'Entre para listar e gerenciar Pull Requests dos seus repositórios.',
     signIn: 'Entrar com GitHub',
     revokeHintBefore:
-      'O token foi apagado desta máquina. A autorização do OpenGitDesktop continua ativa na sua conta do GitHub — para removê-la de vez, ',
+      'O token foi apagado desta máquina. A autorização do Branchloom continua ativa na sua conta do GitHub — para removê-la de vez, ',
     revokeHintLink: 'revogue o acesso do aplicativo no GitHub',
     revokeHintAfter: '.'
   },
@@ -35,9 +35,9 @@ const ptBR = {
     heading: 'Commit',
     autoPush: 'Enviar (push) automaticamente após o commit',
     autoPushHint: 'Ao commitar, envia as alterações para o remoto em seguida, sem precisar clicar em "Enviar origin" separadamente.',
-    coAuthor: 'Co-autoria do OpenGitDesktop',
+    coAuthor: 'Crédito ao projeto original OpenGitDesktop',
     coAuthorHint:
-      'Ativado, cada commit feito pelo app leva o OpenGitDesktop como co-autor. Deixe ligado se quiser apoiar o projeto: é assim que ele aparece no histórico dos repositórios onde é usado.',
+      'Quando ativado, cada commit feito pelo Branchloom inclui o projeto original OpenGitDesktop como coautor no histórico do repositório.',
     coAuthorPreview: 'Linha adicionada à mensagem:'
   },
   clone: {
@@ -298,7 +298,7 @@ const ptBR = {
   },
   app: {
     heading: 'Aplicativo',
-    about: 'Sobre o OpenGitDesktop',
+    about: 'Sobre o Branchloom',
     aboutHint: 'Nome, versão e data da build.'
   },
   connectedTo: (host: string) => `Conectado a ${host}`,
@@ -338,7 +338,7 @@ const en: M = {
     signInHint: 'Sign in to list and manage Pull Requests for your repositories.',
     signIn: 'Sign in with GitHub',
     revokeHintBefore:
-      'The token was deleted from this machine. OpenGitDesktop’s authorization is still active on your GitHub account — to remove it for good, ',
+      'The token was deleted from this machine. Branchloom’s authorization is still active on your GitHub account — to remove it for good, ',
     revokeHintLink: 'revoke the app’s access on GitHub',
     revokeHintAfter: '.'
   },
@@ -346,9 +346,9 @@ const en: M = {
     heading: 'Commit',
     autoPush: 'Push automatically after committing',
     autoPushHint: 'After committing, pushes the changes to the remote right away, without clicking "Push origin" separately.',
-    coAuthor: 'OpenGitDesktop co-authorship',
+    coAuthor: 'Credit the original OpenGitDesktop project',
     coAuthorHint:
-      'When on, every commit made through the app lists OpenGitDesktop as a co-author. Keep it on if you want to support the project: that is how it shows up in the history of the repositories where it is used.',
+      'When enabled, each commit made through Branchloom credits the original OpenGitDesktop project as a co-author in the repository history.',
     coAuthorPreview: 'Line added to the message:'
   },
   clone: {
@@ -607,7 +607,7 @@ const en: M = {
   },
   app: {
     heading: 'Application',
-    about: 'About OpenGitDesktop',
+    about: 'About Branchloom',
     aboutHint: 'Name, version and build date.'
   },
   connectedTo: (host) => `Connected to ${host}`,
@@ -645,7 +645,7 @@ const es: M = {
     signInHint: 'Inicia sesión para listar y gestionar los Pull Requests de tus repositorios.',
     signIn: 'Iniciar sesión con GitHub',
     revokeHintBefore:
-      'El token se borró de este equipo. La autorización de OpenGitDesktop sigue activa en tu cuenta de GitHub — para eliminarla definitivamente, ',
+      'El token se borró de este equipo. La autorización de Branchloom sigue activa en tu cuenta de GitHub — para eliminarla definitivamente, ',
     revokeHintLink: 'revoca el acceso de la aplicación en GitHub',
     revokeHintAfter: '.'
   },
@@ -653,9 +653,9 @@ const es: M = {
     heading: 'Commit',
     autoPush: 'Enviar (push) automáticamente después del commit',
     autoPushHint: 'Al hacer commit, envía los cambios al remoto a continuación, sin tener que pulsar "Enviar origin" por separado.',
-    coAuthor: 'Coautoría de OpenGitDesktop',
+    coAuthor: 'Atribución al proyecto original OpenGitDesktop',
     coAuthorHint:
-      'Activado, cada commit hecho desde la app incluye a OpenGitDesktop como coautor. Déjalo activado si quieres apoyar el proyecto: así aparece en el historial de los repositorios donde se usa.',
+      'Al activar esta opción, cada commit realizado desde Branchloom incluye al proyecto original OpenGitDesktop como coautor en el historial del repositorio.',
     coAuthorPreview: 'Línea añadida al mensaje:'
   },
   clone: {
@@ -915,7 +915,7 @@ const es: M = {
   },
   app: {
     heading: 'Aplicación',
-    about: 'Acerca de OpenGitDesktop',
+    about: 'Acerca de Branchloom',
     aboutHint: 'Nombre, versión y fecha de la build.'
   },
   connectedTo: (host) => `Conectado a ${host}`,
@@ -924,4 +924,311 @@ const es: M = {
   followsSystem: 'Sigue el sistema operativo'
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  title: '设置',
+  backToStart: '返回起始页',
+  tabs: {
+    label: '设置分类',
+    general: '常规',
+    generalHint: '账号、提交和关于',
+    ai: 'AI 助手',
+    aiHint: '服务提供商、密钥和模型',
+    appearance: '外观',
+    appearanceHint: '语言和主题',
+    security: '安全',
+    securityHint: '提交中的敏感文件',
+    identity: '提交身份',
+    identityHint: '提交时使用的姓名和邮箱',
+    aiRules: 'AI 操作',
+    aiRulesHint: '规则和日志',
+    diagnostics: '诊断',
+    diagnosticsHint: 'Git、GitHub 和 AI',
+    gitin: 'Gitin',
+    gitinHint: '助手的外观和颜色'
+  },
+  github: {
+    signOut: '退出登录',
+    account: 'GitHub 账号',
+    checkingSession: '正在检查登录状态…',
+    signInHint: '登录后即可查看和管理仓库的拉取请求。',
+    signIn: '使用 GitHub 登录',
+    revokeHintBefore:
+      '本机令牌已删除。你的 GitHub 账号仍保留对枝序 Branchloom 的授权。如需彻底移除授权，请',
+    revokeHintLink: '前往 GitHub 撤销应用的访问权限',
+    revokeHintAfter: '。'
+  },
+  commit: {
+    heading: '提交',
+    autoPush: '提交后自动推送',
+    autoPushHint: '提交后立即将更改推送到远程仓库，无需再点击“推送到 origin”。',
+    coAuthor: '为原项目 OpenGitDesktop 署名',
+    coAuthorHint:
+      '启用后，通过枝序 Branchloom 创建的每个提交都会将原项目 OpenGitDesktop 列为共同作者。这样可以在仓库历史记录中保留原项目署名，支持原项目。',
+    coAuthorPreview: '将在提交说明中添加以下一行：'
+  },
+  clone: {
+    heading: '克隆',
+    organizeByOwner: '按账号整理',
+    organizeByOwnerHint:
+      '克隆时，在所选文件夹下为每个账号单独创建文件夹，目录结构为“文件夹 › 账号 › 仓库”。'
+  },
+  reorganize: {
+    rowLabel: '重新整理仓库',
+    rowHint: '将本机已有的仓库移至“文件夹 › 账号 › 仓库”目录结构。移动前会先显示预览。',
+    open: '重新整理…',
+    title: '重新整理仓库',
+    lead: '每个仓库将移至其远程仓库 origin 所属账号的文件夹中，仓库文件夹名称保持不变。',
+    folder: '主文件夹',
+    noFolder: '尚未选择文件夹',
+    chooseFolder: '选择文件夹…',
+    scanning: '正在查找仓库…',
+    rootIsRepository: '此文件夹本身就是仓库。请选择存放各个仓库的上级文件夹。',
+    summary: (moves, organized) => {
+      const toMove = moves === 0 ? '无需移动仓库' : moves === 1 ? '将移动 1 个仓库' : `将移动 ${moves} 个仓库`
+      return organized === 0 ? `${toMove}。` : `${toMove}，另有 ${organized} 个已整理。`
+    },
+    skippedHeading: (n) => (n === 1 ? '将跳过 1 个仓库' : `将跳过 ${n} 个仓库`),
+    reason: {
+      noRemote: '未配置远程仓库 origin',
+      unknownOwner: '无法从远程地址识别账号',
+      targetExists: '目标位置已有同名文件夹',
+      ownerFolderIsRepo: '账号文件夹本身是另一个仓库',
+      hasWorktrees: '存在关联的工作树，移动后将无法使用'
+    },
+    safetyNote:
+      '只移动文件夹，提交、分支和文件内容保持不变。请关闭在这些文件夹中打开的编辑器和终端。应用外使用旧路径的快捷方式和脚本也需要更新。',
+    move: (n) => (n === 1 ? '移动 1 个仓库' : `移动 ${n} 个仓库`),
+    moving: '正在移动…',
+    waitingForRepo: (repo) => `账号文件夹本身是仓库 ${repo}，该仓库未能移动`,
+    movingName: (name) => `正在移动 ${name}…`,
+    checkingName: (name) => `正在检查 ${name}…`,
+    suspectHeading: (n) => (n === 1 ? '1 个仓库未通过检查' : `${n} 个仓库未通过检查`),
+    suspectNote: (problem) => `已移动，但${problem}`,
+    checkProblem: {
+      leftBehind: '旧文件夹中仍有仓库',
+      notRepository: 'Git 无法识别新文件夹中的仓库',
+      headChanged: '当前提交（HEAD）已改变',
+      remoteChanged: '远程仓库 origin 已改变',
+      statusFails: '在新文件夹中执行 git status 失败'
+    },
+    progress: (done, total) => `已完成 ${done} 个，共 ${total} 个`,
+    movedSummary: (n) => (n === 0 ? '未移动任何仓库' : n === 1 ? '已移动 1 个仓库' : `已移动 ${n} 个仓库`),
+    failedHeading: (n) => (n === 1 ? '1 个仓库无法移动' : `${n} 个仓库无法移动`),
+    recentError: (detail) => `文件夹已移动，但无法更新最近打开的仓库列表：${detail}`,
+    failure: {
+      inUse: '文件夹正在使用中。请关闭在其中打开的编辑器和终端，再重新整理',
+      targetExists: '目标位置已有同名文件夹',
+      ownerFolderIsRepo: '账号文件夹本身是另一个仓库',
+      planChanged: '预览后文件夹发生了变化',
+      stranded: '无法完成或撤销移动。仓库完整保存在此隐藏文件夹中，请手动移动',
+      other: '无法移动'
+    }
+  },
+  ai: {
+    heading: 'AI',
+    hint: '为需要你批准操作的助手配置服务提供商、密钥和模型。'
+  },
+  gitin: {
+    previewDark: '深色主题下的效果',
+    previewLight: '浅色主题下的效果',
+    look: '造型',
+    lookAria: 'Gitin 的造型',
+    glass: '深色玻璃',
+    pearl: '珍珠色',
+    white: '白色',
+    color: '眼睛颜色',
+    colorAria: 'Gitin 的眼睛颜色',
+    colorHint: '设置眼睛和周围光晕的颜色。需要你留意或出现问题时，颜色会自动变化。',
+    colors: { default: '默认蓝', cyan: '青色', green: '绿色', violet: '紫色', pink: '粉色', orange: '橙色' },
+    custom: '其他颜色',
+    bodyColor: '身体颜色',
+    bodyColorAria: 'Gitin 的身体颜色',
+    bodyColorHint: '浅色能让眼睛更醒目。',
+    bodyColors: { default: '造型原色', mint: '薄荷绿', sky: '天蓝', lavender: '淡紫', peach: '蜜桃色', graphite: '石墨灰' }
+  },
+  appearance: {
+    heading: '外观',
+    theme: '主题',
+    themeHint: '选择“跟随系统”后，主题会随操作系统变化。系统开启高对比度时，应用会自动使用高对比度主题。',
+    themeSystem: '跟随系统',
+    themeDark: '深色',
+    themeLight: '浅色',
+    language: '语言',
+    languageHint: '选择“跟随系统”后，将使用操作系统的语言。此设置适用于界面、消息和 AI 回复。',
+    languageSystem: '跟随系统'
+  },
+  security: {
+    heading: '提交前检查',
+    check: '检查敏感文件',
+    checkHint:
+      '每次提交前，在本机检查待提交内容中是否包含 .env 文件、私钥和令牌。检查适用于“更改”视图和 AI 助手。启用后，发送给 AI 的所有内容也会排除这些敏感信息。',
+    modeHeading: '发现敏感内容时',
+    modeAria: '发现敏感文件时的处理方式',
+    warn: '警告',
+    warnHint: '显示检查结果，由你决定是否仍要提交。',
+    block: '阻止',
+    blockHint: '只要待提交内容中仍有这些文件，就会阻止提交。',
+    offHint: '启用检查后即可选择。',
+    coverageHeading: '检查范围',
+    byName: '按文件名检查',
+    byContent: '按新增行的内容检查',
+    exempt: '跳过 .env.example 等模板、公钥（.pub）和本次提交中删除的文件。'
+  },
+  identity: {
+    globalHeading: '全局身份',
+    globalHint: '仓库没有匹配的身份配置，也未单独设置身份时，使用此身份。设置保存在 ~/.gitconfig 中。',
+    name: '姓名',
+    email: '邮箱',
+    namePlaceholder: '提交记录中显示的姓名',
+    emailPlaceholder: 'you@example.com',
+    save: '保存',
+    saving: '正在保存…',
+    saved: '已保存',
+    repoHeading: '当前仓库',
+    commitsAs: '提交身份',
+    notConfigured: '缺少姓名或邮箱，Git 将拒绝提交。',
+    sourceLocal: '仓库设置',
+    sourceProfile: (name) => `${name} 的身份配置`,
+    sourceGlobal: '全局身份',
+    sourceOther: '系统设置',
+    remoteOwner: (owner) => `远程仓库属于 ${owner}`,
+    mismatch: (account, email) => `此仓库属于 ${account}，但该账号的身份配置使用的邮箱是 ${email}。`,
+    applyProfileHere: (account) => `在此仓库中使用 ${account} 的身份配置`,
+    profilesHeading: '按账号配置身份',
+    profilesHint:
+      '每份配置包含一个账号的姓名和邮箱。指定文件夹后，其中的所有仓库都会通过 Git includeIf 自动使用该配置。指定账号后，如果该账号的仓库即将使用其他邮箱提交，应用会提醒你。',
+    noProfiles: '还没有身份配置。请为每个用于提交的账号创建一份配置。',
+    addProfile: '添加身份配置',
+    editProfile: '编辑',
+    removeProfile: '移除',
+    account: '账号',
+    accountPlaceholder: 'GitHub 上显示的远程仓库所有者',
+    folder: '文件夹',
+    noFolder: '未指定文件夹',
+    chooseFolder: '选择文件夹…',
+    clearFolder: '移除文件夹',
+    cancel: '取消',
+    saveProfile: '保存身份配置',
+    githubSuggestions: '来自你的 GitHub 账号',
+    noreply: '隐私邮箱',
+    noreplyHint: 'GitHub 会将提交关联到你的账号，同时隐藏你的邮箱地址。',
+    invalidEmail: '邮箱地址无效。',
+    invalidName: '请输入姓名。',
+    needsAccountOrFolder: '请填写账号、选择文件夹，或同时指定两者。',
+    folderSuggested: '根据“按账号整理”设置推荐',
+    applyNote: '保存时，应用只会修改 ~/.gitconfig 中由它自己创建的 includeIf 行。',
+    profileCount: (n) => (n === 1 ? '1 份身份配置' : `${n} 份身份配置`),
+    saveError: (detail) => `无法保存：${detail}`
+  },
+  aiRules: {
+    protectedHeading: '受保护的分支',
+    protectedHint:
+      '即使你已批准，助手也不能在这些分支上提交、推送、改写提交或将其他分支合并进来。助手必须先创建其他分支。在末尾加 * 可按前缀匹配，例如 release/*。',
+    branchPlaceholder: '分支名称',
+    add: '添加',
+    remove: (branch) => `移除 ${branch}`,
+    suggestions: '建议',
+    noneProtected: '没有受保护的分支。',
+    confirmHeading: '审批',
+    confirmDanger: '不可逆操作需点击两次确认',
+    confirmDangerHint: '对于推送、合并、删除分支及其他标记为不可逆的操作，需在审批卡片上再次点击确认。',
+    logHeading: '操作日志',
+    logHint: '记录助手建议的更改和你的决定。日志仅保存在本机。',
+    onlyThisRepo: '仅显示当前仓库',
+    clear: '清空日志',
+    clearConfirm: '再次点击以删除',
+    empty: '暂无操作记录。助手提出更改建议时，会在这里显示。',
+    emptyFiltered: '当前仓库暂无操作记录。',
+    completed: '已批准并完成',
+    failed: '已批准，但执行失败',
+    rejected: '已拒绝',
+    blocked: '已被规则阻止',
+    irreversible: '不可逆',
+    loadError: '无法读取日志。'
+  },
+  diagnostics: {
+    hint: '检查 Git、相关配置及集成服务。只有点击“修复”后才会进行更改。',
+    rerun: '重新检查',
+    running: '正在检查…',
+    allGood: '一切正常',
+    issues: (n) => (n === 1 ? '1 项需要关注' : `${n} 项需要关注`),
+    checkedAt: (when) => `检查时间：${when}`,
+    fix: '修复',
+    fixing: '正在修复…',
+    willRun: '将执行',
+    openIdentity: '打开提交身份设置',
+    openAccount: '登录 GitHub',
+    openAi: '设置 AI',
+    testAi: '测试连接',
+    testingAi: '正在测试…',
+    failed: (detail) => `无法执行检查：${detail}`,
+    statusLabel: { ok: '正常', warn: '需要关注', error: '异常', info: '信息' },
+    checks: {
+      git: {
+        title: 'Git',
+        ok: '已安装，版本符合要求。',
+        outdated: '版本过旧。部分界面需要 Git 2.36 或更高版本，请升级。',
+        notFound: '在 PATH 中找不到 Git。请安装 Git 后重新打开应用。'
+      },
+      identity: {
+        title: '提交时使用的姓名和邮箱',
+        ok: '已在全局身份中设置。',
+        missingName: '全局身份缺少姓名。',
+        missingEmail: '全局身份缺少邮箱。',
+        missingBoth: '尚未设置全局姓名和邮箱，没有身份配置的仓库将无法提交。'
+      },
+      safeDirectory: {
+        title: '仓库文件夹权限',
+        ok: 'Git 允许在此文件夹中操作。',
+        dubiousOwnership: '此文件夹属于其他系统用户。将其标记为可信之前，Git 会拒绝使用该文件夹。'
+      },
+      longPaths: {
+        title: '长路径支持',
+        ok: '已启用，可处理路径超过 260 个字符的文件。',
+        disabled: '未启用。在 Windows 上，路径超过 260 个字符的文件会导致克隆和检出失败。'
+      },
+      lfs: {
+        title: 'Git LFS',
+        ok: '已安装。',
+        usedButMissing: '此仓库使用 Git LFS，但本机尚未安装，大文件将只显示为指针文件。',
+        notInstalled: '未安装。只有使用 LFS 存储大文件的仓库才需要安装。'
+      },
+      ssh: {
+        title: 'SSH 客户端',
+        ok: '已安装。此仓库通过 SSH 连接远程仓库。',
+        notFound: '此仓库通过 SSH 连接远程仓库，但找不到 ssh 命令。'
+      },
+      credentialHelper: {
+        title: '凭据管理器',
+        ok: '已为 GitHub 以外的远程仓库配置。',
+        notConfigured: '尚未配置。应用使用内置登录功能连接 GitHub，其他服务器会要求输入用户名和密码。'
+      },
+      github: {
+        title: 'GitHub 账号',
+        ok: '已连接。',
+        notSignedIn: '未连接。请登录后再使用拉取请求、协作者和消息功能。',
+        tokenInvalid: 'GitHub 拒绝了已保存的登录凭据。请重新登录。',
+        missingRepoScope: '当前登录缺少 repo 权限，无法显示私有仓库。',
+        unreachable: '暂时无法连接 GitHub。请检查网络连接。'
+      },
+      ai: {
+        title: 'AI 助手',
+        notConfigured: '尚未配置服务提供商。未启用 AI 时应用仍可使用。',
+        configured: (provider, model) => `${provider} · ${model}。可测试连接，确认服务提供商能否响应。`,
+        ok: (provider, model) => `${provider} · ${model} 已响应。`,
+        failed: (detail) => `服务提供商未响应：${detail}`
+      }
+    }
+  },
+  app: {
+    heading: '应用',
+    about: '关于枝序 Branchloom',
+    aboutHint: '名称、版本和构建日期。'
+  },
+  connectedTo: (host) => `已连接到 ${host}`,
+  themeAria: '界面主题',
+  languageAria: '界面语言',
+  followsSystem: '跟随操作系统'
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

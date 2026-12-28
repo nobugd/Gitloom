@@ -1,4 +1,4 @@
-import type { Locale } from './locales'
+import { SUPPORTED_LOCALES, resolveLocale, type Locale } from './locales'
 import main from './messages/main'
 import settings from './messages/settings'
 import common from './messages/common'
@@ -27,8 +27,7 @@ import welcome from './messages/welcome'
 
 export * from './locales'
 
-// Each namespace file keeps its three translations side by side and types
-// `en`/`es` against the pt-BR object, so a missing or extra key fails typecheck.
+// Each namespace types its translations against pt-BR.
 const namespaces = {
   about,
   actions,
@@ -63,6 +62,7 @@ export type Messages = { [K in keyof Namespaces]: Namespaces[K]['pt-BR'] }
 const cache = new Map<Locale, Messages>()
 
 export function getMessages(locale: Locale): Messages {
+  locale = resolveLocale([locale])
   let messages = cache.get(locale)
   if (!messages) {
     messages = Object.fromEntries(
@@ -75,7 +75,7 @@ export function getMessages(locale: Locale): Messages {
 
 /** Every translation of one message, for matching text that crossed IPC. */
 export function allTranslations<T>(pick: (messages: Messages) => T): T[] {
-  return (['pt-BR', 'en', 'es'] as const).map((locale) => pick(getMessages(locale)))
+  return SUPPORTED_LOCALES.map((locale) => pick(getMessages(locale)))
 }
 
 export interface Formatters {
@@ -88,6 +88,7 @@ export interface Formatters {
 const formatterCache = new Map<Locale, Formatters>()
 
 export function getFormatters(locale: Locale): Formatters {
+  locale = resolveLocale([locale])
   let formatters = formatterCache.get(locale)
   if (!formatters) {
     const nf = new Intl.NumberFormat(locale)

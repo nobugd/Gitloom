@@ -12,6 +12,16 @@ describe('resolveLocale', () => {
     expect(resolveLocale(['en-GB'])).toBe('en')
   })
 
+  it('keeps Simplified Chinese across explicit selection, system tags and region variants', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh_SG', 'zh-Hans-CN', 'ZH_hans']) {
+      expect(resolveLocale([tag, 'en'])).toBe('zh-CN')
+    }
+    expect(resolveLocale(['zh-Hant-TW', 'es'])).toBe('es')
+    expect(effectiveLocale('system', 'zh-CN')).toBe('zh-CN')
+    expect(effectiveLocale('zh-CN', 'en')).toBe('zh-CN')
+    expect(effectiveLocale('en', 'zh-CN')).toBe('en')
+  })
+
   it('takes the first supported tag and falls back to English', () => {
     expect(resolveLocale(['fr-FR', 'es-AR', 'pt-BR'])).toBe('es')
     expect(resolveLocale(['fr', 'de'])).toBe('en')
@@ -54,6 +64,22 @@ describe('message dictionaries', () => {
     for (const other of others) {
       expect([...other.entries.keys()].sort(), other.locale).toEqual([...reference.entries.keys()].sort())
     }
+  })
+
+  it('renders Chinese action previews with the right context and no raw template placeholders', () => {
+    const zh = getMessages('zh-CN')
+    expect(zh.welcome.skipSetup).toBe('跳过设置')
+    expect(zh.stores.branchControlChars).toMatch(/反斜杠|\\/)
+    expect(zh.tools.collabAdminWarning).toContain('删除')
+    expect(zh.tools.caseResolvedResult('Foo.txt', 'foo.txt')).toContain('foo.txt')
+    expect(zh.tools.accessUnknown('owner/project', 'network')).toContain('owner/project')
+    expect(zh.tools.issueCreated(42, 'https://example.org/42')).toContain('https://example.org/42')
+    expect(zh.tools.workflowDraftLine(17)).toContain('17')
+    expect(zh.tools.historyPaths('3', 'src/index.ts')).toContain('src/index.ts')
+    expect(zh.tools.unknownTool('missing_tool')).toContain('missing_tool')
+    const rendered = flattened.find(({ locale }) => locale === 'zh-CN')!
+    const malformed = [...rendered.entries].filter(([, text]) => /\$[({][a-zA-Z_]+[)}]|\uFFFD/.test(text))
+    expect(malformed).toEqual([])
   })
 
   // "All time" has no previous period to compare against, so its label is blank on purpose.

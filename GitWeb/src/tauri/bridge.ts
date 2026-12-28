@@ -11,7 +11,7 @@ import type { AppSettings } from '../shared/settings'
 
 // --- Language ------------------------------------------------------------------
 
-let locale: Locale = 'pt-BR'
+let locale: Locale = 'zh-CN'
 
 function tMain(): Messages['main'] {
   return getMessages(locale).main

@@ -237,4 +237,82 @@ const es: M = {
     `La rama "${branch}" está en un worktree bloqueado (locked) cuya carpeta no es accesible (${path}), y git worktree prune no toca los worktrees bloqueados. Vuelve a conectar la unidad de esa carpeta, o ejecuta git worktree unlock "${path}" si no va a volver.`
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  notARepo: (path) => `“${path}”不是 Git 仓库。`,
+  untrackedFolder: '（未跟踪的文件夹，可通过右键菜单忽略它或添加其中的文件）',
+  fileTruncated: '…（文件内容已截断）',
+  emptyNewFile: '（空白新文件）',
+  pushFailedAfterCommit: (error) => `已创建提交，但推送失败：${error}`,
+  protectedBranchBlocked: (branch, requiresPullRequest, checks) => {
+    const reasons =
+      requiresPullRequest && checks
+        ? `要求发起拉取请求并通过以下检查：${checks}`
+        : requiresPullRequest
+          ? '要求发起拉取请求'
+          : `要求先通过以下检查：${checks}`
+    return `“${branch}”不接受直接提交。GitHub 仓库规则${reasons}，直接推送会被拒绝。请新建分支，当前更改会一并带过去。然后在新分支上提交并发起拉取请求。`
+  },
+  fileChangedSinceDiff: '显示差异后文件又有改动。请查看最新差异后重试。',
+  cannotReadHunks: '无法读取此次差异中的区块。',
+  invalidHunk: '无效的差异区块。',
+  pullFailed: 'git pull 失败。',
+  mergeFailed: (branch) => `git merge ${branch} 失败。`,
+  mergeConflicts: '合并时发生冲突。请先在“更改”中解决标记文件的冲突。',
+  revertConflicts: '还原提交时发生冲突。请在“更改”中解决文件冲突，然后提交以完成还原。',
+  revertFailed: 'git revert 失败。',
+  noBranchToPublish: '当前没有可发布的分支。',
+  pullConflicts: '拉取时发生冲突。请先在“更改”中解决标记文件的冲突。',
+  leaseRejected:
+    '上次抓取后，其他人向远程仓库推送了新提交，因此未覆盖任何内容。请先点击“抓取 origin”，查看历史记录并整合更改，再发布。',
+
+  prNoLongerOpen: (n, state) => `拉取请求 #${n} 已不再开放（当前状态：${state}）。`,
+  prHeadMoved: (n) =>
+    `自你在此打开拉取请求 #${n} 后，又有了新提交。文件已重新加载，请重新审查后再试。`,
+  prStateClosed: '已关闭',
+  prMerged: (n, title) => `已成功合并拉取请求 #${n}“${title}”。`,
+  prClosed: (n, title) => `已关闭拉取请求 #${n}“${title}”。`,
+  prReopened: (n, title) => `已重新打开拉取请求 #${n}“${title}”。`,
+
+  aiPing: '请只回复“ok”。',
+  actionCancelled: '用户已取消操作。',
+  actionRepoChanged: (repoPath) =>
+    `操作未执行。该操作针对仓库 ${repoPath}，但当前打开的是其他仓库。请重新打开原仓库并再次请求此操作。`,
+  tooManyToolRounds: (n) => `AI 已连续调用工具 ${n} 轮，任务仍未完成。请发送新消息以继续。`,
+  noResult: '（无结果）',
+  aiAnswerCut: 'AI 的回答超出长度限制而被截断，未采用这份不完整的回答。请缩小请求范围后重试。',
+  malformedToolCall: 'AI 的工具调用格式有误，未执行。请重新提问。',
+
+  branchStartsWithDash: '名称不能以“-”开头。',
+  branchIsAt: '名称不能只有“@”。',
+  branchControlChars: '名称不能包含 ~ ^ : ? * [ 或反斜杠、控制字符。',
+  branchDoubleDot: '名称不能包含“..”。',
+  branchAtBrace: '名称不能包含“@{”。',
+  branchDoubleSlash: '名称不能包含“//”。',
+  branchSlashEdge: '名称不能以“/”开头或结尾。',
+  branchEndsWithDot: '名称不能以“.”结尾。',
+  branchPartDot: '名称的任何一段都不能以“.”开头。',
+  branchPartLock: '名称的任何一段都不能以“.lock”结尾。',
+  branchExists: (name) => `分支“${name}”已存在。`,
+
+  conflictBlockUnresolved: (id) => `AI 未解决冲突区块 #${id}。`,
+  aiNoResolution: 'AI 未返回有效的冲突解决方案。',
+  aiMissingBlocks: 'AI 未解决所有冲突区块。',
+  aiCustomEmpty: (id) => `AI 为区块 #${id} 选择了自定义解决方案，但未提供内容。`,
+  aiStillHasMarkers: (id) => `AI 为区块 #${id} 提供的解决方案仍含冲突标记。`,
+  aiMaskedContent: (id) =>
+    `AI 为区块 #${id} 提供的方案中含有敏感信息的省略标记。发送请求时已隐藏敏感信息，应用该方案会用省略标记覆盖真实值。请手动解决此区块的冲突。`,
+  conflictSummary: (path) => `解决 ${path} 中的冲突`,
+
+  checking: '正在检查…',
+  leftChangesStash: (branch) => `留在 ${branch} 上的更改`,
+  switchBlocked: (target, files) =>
+    `无法切换到“${target}”，因为本地更改会被覆盖（${files}）。请先提交或贮藏这些更改。`,
+  branchInWorktree: (branch, path) =>
+    `分支“${branch}”已在另一个工作树（${path}）中检出。Git 不允许在两个文件夹中同时检出同一分支，请打开该文件夹继续操作。`,
+  branchInMissingWorktree: (branch, path) =>
+    `分支“${branch}”仍被一个工作树占用，其文件夹已删除（${path}）。请运行 git worktree prune 释放该分支。`,
+  branchInLockedWorktree: (branch, path) =>
+    `分支“${branch}”所在的工作树已锁定，无法访问其文件夹（${path}）。git worktree prune 会跳过已锁定的工作树。请重新连接该文件夹所在的驱动器。如果驱动器不再可用，请运行 git worktree unlock "${path}"。`
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -96,4 +96,33 @@ const es: M = {
   }
 }
 
-export default { 'pt-BR': ptBR, en, es }
+const zhCN: M = {
+  cancel: '取消',
+  close: '关闭',
+  confirm: '确认',
+  save: '保存',
+  delete: '删除',
+  retry: '重试',
+  loading: '正在加载…',
+  dismissError: '关闭错误提示',
+  dismissSuccess: '关闭成功提示',
+  resizeAiChat: '调整 AI 对话窗口大小',
+  aiChat: 'AI 对话',
+  openAiChat: '与 Gitin 对话',
+  gitin: {
+    name: 'Gitin',
+    hello: (hour) => (hour >= 5 && hour < 12 ? '早上好！' : hour >= 12 && hour < 18 ? '下午好！' : '晚上好！'),
+    welcome: '一起打理仓库吧！想创建提交、新建分支、发起 PR，或是弄懂某个操作，都可以问我。',
+    status: {
+      idle: '我在呢',
+      sleeping: '打个盹…',
+      thinking: '正在思考…',
+      working: '正在处理仓库…',
+      idea: '有答案了！',
+      pending: (n) => (n === 1 ? '等你批准' : `有 ${n} 项操作等你批准`),
+      error: '出了点问题'
+    }
+  }
+}
+
+export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

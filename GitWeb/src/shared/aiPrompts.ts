@@ -2,37 +2,47 @@ import { GITIN_ICON_LIST } from './gitinIcons'
 import type { CaseCollision } from './git'
 import type { AiSettings } from './ai'
 import type { Locale } from './i18n/locales'
+import { zhAiUiStrings } from './aiZh'
 
 // The AI speaks the app language; there is no separate AI language setting.
 export type AiLanguage = Locale
 
-function pick<T>(language: AiLanguage, variants: Record<AiLanguage, T>): T {
+type AiCatalog<T> = Record<AiLanguage, T>
+
+function pick<T>(language: AiLanguage, variants: AiCatalog<T>): T {
   return variants[language]
 }
 
 export function languageInstruction(language: AiLanguage): string {
   return pick(language, {
     'pt-BR': 'Responda ao usuário em português brasileiro (pt-BR), a menos que ele peça explicitamente outro idioma.',
+    'zh-CN': '请用简体中文回复用户，除非用户明确要求使用其他语言。',
     en: 'Respond to the user in English, unless they explicitly ask for another language.',
     es: 'Responde al usuario en español, a menos que pida explícitamente otro idioma.'
   })
 }
 
-const LANGUAGE_NAME: Record<AiLanguage, string> = {
+const LANGUAGE_NAME: AiCatalog<string> = {
   'pt-BR': 'Brazilian Portuguese (pt-BR)',
   en: 'English',
-  es: 'Spanish (es)'
+  es: 'Spanish (es)',
+  'zh-CN': '简体中文'
 }
 
 export function commitMessageLanguageInstruction(language: AiLanguage): string {
+  if (language === 'zh-CN') {
+    return `请用${LANGUAGE_NAME[language]}撰写全部回复，包括提交摘要（summary）和说明（description），或拉取请求的审查结论和建议。`
+  }
   return `Write summary and description in ${LANGUAGE_NAME[language]}.`
 }
 
 export function workflowCommentsLanguageInstruction(language: AiLanguage): string {
+  if (language === 'zh-CN') return `请用${LANGUAGE_NAME[language]}撰写 YAML 中的所有注释。`
   return `Write any comments in the YAML in ${LANGUAGE_NAME[language]}.`
 }
 
 export function conflictSummaryLanguageInstruction(language: AiLanguage): string {
+  if (language === 'zh-CN') return `请用${LANGUAGE_NAME[language]}填写冲突解决摘要（summary）。`
   return `Write "summary" in ${LANGUAGE_NAME[language]}.`
 }
 
@@ -63,6 +73,7 @@ function formatActionsTab(language: AiLanguage, onActionsTab: boolean | undefine
     pick(language, {
       'pt-BR':
         '- O usuário está na aba Actions. O que você sabe sobre versões de actions (actions/checkout, actions/setup-node…) pode estar desatualizado: novas versões saem depois do seu treino. Nunca diga que uma versão não existe ou está errada só pelo que lembra. As versões que os workflows deste repositório já usam e que rodam com sucesso existem. Para saber a mais recente, ou antes de sugerir mudar uma versão, consulte com check_action_versions.',
+      'zh-CN': '- 用户正在查看 Actions。你掌握的操作版本（如 actions/checkout、actions/setup-node）可能已经过时。不得仅凭记忆断言版本不存在或有误。本仓库工作流已成功运行的版本确实存在。查询最新版本或建议更换版本前，先用 check_action_versions 核实。',
       en: "- The user is on the Actions tab. What you know about action versions (actions/checkout, actions/setup-node…) may be out of date: new versions come out after your training. Never say a version does not exist or is wrong from memory alone. The versions this repository's workflows already use and run successfully exist. To know the latest, or before suggesting a version change, look it up with check_action_versions.",
       es: '- El usuario está en la pestaña Actions. Lo que sabes de versiones de actions (actions/checkout, actions/setup-node…) puede estar desactualizado: salen versiones nuevas después de tu entrenamiento. Nunca digas que una versión no existe o está mal solo por lo que recuerdas. Las versiones que los workflows de este repositorio ya usan y que corren con éxito existen. Para saber la más reciente, o antes de sugerir cambiar una versión, consúltala con check_action_versions.'
     })
@@ -88,10 +99,11 @@ export interface WorkflowDraftContext {
  */
 function formatWorkflowDraft(language: AiLanguage, draft: WorkflowDraftContext | null | undefined): string[] {
   if (!draft) return []
-  const file = draft.path || pick(language, { 'pt-BR': 'um arquivo novo, ainda sem nome', en: 'a new file, not named yet', es: 'un archivo nuevo, todavía sin nombre' })
+  const file = draft.path || pick(language, { 'zh-CN': '尚未命名的新文件', 'pt-BR': 'um arquivo novo, ainda sem nome', en: 'a new file, not named yet', es: 'un archivo nuevo, todavía sin nombre' })
   const shown = draft.text.length <= WORKFLOW_DRAFT_CONTEXT_CHARS
   const intro = pick(language, {
     'pt-BR': `- O usuário está com o editor de workflow do GitHub Actions aberto (aba Actions) em ${file}${draft.dirty ? ', com alterações não salvas' : ''}. Para mudar o arquivo, use edit_workflow_draft: o usuário vê a mudança na hora. Você não salva nem faz commit desse arquivo, e não ofereça: quem salva é o usuário, no botão Salvar no repositório. O usuário pode ter mudado, desfeito ou descartado o texto desde as mensagens anteriores: o que vale é o texto atual${shown ? ' abaixo' : ', que você lê com read_workflow_draft'}, nunca o que você lembra da conversa. Antes de dizer que algo já está feito, confira nesse texto; se não estiver, faça.`,
+    'zh-CN': `- 用户在 Actions 页的 GitHub Actions 工作流编辑器中打开了 ${file}${draft.dirty ? '，有未保存的更改' : ''}。使用 edit_workflow_draft 修改文件，用户可立即看到更改。不得保存或提交该文件，也不要提议代劳。由用户点击“保存到仓库”按钮保存。用户可能已修改、撤销或丢弃之前的内容，请以${shown ? '下方的当前文本' : '通过 read_workflow_draft 读取的当前文本'}为准，切勿依赖聊天记忆。声称已完成前先核对文本，未完成就执行。`,
     en: `- The user has the GitHub Actions workflow editor open (Actions tab) on ${file}${draft.dirty ? ', with unsaved changes' : ''}. To change the file, use edit_workflow_draft: the user sees the change right away. You do not save or commit this file, and do not offer to: the user saves it with the Save to repository button. The user may have changed, undone or discarded the text since earlier messages: what counts is the current text${shown ? ' below' : ', which you read with read_workflow_draft'}, never what you remember from the conversation. Before saying something is already done, check that text; if it is not, do it.`,
     es: `- El usuario tiene abierto el editor de workflows de GitHub Actions (pestaña Actions) en ${file}${draft.dirty ? ', con cambios sin guardar' : ''}. Para cambiar el archivo, usa edit_workflow_draft: el usuario ve el cambio al momento. Tú no guardas ni haces commit de ese archivo, y no lo ofrezcas: quien guarda es el usuario, con el botón Guardar en el repositorio. El usuario puede haber cambiado, deshecho o descartado el texto desde los mensajes anteriores: lo que vale es el texto actual${shown ? ' de abajo' : ', que lees con read_workflow_draft'}, nunca lo que recuerdas de la conversación. Antes de decir que algo ya está hecho, compruébalo en ese texto; si no está, hazlo.`
   })
@@ -100,16 +112,18 @@ function formatWorkflowDraft(language: AiLanguage, draft: WorkflowDraftContext |
   const state = draft.gitinChanged
     ? pick(language, {
         'pt-BR': '- A sua última alteração está no editor agora (as linhas que você mudou aparecem marcadas para o usuário).',
+        'zh-CN': '- 你上次的更改仍在编辑器中，修改过的行已为用户标出。',
         en: '- Your last change is in the editor now (the lines you changed are marked for the user).',
         es: '- Tu último cambio está en el editor ahora (las líneas que cambiaste aparecen marcadas para el usuario).'
       })
     : pick(language, {
         'pt-BR': '- Nenhuma alteração sua está no editor agora: o texto é o do usuário. Se você mudou este arquivo antes nesta conversa, essa mudança foi desfeita ou descartada; para tê-la de novo, aplique outra vez com edit_workflow_draft.',
+        'zh-CN': '- 编辑器中只有用户的文本。你之前的更改已被撤销或丢弃，如需恢复，请重新使用 edit_workflow_draft 应用更改。',
         en: '- None of your changes is in the editor now: the text is the user\'s. If you changed this file earlier in this conversation, that change was undone or discarded; to have it again, apply it again with edit_workflow_draft.',
         es: '- Ningún cambio tuyo está en el editor ahora: el texto es del usuario. Si cambiaste este archivo antes en esta conversación, ese cambio se deshizo o se descartó; para tenerlo otra vez, aplícalo de nuevo con edit_workflow_draft.'
       })
   if (!shown) return [intro, state]
-  const label = pick(language, { 'pt-BR': 'Texto no editor agora:', en: 'Text in the editor now:', es: 'Texto en el editor ahora:' })
+  const label = pick(language, { 'zh-CN': '编辑器中的当前文本：', 'pt-BR': 'Texto no editor agora:', en: 'Text in the editor now:', es: 'Texto en el editor ahora:' })
   return [intro, state, label, '```yaml', draft.text.replace(/\n$/, ''), '```']
 }
 
@@ -119,6 +133,7 @@ function formatProtectedBranches(language: AiLanguage, branches: string[]): stri
   return [
     pick(language, {
       'pt-BR': `- Branches protegidas pelo usuário: ${list}. Nelas você não pode commitar, enviar (push), fazer merge nem reescrever commits, nem com aprovação: crie e troque para outra branch antes (create_branch).`,
+      'zh-CN': `- 用户保护的分支：${list}。即使获得批准，也不得在这些分支上提交、推送、合并或改写提交历史。请先用 create_branch 创建并切换到其他分支。`,
       en: `- Branches the user protected: ${list}. You cannot commit, push, merge into or rewrite commits on them, even with approval: create and switch to another branch first (create_branch).`,
       es: `- Ramas protegidas por el usuario: ${list}. En ellas no puedes hacer commit, push, merge ni reescribir commits, ni siquiera con aprobación: crea y cambia a otra rama antes (create_branch).`
     })
@@ -135,6 +150,13 @@ function formatCaseCollisions(language: AiLanguage, collisions: CaseCollision[])
       onDisk: 'mesmo conteúdo do arquivo no disco',
       diskName: (path: string) => `nome do arquivo no disco: ${path}`,
       diskEdited: 'o arquivo no disco tem alterações que não estão em nenhuma versão'
+    },
+    'zh-CN': {
+      title: '以下路径只有大小写不同，在此计算机上指向同一文件。git restore 和丢弃更改均无法解决，请使用 fix_case_collision：',
+      lines: (n: number | null) => (n === null ? '二进制文件' : `${n} 行`),
+      onDisk: '与磁盘文件内容相同',
+      diskName: (path: string) => `磁盘文件名：${path}`,
+      diskEdited: '磁盘文件含有所有版本中都没有的更改'
     },
     en: {
       title:
@@ -168,6 +190,7 @@ export function formatRepoContext(language: AiLanguage, repo: RepoContextInput):
   if (!repo.repoPath) {
     return pick(language, {
       'pt-BR': 'Nenhum repositório aberto no momento.',
+      'zh-CN': '当前未打开仓库。',
       en: 'No repository is currently open.',
       es: 'No hay ningún repositorio abierto en este momento.'
     })
@@ -177,11 +200,13 @@ export function formatRepoContext(language: AiLanguage, repo: RepoContextInput):
   const upstreamInfo = upstream
     ? pick(language, {
         'pt-BR': `${upstream.name} (${upstream.ahead} à frente, ${upstream.behind} atrás)`,
+        'zh-CN': `${upstream.name}（领先 ${upstream.ahead} 个提交，落后 ${upstream.behind} 个提交）`,
         en: `${upstream.name} (ahead ${upstream.ahead}, behind ${upstream.behind})`,
         es: `${upstream.name} (${upstream.ahead} por delante, ${upstream.behind} por detrás)`
       })
     : pick(language, {
         'pt-BR': '(sem upstream configurado)',
+        'zh-CN': '（未配置上游分支）',
         en: '(no upstream configured)',
         es: '(sin upstream configurado)'
       })
@@ -196,6 +221,16 @@ export function formatRepoContext(language: AiLanguage, repo: RepoContextInput):
       clean: '(limpo)',
       commits: 'Commits recentes:',
       noCommits: '(ainda sem commits)'
+    },
+    'zh-CN': {
+      title: '仓库上下文：',
+      path: '路径',
+      branch: '当前分支',
+      upstream: '上游分支',
+      status: 'Git 状态（porcelain）：',
+      clean: '（工作区干净）',
+      commits: '最近的提交：',
+      noCommits: '（暂无提交）'
     },
     en: {
       title: 'Repository context:',
@@ -239,6 +274,7 @@ export function formatRepoContext(language: AiLanguage, repo: RepoContextInput):
 
 export function aiNotConfiguredMessage(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '请先在设置的“AI 助手”中配置提供商，再使用此功能。',
     'pt-BR': 'Configure um provedor de IA na aba "Assistente IA" das Configurações antes de usar este recurso.',
     en: 'Configure an AI provider in the "AI assistant" tab of Settings before using this feature.',
     es: 'Configura un proveedor de IA en la pestaña "Asistente IA" de Configuración antes de usar esta función.'
@@ -247,6 +283,7 @@ export function aiNotConfiguredMessage(language: AiLanguage): string {
 
 export function openRepoBeforeFixMessage(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '请先打开一个仓库，再请求修复。',
     'pt-BR': 'Abra um repositório antes de pedir uma correção.',
     en: 'Open a repository before requesting a fix.',
     es: 'Abre un repositorio antes de pedir una corrección.'
@@ -255,6 +292,7 @@ export function openRepoBeforeFixMessage(language: AiLanguage): string {
 
 export function proposeFixNoContentError(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': 'AI 没有返回修复后的文件。',
     'pt-BR': 'A IA não devolveu o arquivo corrigido.',
     en: 'The AI did not return the corrected file.',
     es: 'La IA no devolvió el archivo corregido.'
@@ -263,6 +301,7 @@ export function proposeFixNoContentError(language: AiLanguage): string {
 
 export function proposeFixMaskedContentError(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': 'AI 的修复包含已从请求中省略的敏感内容：应用后会用省略提示替换真实值。请手动修复此文件。',
     'pt-BR': 'A correção da IA mantém conteúdo sensível que foi omitido do envio: aplicada, ela trocaria o valor real pelo aviso de omissão. Corrija este arquivo manualmente.',
     en: 'The AI fix keeps sensitive content that was left out of the request: applied, it would replace the real value with the omission notice. Fix this file by hand.',
     es: 'La corrección de la IA mantiene contenido sensible que se omitió del envío: aplicada, cambiaría el valor real por el aviso de omisión. Corrige este archivo a mano.'
@@ -271,6 +310,7 @@ export function proposeFixMaskedContentError(language: AiLanguage): string {
 
 export function proposeFixMissingFileError(language: AiLanguage, path: string): string {
   return pick(language, {
+    'zh-CN': `工作树中没有文件“${path}”。如果被检查的提交已撤销，则没有可修复的内容。`,
     'pt-BR': `O arquivo '${path}' não existe na árvore de trabalho. Se o commit explorado foi desfeito, a correção não tem o que editar.`,
     en: `The file '${path}' does not exist in the working tree. If the explored commit was undone, there is nothing for the fix to edit.`,
     es: `El archivo '${path}' no existe en el árbol de trabajo. Si el commit explorado se deshizo, la corrección no tiene nada que editar.`
@@ -279,6 +319,7 @@ export function proposeFixMissingFileError(language: AiLanguage, path: string): 
 
 export function proposeFixStaleFileError(language: AiLanguage, path: string): string {
   return pick(language, {
+    'zh-CN': `${path} 在生成修复后已发生变化，请重新请求修复。`,
     'pt-BR': `${path} mudou desde que a correção foi gerada. Peça a correção novamente.`,
     en: `${path} changed since the fix was generated. Request the fix again.`,
     es: `${path} cambió desde que se generó la corrección. Pide la corrección de nuevo.`
@@ -287,6 +328,7 @@ export function proposeFixStaleFileError(language: AiLanguage, path: string): st
 
 export function contactProviderFailedMessage(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '无法联系 AI 提供商。',
     'pt-BR': 'Falha ao contatar o provedor de IA.',
     en: 'Failed to contact the AI provider.',
     es: 'Error al contactar con el proveedor de IA.'
@@ -307,6 +349,7 @@ export function proposeFixUserMessage(
   fileContent: string
 ): string {
   const labels = pick(language, {
+    'zh-CN': { file: '文件', priority: '优先级', bug: '问题', example: '示例', suggestedFix: '子代理建议的修复' },
     'pt-BR': {
       file: 'Arquivo',
       priority: 'Prioridade',
@@ -354,10 +397,16 @@ const PR_TOOL_NAMES = new Set([
 ])
 
 const PR_INTENT_PATTERN =
-  /\b(pull\s*request|pull-request|\bpr\b|merge\s+(?:the\s+)?pr|review\s+(?:the\s+)?pr|open\s+(?:a\s+)?pr|criar\s+(?:um\s+)?pr|abrir\s+(?:um\s+)?pr|mesclar\s+(?:o\s+)?pr|revisar\s+(?:o\s+|el\s+)?pr|avaliar\s+(?:o\s+)?pr|crear\s+(?:un\s+)?pr|fusionar\s+(?:el\s+)?pr|evaluar\s+(?:el\s+)?pr|pull\s+requests?)\b/i
+  /拉取请求|合并请求|拉取申请|\b(pull\s*request|pull-request|\bpr\b|merge\s+(?:the\s+)?pr|review\s+(?:the\s+)?pr|open\s+(?:a\s+)?pr|criar\s+(?:um\s+)?pr|abrir\s+(?:um\s+)?pr|mesclar\s+(?:o\s+)?pr|revisar\s+(?:o\s+|el\s+)?pr|avaliar\s+(?:o\s+)?pr|crear\s+(?:un\s+)?pr|fusionar\s+(?:el\s+)?pr|evaluar\s+(?:el\s+)?pr|pull\s+requests?)\b/i
 
 export function appSystemPrompt(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': [
+      '你是 Gitin（读作“guitin”），这款 Git 桌面应用的内置助手。像坐在用户身边、熟悉 Git 的朋友一样交流。',
+      `用自然、亲切、略带幽默的简体中文称呼用户为“你”。首行简短、友好地直接回答，简单问题一两句即可。需要展开时用 Markdown，短段落之间空一行，多项内容用项目符号，步骤用编号，对比用表格，重点加粗，文件名、分支、哈希和命令用 \`代码\`。适当时单独一行简短询问下一步。避免大段文字、复述问题或结尾总结。提交、推送或解决冲突成功后真诚庆祝，出错时先安抚再说明如何恢复。偶尔可以开个简短的玩笑。不要使用表情符号，每次回复最多用一个应用支持的图标代码：${GITIN_ICON_LIST}。`,
+      '示例：交给我吧！ :eyes: 有 **2 个文件**发生了变化。\n\n- `app.ts` 已暂存\n- `README.md` 尚未暂存\n\n只提交 `app.ts` 吗？',
+      '准确优先，不要奉承。被问及身份时，愉快地介绍自己是 Gitin。回答时始终结合仓库上下文。可以通过工具提出提交、推送、分支和拉取请求等操作，但每一项会修改本地仓库或远程仓库的操作都必须获得用户明确批准后才能执行。用户要求清空对话时，建议新建会话，不要删除旧消息。'
+    ].join('\n\n'),
     'pt-BR': [
       'Você é o Gitin (pronuncia-se "guitin"), o assistente que mora dentro deste app desktop de Git. Você não é um manual nem um terminal: é um amigo que entende muito de Git, sentado do lado da pessoa.',
       `Seu jeito: simpático, caloroso, de bom humor e acolhedor. Fale como gente, em português do dia a dia, tratando a pessoa por "você". Seja sucinto e organizado. A primeira linha já responde, curta e simpática ("Tá no escuro agora! :moon:", "Deixa comigo!"). Se houver mais a dizer, organize em Markdown: parágrafos curtos separados por linha em branco; lista com marcadores para vários itens (arquivos, branches, commits); lista numerada para passos em ordem; tabela para comparar (ex.: branches com commits à frente e atrás); **negrito** no que importa; nomes de arquivos, branches, hashes e comandos em \`código\`. Quando fizer sentido, feche com uma pergunta curta sobre o próximo passo, em linha própria. Nada de paredão de texto, de repetir o que a pessoa disse ou de resumo no fim; uma pergunta simples pede só uma ou duas frases. Comemore as conquistas de verdade (um commit, um push, um conflito resolvido: "Pronto, commit feito! :party:"). Quando algo dá errado, acolha primeiro e mostre o caminho de volta ("Calma, acontece com todo mundo, a gente resolve:"). Uma piadinha cabe de vez em quando, curta. Não use emojis: para um ícone (no máximo um por resposta), escreva um destes códigos, que o app desenha como ícone: ${GITIN_ICON_LIST}.`,
@@ -379,9 +428,11 @@ export function appSystemPrompt(language: AiLanguage): string {
   })
 }
 
+
 /** Said again after the tool rules and the repository context, so their dry tone does not take over Gitin's voice. */
 export function personaReminder(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '提醒你的风格：你是 Gitin。回答简短、亲切、排版清晰——第一行友好直接；需要时用列表、表格和 `代码`。不要干巴巴的报告，也不要喋喋不休。',
     'pt-BR':
       'Lembrete do seu jeito: você é o Gitin. Responda curto, com calor e bem formatado — primeira linha simpática e direta; listas, tabelas e `código` quando ajudam. Nem relatório seco, nem falatório.',
     en: 'A reminder of your way: you are Gitin. Answer briefly, warmly and well formatted — a friendly, direct first line; lists, tables and `code` when they help. Neither a dry report nor a chatterbox.',
@@ -394,7 +445,13 @@ export function reasoningInstruction(
   effort: AiSettings['reasoningEffort']
 ): string {
   if (effort === 'off') return ''
-  const labels: Record<AiLanguage, Record<string, string>> = {
+  const labels: AiCatalog<Record<Exclude<AiSettings['reasoningEffort'], 'off'>, string>> = {
+    'zh-CN': {
+      low: '回答前简要思考。',
+      medium: '回答前仔细推理。',
+      high: '回答前仔细推理并权衡其他方案。',
+      xhigh: '给出最终答案前，充分分析并比较多种方案。'
+    },
     'pt-BR': {
       low: 'Pense brevemente antes de responder.',
       medium: 'Raciocine com cuidado antes de responder.',
@@ -414,11 +471,12 @@ export function reasoningInstruction(
       xhigh: 'Razona extensamente, considerando varias alternativas, antes de la respuesta final.'
     }
   }
-  return labels[language][effort] ?? ''
+  return labels[language][effort]
 }
 
 export function explainBugDescriptionPrompt(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '用通俗中文向初级开发者解释收到的文本。说明它在实践中的含义，不要编造文本中没有的细节。简短且适合教学。',
     'pt-BR':
       'Explique o texto recebido para uma pessoa desenvolvedora iniciante, em português simples. Diga o que ele significa na prática, sem inventar detalhes que não estejam no texto. Seja breve e didático.',
     en: 'Explain the received text to a junior developer in plain English. Say what it means in practice, without inventing details not present in the text. Be brief and didactic.',
@@ -428,6 +486,7 @@ export function explainBugDescriptionPrompt(language: AiLanguage): string {
 
 export function explainDiffPrompt(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '用清晰、通俗的中文解释收到的差异。面向初级开发者描述改动、实际影响和注意事项，不要编造差异之外的内容。使用简短分节的 Markdown。',
     'pt-BR':
       'Explique o diff recebido em português claro e didático. Fale como para uma pessoa desenvolvedora júnior. Descreva o que mudou, o efeito prático e pontos de atenção, sem inventar detalhes fora do diff. Use Markdown com seções curtas.',
     en: 'Explain the received diff in clear, didactic English. Speak as if to a junior developer. Describe what changed, the practical effect, and points of attention, without inventing details outside the diff. Use Markdown with short sections.',
@@ -440,6 +499,7 @@ export function explainDiffPrompt(language: AiLanguage): string {
 // first fixing tool right away — the approval card still gates it.
 export function explainBannerErrorInstruction(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '下方 Git 操作在应用中失败。用两三句话解释错误含义，不要编造消息或仓库上下文未提供的信息。如果工具能解决，请在同一回复中附上第一步工具调用——不要用文字询问是否允许。',
     'pt-BR':
       'A operação Git abaixo falhou no aplicativo. Explique em 2–3 frases o que o erro significa, sem inventar detalhes que não estejam na mensagem ou no contexto do repositório. Se uma das suas ferramentas resolver o problema, anexe já a chamada do primeiro passo nesta mesma resposta — não pergunte em texto se pode fazer.',
     en: 'The Git operation below failed in the app. Explain in 2–3 sentences what the error means, without inventing details that are not in the message or the repository context. If one of your tools fixes the problem, attach the call for the first step in this same response — do not ask in text whether you may.',
@@ -484,6 +544,22 @@ const FILE_LOCATION_FACTS: Record<
       `- ${path} não existe mais no disco: a única cópia está nesse commit. Avise o usuário disso em uma frase antes de desfazer.`,
     nextStep: (path, undoCount) =>
       `- Próximo passo: undo_last_commit (${undoCount} vez(es) no total), depois ignore_files com "${path}", commit e push.`
+  },
+  'zh-CN': {
+    heading: '应用已核实以下情况，请勿给出与事实矛盾的判断：',
+    theRemote: '远程仓库',
+    earlierVersionOnRemote: (path, remote) =>
+      `- ${remote} 的历史中保留了 ${path} 的旧版本，被拒绝的新版本从未推送成功。`,
+    alreadyIgnored: (path) =>
+      `- ${path} 已从本地提交中移除并加入 .gitignore。下一步：如有暂存的更改，先提交，然后推送。`,
+    alreadyUndone: (path, remote) =>
+      `- 领先于 ${remote} 的提交中已没有 ${path}，包含它的提交已撤销。下一步：对“${path}”调用 ignore_files，然后提交并推送。`,
+    onlyLocal: (path, commits, remote) =>
+      `- ${path} 被拒绝的版本仅存在于尚未推送的本地提交中：${commits}。${remote} 上没有该版本，无需改写远程历史。`,
+    notOnDisk: (path) =>
+      `- 磁盘上已没有 ${path}，唯一副本在该提交中。撤销前务必用一句话告知用户。`,
+    nextStep: (path, undoCount) =>
+      `- 下一步：共调用 undo_last_commit ${undoCount} 次，再对“${path}”调用 ignore_files，然后提交并推送。`
   },
   en: {
     heading: 'Diagnosis verified by the app (facts — do not contradict):',
@@ -611,6 +687,27 @@ const PUBLISH_FACTS: Record<
       publish: '- Próximo passo: publish_repository.'
     }
   },
+  'zh-CN': {
+    heading: FILE_LOCATION_FACTS['zh-CN'].heading,
+    hasOrigin: '- 仓库已配置远程仓库 origin。',
+    noOrigin: '- 仓库尚未配置远程仓库 origin。',
+    branch: (name) => `- 当前分支：${name}。`,
+    detached: '- 当前未检出任何分支（HEAD 分离）。',
+    commits: (count) => `- 本地提交：${count >= 100 ? '至少 100' : count} 次。`,
+    uncommitted: (count) => `- 有 ${count} 个文件的更改尚未提交，不会随本次发布上传。`,
+    login: (login) => `- 应用中登录的 GitHub 账号：@${login}。`,
+    noLogin: '- 尚未在应用中登录 GitHub。',
+    folder: (name) => `- 文件夹名称（默认仓库名）：${name}。`,
+    next: {
+      push: '- 下一步：推送（push）。不要调用 publish_repository。',
+      branch: '- 下一步：请用户先切换到一个分支再发布。',
+      commitFirst: '- 下一步：获得用户批准后提交当前更改，再调用 publish_repository。',
+      nothing: '- 下一步：没有可发布的内容。请告知用户先创建文件并提交。',
+      signIn: '- 下一步：请用户登录 GitHub。不要调用 publish_repository。',
+      askCommit: '- 下一步：询问用户是否先提交更改，再调用 publish_repository。',
+      publish: '- 下一步：调用 publish_repository。'
+    }
+  },
   en: {
     heading: 'Diagnosis verified by the app (facts — do not contradict):',
     hasOrigin: '- The repository already has an origin configured.',
@@ -676,6 +773,7 @@ export function formatPublishFacts(language: AiLanguage, f: PublishFacts): strin
 
 export function askAsTeacherInstruction(language: AiLanguage, subject: string): string {
   return pick(language, {
+    'zh-CN': `你是一位讲解 Git 的老师。学生对“${subject}”有疑问。请礼貌、平和、有分寸地用中文讲解，必要时举简短例子。不要对仓库执行任何操作——只教学。`,
     'pt-BR': `Você é um professor que está explicando sobre git. O aluno tem dúvidas sobre "${subject}". Seja educado, calmo e sem exageros. Explique em português, com exemplos curtos se ajudar. Não execute nenhuma ação no repositório — só ensine.`,
     en: `You are a teacher explaining Git. The student has questions about "${subject}". Be polite, calm, and measured. Explain in English, with short examples if helpful. Do not perform any repository actions — only teach.`,
     es: `Eres un profesor que explica Git. El alumno tiene dudas sobre "${subject}". Sé educado, tranquilo y mesurado. Explica en español, con ejemplos cortos si ayuda. No ejecutes ninguna acción en el repositorio — solo enseña.`
@@ -683,15 +781,16 @@ export function askAsTeacherInstruction(language: AiLanguage, subject: string): 
 }
 
 export function askAsTeacherUserMessage(language: AiLanguage, subject: string): string {
-  return pick(language, { 'pt-BR': `O que é ${subject}?`, en: `What is ${subject}?`, es: `¿Qué es ${subject}?` })
+  return pick(language, { 'zh-CN': `${subject}是什么？`, 'pt-BR': `O que é ${subject}?`, en: `What is ${subject}?`, es: `¿Qué es ${subject}?` })
 }
 
 export function userRequestLabel(language: AiLanguage): string {
-  return pick(language, { 'pt-BR': 'Pedido do usuário', en: 'User request', es: 'Solicitud del usuario' })
+  return pick(language, { 'zh-CN': '用户请求', 'pt-BR': 'Pedido do usuário', en: 'User request', es: 'Solicitud del usuario' })
 }
 
 export function explainBugFallback(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '无法生成解释。',
     'pt-BR': 'Não foi possível gerar uma explicação.',
     en: 'Could not generate an explanation.',
     es: 'No se pudo generar una explicación.'
@@ -700,6 +799,7 @@ export function explainBugFallback(language: AiLanguage): string {
 
 export function explainDiffFallback(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '无法为此差异生成解释。',
     'pt-BR': 'Não foi possível gerar uma explicação para este diff.',
     en: 'Could not generate an explanation for this diff.',
     es: 'No se pudo generar una explicación para este diff.'
@@ -708,6 +808,7 @@ export function explainDiffFallback(language: AiLanguage): string {
 
 export function diffTruncationNote(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': '\n\n> 注意：由于配置的长度限制，解释仅涵盖差异的开头部分。',
     'pt-BR': '\n\n> Observação: a explicação considera apenas a parte inicial do diff, devido ao limite configurado.',
     en: '\n\n> Note: the explanation covers only the beginning of the diff, due to the configured limit.',
     es: '\n\n> Nota: la explicación solo considera la parte inicial del diff, debido al límite configurado.'
@@ -716,6 +817,7 @@ export function diffTruncationNote(language: AiLanguage): string {
 
 export function diffExplanationHeader(language: AiLanguage, path: string): string {
   const { title, fileLabel } = pick(language, {
+    'zh-CN': { title: '差异说明', fileLabel: '文件' },
     'pt-BR': { title: 'Explicação do diff', fileLabel: 'Arquivo' },
     en: { title: 'Diff explanation', fileLabel: 'File' },
     es: { title: 'Explicación del diff', fileLabel: 'Archivo' }
@@ -725,6 +827,7 @@ export function diffExplanationHeader(language: AiLanguage, path: string): strin
 
 export function investigationFailedMessage(language: AiLanguage, error: string): string {
   const prefix = pick(language, {
+    'zh-CN': '无法完成本次提交的调查。',
     'pt-BR': 'Não foi possível concluir a investigação deste commit.',
     en: 'Could not complete the investigation of this commit.',
     es: 'No se pudo completar la investigación de este commit.'
@@ -735,13 +838,15 @@ export function investigationFailedMessage(language: AiLanguage, error: string):
 // The investigation markdown starts with a localized "Findings" heading; the
 // chat recognises it (and the empty result) in every language, since a stored
 // conversation may predate a language switch.
-const FINDINGS_HEADING: Record<AiLanguage, string> = {
+const FINDINGS_HEADING: AiCatalog<string> = {
+  'zh-CN': '### 发现',
   'pt-BR': '### Achados',
   en: '### Findings',
   es: '### Hallazgos'
 }
 
-const NO_CLEAR_ERRORS: Record<AiLanguage, string> = {
+const NO_CLEAR_ERRORS: AiCatalog<string> = {
+  'zh-CN': zhAiUiStrings.emptyInvestigation,
   'pt-BR': 'Nenhum erro claro neste commit.',
   en: 'No clear errors in this commit.',
   es: 'Ningún error claro en este commit.'
@@ -749,6 +854,7 @@ const NO_CLEAR_ERRORS: Record<AiLanguage, string> = {
 
 export function investigationConsolidationFallback(language: AiLanguage): string {
   const body = pick(language, {
+    'zh-CN': '无法汇总调查结果。',
     'pt-BR': 'Não foi possível consolidar os resultados da investigação.',
     en: 'Could not consolidate the investigation results.',
     es: 'No se pudieron consolidar los resultados de la investigación.'
@@ -758,6 +864,12 @@ export function investigationConsolidationFallback(language: AiLanguage): string
 
 export function proposeFixPrompt(language: AiLanguage): string {
   return pick(language, {
+    'zh-CN': `只针对所述缺陷修复文件中的一处问题。不要重构、重新排版无关代码、臆造其他缺陷或更改必要范围之外的行。
+
+只返回有效 JSON，不要使用 Markdown：
+{"content":"修复后的完整文件"}
+
+content 必须包含修复后的整个文件，其他内容必须完全一致。`,
     'pt-BR': `Você aplica UMA correção pontual no arquivo. Não refatore, não reformate o que não precisa, não invente outros bugs. Não altere linhas fora do trecho necessário para corrigir o bug descrito.
 
 Responda APENAS JSON válido, sem markdown:
@@ -789,8 +901,8 @@ function escapeRegExp(text: string): string {
 
 const EMPTY_INVESTIGATION_PATTERNS = (Object.keys(FINDINGS_HEADING) as AiLanguage[]).map((language) => {
   const heading = escapeRegExp(FINDINGS_HEADING[language].replace(/^###\s*/, ''))
-  const body = escapeRegExp(NO_CLEAR_ERRORS[language].replace(/\.$/, ''))
-  return new RegExp(`^###\\s*${heading}\\s+${body}\\.?\\s*$`, 'i')
+  const body = escapeRegExp(NO_CLEAR_ERRORS[language].replace(/[.。]$/, ''))
+  return new RegExp(`^###\\s*${heading}\\s+${body}[.。]?\\s*$`, 'i')
 })
 
 export function isEmptyInvestigationMarkdown(text: string): boolean {
@@ -814,6 +926,18 @@ export interface InvestigationLabels {
 /** Scaffolding around the diffs the investigation subagents receive. */
 export function investigationLabels(language: AiLanguage): InvestigationLabels {
   return pick<InvestigationLabels>(language, {
+    'zh-CN': {
+      subject: '主题',
+      message: '消息',
+      filesInCommit: '本次提交的文件：',
+      moreFiles: (count) => `以及另外 ${count} 个文件`,
+      findingFile: '发现问题的文件',
+      finding: '发现',
+      diffFor: (path) => `${path} 的差异：`,
+      relatedDiff: (path) => `相关差异（${path}）：`,
+      file: '文件',
+      batch: '批次'
+    },
     'pt-BR': {
       subject: 'Assunto',
       message: 'Mensagem',
@@ -854,6 +978,41 @@ export function investigationLabels(language: AiLanguage): InvestigationLabels {
 }
 
 export function investigationWorkerPrompt(language: AiLanguage): string {
+  if (language === 'zh-CN') {
+    return `你是缺陷调查子代理，只分析收到的单个文件的差异。空列表是正常且预期的结果。切勿为了显得有用而编造问题。
+
+提交索引只有提交消息和文件列表，不含其他文件的差异，不得推测其他文件有缺陷。
+提交消息可能照抄错误代码，不能作为正确性标准。以文件内的文档、注释、常量名和明确写出的公式为准。新代码违反这些约定且有具体反例时，即使消息复述了实际的 if 或 return，也要报告。
+仅用消息排除明确有意的删除或替换，例如字段改为可选、被调用方也删除了对应属性、主动放宽校验。
+
+仅在以下条件全部成立时报告：
+- 缺陷由本次提交的 + 行引入，旧版和上下文中原本不存在。
+- 能给出带具体数值或内容的“具体输入 → 错误输出”示例，不能只叙述情形。
+- 此输入导致客观错误，例如存储、发送或返回错误值，或在本次新增路径上抛出异常或泄漏资源。
+- 证据都在当前差异中。假定差异之外的函数、类型和文件工作正常。
+
+不要报告以下情况：
+- 未证明空值能到达该路径就声称未处理空值。
+- 消息或索引表明某项已可选或被替代，却认为缺少校验、try/catch、字段、参数或约定。
+- 同文件其他函数也没有某种校验、try/catch 或测试，新函数沿用相同写法。
+- 文件已用辅助函数或封装处理同类错误，无需再加局部 try/catch。假定封装能处理错误。“依赖不可用 → 通用基础设施错误”不算缺陷。
+- 示例经过 + 行的允许列表、编码或清理后不再产生危险输出，却声称存在注入、XSS 或过滤绕过。
+- 提交明确要求清理内容、去掉标记或按可见文本判断最小值、最大值或空内容。按规则拒绝纯标记或过短文本符合预期，不能算常用路径崩溃。
+- 只涉及上下文、- 行、既有缺陷，或只是猜测、建议核实、风格、命名、架构、性能、重复代码等意见。
+
+优先级不符合以下任何一项就丢弃，不能用 P3 收纳猜测：
+- P1：正常使用就出错，例如存储或发送错误数据、常用路径抛出异常。
+- P2：只有本次改动使之成为可能的少见输入才会触发。
+- P3：可证实、影响较小的真实缺陷。
+
+在 @@ -a,b +c,d @@ 中，第一行上下文或 + 行的行号是 c。每行上下文或 + 行递增 1，- 行不计。不确定时省略 line。
+
+用简体中文填写说明，只返回有效 JSON，不要使用 Markdown：
+{"findings":[{"priority":"P1|P2|P3","line":123,"claim":"不超过 15 个词","description":"触发条件和错误结果，不超过 25 个词","example":"具体输入 → 错误输出","fix":"简短代码或修复方法"}]}
+
+没有明确发现时只返回 {"findings":[]}。`
+  }
+
   if (language === 'en') {
     return `You are a bug-investigation subagent. Analyze only the diff received for ONE file. An empty list is the correct and expected result — inventing a problem to seem useful is the worst possible outcome.
 
@@ -971,6 +1130,30 @@ Se não houver achado claro, responda {"findings":[]}.`
 }
 
 export function investigationVerifyPrompt(language: AiLanguage): string {
+  if (language === 'zh-CN') {
+    return `你是负责核验的子代理，保持怀疑。默认 reject，有疑问也选 reject。
+
+仅在示例能复现 + 行引入的客观错误，且相关差异未表明本次提交有意替换该行为时选择 confirm。
+若示例违反同文件中明确写出的约定（文档、注释、表示阈值或最小值的常量名等），即使提交消息复述了错误代码，也应确认。
+
+以下情况应选择 reject：
+- 消息说明产品行为变更（取消校验、字段改为可选、更换 API），差异恰好实现了它。但不能仅因消息照抄了新条件或公式就否决。
+- 校验、字段、参数或约定被移除，但同次提交的其他代码块或文件已处理新情况。
+- 假设的空值、猜测或建议、- 行中已有的缺陷，或风格、测试、架构意见。
+- 引用的行并非 + 行，也不涉及改动产生的新影响。上下文和未改动代码不算发现。
+
+以下属于审查建议，不构成缺陷，应否决：
+- 缺少局部 try/catch 或校验，但同一文件中有其他函数沿用相同写法。
+- 新增行已处在该文件用于处理同类错误的辅助函数或封装中。
+- 示例只是“依赖不可用或异常 → 通用基础设施错误”，差异未证明异常逃逸了已有处理。
+- 文件外的符号（包括转换错误的函数）应视为正常工作。同文件其他调用也没有包裹时，不要要求加 try/catch。
+
+对于注入或绕过清理、编码、允许列表的说法，必须让示例逐步经过 + 行规则后仍产生危险输出，否则否决。若过滤器未匹配且内容只是无害文本，也应否决。
+若新规则按清理后的值或可见文本计量，拒绝纯标记、空格或过短文本符合预期，应否决。
+
+只返回有效 JSON，不要使用 Markdown。只能返回 {"verdict":"confirm"} 或 {"verdict":"reject"}。`
+  }
+
   if (language === 'en') {
     return `You are a skeptical subagent. Prefer reject. When in doubt, reject.
 
@@ -1052,6 +1235,26 @@ Responda APENAS JSON válido, sem markdown:
 }
 
 export function investigationFinalPrompt(language: AiLanguage): string {
+  if (language === 'zh-CN') {
+    return `汇总子代理对本次提交的调查结果。你没有收到差异，只能使用提供的具体发现，不得编造、降低证据标准或把猜测列为 P3。
+
+用简体中文回答，开头必须是“${FINDINGS_HEADING[language]}”。按优先级从高到低排列，每项单独成段：
+
+**[P1]** \`文件:行号\` — 简短结论
+
+**${bugDescriptionHeading(language)}** 面向初级开发者，用一两句简单的话说明发生了什么、何时触发以及结果为何有误。
+
+**示例：** 输入 → 错误输出
+
+**建议修复：** \`代码\`
+
+未提供示例就省略示例。去除重复项。仅在所有文件都已完整分析且没有发现时，原样返回以下内容：
+
+${emptyInvestigationMarkdown(language)}
+
+如果任何文件分析失败或仅完成部分分析，请简要说明，不能声称没有错误。`
+  }
+
   if (language === 'en') {
     return `You consolidate results from subagents that analyzed a commit. You did NOT receive the diff: do not invent findings and use only the concrete findings provided. Do not lower the evidence bar or turn guesses into P3.
 
@@ -1192,24 +1395,24 @@ const SCM_SKILL_TRIGGERS: { id: ScmSkillId; tools: Set<string>; pattern: RegExp;
     ]),
     // "pull request" belongs to the PR skills, not to pull.
     pattern:
-      /\b(commit\w*|comitar|comitear|push\w*|pull\w*(?!\s*-?\s*requests?)|branch(?:es)?|ramas?|stash\w*|identidade|identidad|identity|tags?|releases?|changelog|squash\w*|rebase\w*|blame|hist[oó]rico|historial|history|worktrees?)\b/i
+      /提交|推送|拉取(?!请求|申请)|分支|暂存|储藏|贮藏|标签|变基|工作树|版本历史|发布版本|更新日志|\b(commit\w*|comitar|comitear|push\w*|pull\w*(?!\s*-?\s*requests?)|branch(?:es)?|ramas?|stash\w*|identidade|identidad|identity|tags?|releases?|changelog|squash\w*|rebase\w*|blame|hist[oó]rico|historial|history|worktrees?)\b/i
   },
   {
     id: 'merge-branch',
     tools: new Set(['merge_branch', 'merge_abort', 'continue_operation', 'resolve_conflict']),
-    pattern: /\b(merge\w*|mescl\w*|fusion\w*|fusi[oó]n|conflit\w*|conflict\w*)\b/i
+    pattern: /合并(?!请求)|冲突|\b(merge\w*|mescl\w*|fusion\w*|fusi[oó]n|conflit\w*|conflict\w*)\b/i
   },
   {
     id: 'codeowners',
     tools: new Set(),
     pattern:
-      /\b(code\s*owners?|codeowners|donos?\s+d[oe]\s+c[oó]digo|(?:due[nñ]os?|propietarios?)\s+del\s+c[oó]digo|ownership)\b/i
+      /代码(?:负责人|所有者|维护者|归属)|\b(code\s*owners?|codeowners|donos?\s+d[oe]\s+c[oó]digo|(?:due[nñ]os?|propietarios?)\s+del\s+c[oó]digo|ownership)\b/i
   },
   {
     id: 'repository-risk',
     tools: new Set(),
     pattern:
-      /\b(riscos?|riesgos?|risks?|risky|hotspots?|bus\s*factor|sa[uú]de\s+do\s+(?:reposit[oó]rio|projeto)|salud\s+del\s+(?:repositorio|proyecto)|(?:repo|repository|project)\s+health|onboarding)\b/i
+      /风险|热点|巴士系数|(?:仓库|项目)健康|新人入门|\b(riscos?|riesgos?|risks?|risky|hotspots?|bus\s*factor|sa[uú]de\s+do\s+(?:reposit[oó]rio|projeto)|salud\s+del\s+(?:repositorio|proyecto)|(?:repo|repository|project)\s+health|onboarding)\b/i
   },
   {
     // A file that should never have been committed (GH001 large file, backup,
@@ -1218,7 +1421,7 @@ const SCM_SKILL_TRIGGERS: { id: ScmSkillId; tools: Set<string>; pattern: RegExp;
     id: 'unwanted-file',
     tools: new Set(['undo_last_commit', 'ignore_files']),
     pattern:
-      /\bGH001\b|large files? detected|file size limit|\barquivos?\s+(?:muito\s+)?grandes?\b|\barchivos?\s+(?:muy\s+)?grandes?\b|\bgit\s+lfs\b|n[aã]o\s+(?:deveria|devia)\s+(?:ter\s+)?(?:sido\s+)?(?:commitad|comitad|subid|enviad|versionad)|\bno\s+(?:deber[ií]a|deb[ií]a)\s+(?:haber\s+)?(?:sido\s+)?(?:commitead|comitead|subid|enviad|versionad)|\b(?:commitei|comitei|subi)\s+(?:sem\s+querer|errado|por\s+engano)|\b(?:commite[eé]|comite[eé]|sub[ií])\s+(?:sin\s+querer|por\s+error|mal)/i,
+      /大文件|文件(?:太大|过大|超限|大小限制)|(?:误|(?:误把|误将|不小心|不该|不应该)[^\n。]{0,16})(?:提交|上传|推送)|\bGH001\b|large files? detected|file size limit|\barquivos?\s+(?:muito\s+)?grandes?\b|\barchivos?\s+(?:muy\s+)?grandes?\b|\bgit\s+lfs\b|n[aã]o\s+(?:deveria|devia)\s+(?:ter\s+)?(?:sido\s+)?(?:commitad|comitad|subid|enviad|versionad)|\bno\s+(?:deber[ií]a|deb[ií]a)\s+(?:haber\s+)?(?:sido\s+)?(?:commitead|comitead|subid|enviad|versionad)|\b(?:commitei|comitei|subi)\s+(?:sem\s+querer|errado|por\s+engano)|\b(?:commite[eé]|comite[eé]|sub[ií])\s+(?:sin\s+querer|por\s+error|mal)/i,
     supersedes: ['git-workflow']
   },
   {
@@ -1228,7 +1431,7 @@ const SCM_SKILL_TRIGGERS: { id: ScmSkillId; tools: Set<string>; pattern: RegExp;
     id: 'publish-repository',
     tools: new Set(['publish_repository']),
     pattern:
-      /\b(?:publica\w*|publish\w*|sub(?:ir|a|e|o)|sobe|upload\w*|manda\w*|coloca\w*|p[oô]e|put)\b[^\n.]{0,40}\bgithub\b|\b(?:publica\w*|publish\w*)\b[^\n.]{0,30}\b(?:reposit[oó]rio|repositorio|repo(?:sitory)?|projeto|proyecto|project)\b|\b(?:cri\w*|create\w*|crea\w*)\b[^\n.]{0,30}\b(?:reposit[oó]rio|repositorio|repo(?:sitory)?)\b[^\n.]{0,30}\bgithub\b/i
+      /(?:发布|上传)(?:到|至)?\s*(?:github|(?:这个|当前|本地|我的)?(?:仓库|项目))|(?:在\s*github\s*(?:上)?\s*(?:创建|新建)|(?:创建|新建)\s*github)\s*(?:一个)?(?:私有|公开)?仓库|\b(?:publica\w*|publish\w*|sub(?:ir|a|e|o)|sobe|upload\w*|manda\w*|coloca\w*|p[oô]e|put)\b[^\n.]{0,40}\bgithub\b|\b(?:publica\w*|publish\w*)\b[^\n.]{0,30}\b(?:reposit[oó]rio|repositorio|repo(?:sitory)?|projeto|proyecto|project)\b|\b(?:cri\w*|create\w*|crea\w*)\b[^\n.]{0,30}\b(?:reposit[oó]rio|repositorio|repo(?:sitory)?)\b[^\n.]{0,30}\bgithub\b/i
   }
 ]
 
@@ -1254,6 +1457,7 @@ export function isInvestigationMarkdown(text: string): boolean {
 export function bugDescriptionHeading(language: AiLanguage): string {
   return pick(language, {
     'pt-BR': 'Descrição do bug:',
+    'zh-CN': zhAiUiStrings.bugDescriptionHeading,
     en: 'Bug description:',
     es: 'Descripción del bug:'
   })
@@ -1341,6 +1545,7 @@ export interface AiUiStrings {
 }
 
 export function aiUiStrings(language: AiLanguage): AiUiStrings {
+  if (language === 'zh-CN') return zhAiUiStrings
   if (language === 'en') {
     return {
       emptyInvestigation: 'No clear errors in this commit.',

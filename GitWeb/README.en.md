@@ -1,4 +1,4 @@
-# Branchloom · 枝序
+# Gitloom · Git 织
 
 This fork of OpenGitDesktop uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
 
@@ -43,7 +43,7 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # the UI only (out/renderer), no packaging
 ```
 
-Branchloom builds disable updater artifacts and automatic update checks. The upstream signing key, release endpoint and legacy Electron uninstaller hook are disconnected. Do not enable publishing until the fork has its own signing and release configuration.
+Gitloom builds disable updater artifacts and automatic update checks. The upstream signing key, release endpoint and legacy Electron uninstaller hook are disconnected. Do not enable publishing until the fork has its own signing and release configuration.
 
 ## Upstream release workflow
 

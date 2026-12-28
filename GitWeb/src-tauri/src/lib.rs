@@ -33,15 +33,15 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
-/// Keep Branchloom settings, repositories and logins separate from the upstream client.
-const USER_DATA_DIR: &str = "Branchloom";
+/// Keep Gitloom settings, repositories and logins separate from the upstream client.
+const USER_DATA_DIR: &str = "Gitloom";
 
 /// Where settings, recents and saved logins live.
 pub(crate) fn user_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     let app_data = app.path().config_dir().map_err(|err| err.to_string())?;
     // Unpackaged only, as in the Electron build: another profile, say an empty
     // one to go through the welcome screen without touching your own.
-    Ok(std::env::var("BRANCHLOOM_USER_DATA_DIR")
+    Ok(std::env::var("GITLOOM_USER_DATA_DIR")
         .ok()
         .filter(|dir| tauri::is_dev() && !dir.is_empty())
         .map(std::path::PathBuf::from)
@@ -92,7 +92,7 @@ pub fn run() {
             // The window gets the whole git and credential surface, so it must
             // never show a page we did not ship: links leave for the browser.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("枝序 Branchloom")
+                .title("Git 织 Gitloom")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(960.0, 600.0)
                 .disable_drag_drop_handler()
@@ -111,7 +111,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Branchloom")
+        .expect("error while building Gitloom")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 proc::end_all();

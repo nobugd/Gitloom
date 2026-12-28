@@ -130,7 +130,7 @@ const ptBR = {
   abortMergeTitle: 'Abortar merge?',
   abortOperationTitle: (operation: string) => `Abortar ${operation}?`,
   abortMergeMessage:
-    'Isso cancela o merge (ou rebase) em andamento e descarta as resoluções de conflito ainda não commitadas. Não pode ser desfeito pelo Branchloom.',
+    'Isso cancela o merge (ou rebase) em andamento e descarta as resoluções de conflito ainda não commitadas. Não pode ser desfeito pelo Gitloom.',
   discardManyTitle: (count: number) => `Descartar ${count} alterações?`,
   discardTitle: 'Descartar alterações?',
   undoTitle: 'Desfazer o último commit?',
@@ -291,7 +291,7 @@ const en: M = {
   abortMergeTitle: 'Abort merge?',
   abortOperationTitle: (operation) => `Abort ${operation}?`,
   abortMergeMessage:
-    'This cancels the merge (or rebase) in progress and discards conflict resolutions that were not committed yet. Branchloom cannot undo it.',
+    'This cancels the merge (or rebase) in progress and discards conflict resolutions that were not committed yet. Gitloom cannot undo it.',
   discardManyTitle: (count) => `Discard ${count} changes?`,
   discardTitle: 'Discard changes?',
   undoTitle: 'Undo the last commit?',
@@ -451,7 +451,7 @@ const es: M = {
   abortMergeTitle: '¿Abortar merge?',
   abortOperationTitle: (operation) => `¿Abortar ${operation}?`,
   abortMergeMessage:
-    'Esto cancela el merge (o rebase) en curso y descarta las resoluciones de conflictos aún sin commit. Branchloom no puede deshacerlo.',
+    'Esto cancela el merge (o rebase) en curso y descarta las resoluciones de conflictos aún sin commit. Gitloom no puede deshacerlo.',
   discardManyTitle: (count) => `¿Descartar ${count} cambios?`,
   discardTitle: '¿Descartar cambios?',
   undoTitle: '¿Deshacer el último commit?',
@@ -609,7 +609,7 @@ const zhCN: M = {
   abortMergeTitle: '中止合并？',
   abortOperationTitle: (operation) => `中止${operation}？`,
   abortMergeMessage:
-    '这将取消正在进行的合并或变基，并丢弃尚未提交的冲突解决结果。枝序 Branchloom 无法撤销此操作。',
+    '这将取消正在进行的合并或变基，并丢弃尚未提交的冲突解决结果。Git 织 Gitloom 无法撤销此操作。',
   discardManyTitle: (count) => `丢弃 ${count} 项更改？`,
   discardTitle: '丢弃更改？',
   undoTitle: '撤销最近一次提交？',

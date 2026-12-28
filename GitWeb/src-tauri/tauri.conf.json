@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Branchloom",
-  "mainBinaryName": "Branchloom",
+  "productName": "Gitloom",
+  "mainBinaryName": "Gitloom",
   "version": "../package.json",
-  "identifier": "io.github.nobugd.branchloom",
+  "identifier": "io.github.nobugd.gitloom",
   "build": {
     "beforeDevCommand": "npm run dev:web",
     "devUrl": "http://localhost:5173",
@@ -27,8 +27,8 @@
     ],
     "createUpdaterArtifacts": false,
     "category": "DeveloperTool",
-    "shortDescription": "枝序 Branchloom · Git 桌面客户端",
-    "longDescription": "Branchloom is an independent desktop Git client based on OpenGitDesktop.",
+    "shortDescription": "Git 织 Gitloom · Git 桌面客户端",
+    "longDescription": "Gitloom is an independent desktop Git client based on OpenGitDesktop.",
     "publisher": "nobugd",
     "homepage": "https://github.com/nobugd/OpenGitDesktop",
     "license": "GPL-2.0-only",

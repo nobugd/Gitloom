@@ -320,7 +320,7 @@ async fn send_openai_compatible(
             "HTTP-Referer",
             "https://github.com/nobugd/OpenGitDesktop".to_string(),
         ));
-        headers.push(("X-Title", "Branchloom".to_string()));
+        headers.push(("X-Title", "Gitloom".to_string()));
     }
 
     let response = post(

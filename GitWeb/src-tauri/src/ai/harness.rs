@@ -128,7 +128,7 @@ fn failed(message: impl Into<String>) -> HarnessOutcome {
 
 /// Aliases Claude Code resolves to the latest model of each family.
 const CLAUDE_CODE_MODELS: [&str; 4] = ["fable", "opus", "sonnet", "haiku"];
-const OPENCODE_AGENT: &str = "branchloom";
+const OPENCODE_AGENT: &str = "gitloom";
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -1147,7 +1147,7 @@ fn run_spec(
 fn work_dir() -> AppResult<String> {
     let dir = paths::join(&[
         &std::env::temp_dir().to_string_lossy(),
-        "branchloom-harness",
+        "gitloom-harness",
     ]);
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);
@@ -1509,8 +1509,8 @@ mod tests {
         let config: Value = serde_json::from_str(&opencode_config("prompt.txt")).unwrap();
         assert_eq!(config["agent"][OPENCODE_AGENT]["permission"], json!({"*": "ask"}));
         let args = opencode_args("");
-        assert!(args.windows(2).any(|pair| pair == ["--title", "branchloom"]));
-        assert!(args.windows(2).any(|pair| pair == ["--agent", "branchloom"]));
+        assert!(args.windows(2).any(|pair| pair == ["--title", "gitloom"]));
+        assert!(args.windows(2).any(|pair| pair == ["--agent", "gitloom"]));
         assert!(args.contains(&"--standalone".to_string()));
         assert!(!args.contains(&"-m".to_string()));
         assert!(opencode_args("vendor/model").ends_with(&strings(&["-m", "vendor/model"])));

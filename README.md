@@ -1,6 +1,6 @@
-# 枝序 Branchloom
+# Git 织 Gitloom
 
-枝序是 [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) 的独立开发分支，沿用 GPL-2.0 许可。首次打开默认使用简体中文，在设置中可以更换语言或跟随系统。应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。
+Git 织是 [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) 的独立开发分支，沿用 GPL-2.0 许可。首次打开默认使用简体中文，在设置中可以更换语言或跟随系统。应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。
 
 ## 从源码运行
 
@@ -31,7 +31,7 @@ npm run dev
 
 ## 上游项目资料
 
-以下介绍、安装脚本和下载链接指向上游 OpenGitDesktop。要使用枝序，请按上面的步骤从源码启动。
+以下介绍、安装脚本和下载链接指向上游 OpenGitDesktop。要使用Git 织，请按上面的步骤从源码启动。
 
 <div align="center">
 

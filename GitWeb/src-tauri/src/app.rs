@@ -61,7 +61,7 @@ fn updater() -> std::sync::MutexGuard<'static, Updater> {
     UPDATER.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-// No Branchloom signing key or release feed is configured. Keep every path
+// No Gitloom signing key or release feed is configured. Keep every path
 // disabled (startup, manual check, install), including in packaged builds.
 fn updates_enabled() -> bool {
     false
@@ -257,8 +257,8 @@ mod tests {
         assert!(conf["plugins"].get("updater").is_none());
         assert_eq!(conf["bundle"]["createUpdaterArtifacts"], false);
         assert!(conf["bundle"]["windows"]["nsis"].get("installerHooks").is_none());
-        assert_eq!(conf["identifier"], "io.github.nobugd.branchloom");
-        assert_eq!(crate::USER_DATA_DIR, "Branchloom");
+        assert_eq!(conf["identifier"], "io.github.nobugd.gitloom");
+        assert_eq!(crate::USER_DATA_DIR, "Gitloom");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import branchloomMark from '../assets/branchloom.svg'
+import gitloomMark from '../assets/gitloom.svg'
 import type { RepoUpdateStatus } from '../../../shared/git'
 
 /**
@@ -185,7 +185,7 @@ function RepoLane({ check, missing, title }: { check?: RepoUpdateStatus; missing
 }
 
 export function LaneMark({ size = 44 }: { size?: number }): JSX.Element {
-  return <img src={branchloomMark} width={size} height={size} alt="" draggable={false} className="block shrink-0" />
+  return <img src={gitloomMark} width={size} height={size} alt="" draggable={false} className="block shrink-0" />
 }
 
 export default RepoLane

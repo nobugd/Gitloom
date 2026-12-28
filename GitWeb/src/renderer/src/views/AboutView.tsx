@@ -226,7 +226,7 @@ function AboutView(): JSX.Element {
 
         <div className="mx-auto flex w-full max-w-xl flex-col items-center px-6 pb-14">
           <h1 className="rise-in mt-2 text-display font-semibold text-primary-text" style={stagger(1)}>
-            {locale === 'zh-CN' ? '枝序 Branchloom' : 'Branchloom'}
+            {locale === 'zh-CN' ? 'Git 织 Gitloom' : 'Gitloom'}
           </h1>
           <p className="rise-in mt-3 text-center text-body text-secondary-text" style={stagger(1)}>
             {t.tagline}

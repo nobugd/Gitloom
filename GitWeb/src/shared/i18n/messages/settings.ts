@@ -27,7 +27,7 @@ const ptBR = {
     signInHint: 'Entre para listar e gerenciar Pull Requests dos seus repositórios.',
     signIn: 'Entrar com GitHub',
     revokeHintBefore:
-      'O token foi apagado desta máquina. A autorização do Branchloom continua ativa na sua conta do GitHub — para removê-la de vez, ',
+      'O token foi apagado desta máquina. A autorização do Gitloom continua ativa na sua conta do GitHub — para removê-la de vez, ',
     revokeHintLink: 'revogue o acesso do aplicativo no GitHub',
     revokeHintAfter: '.'
   },
@@ -37,7 +37,7 @@ const ptBR = {
     autoPushHint: 'Ao commitar, envia as alterações para o remoto em seguida, sem precisar clicar em "Enviar origin" separadamente.',
     coAuthor: 'Crédito ao projeto original OpenGitDesktop',
     coAuthorHint:
-      'Quando ativado, cada commit feito pelo Branchloom inclui o projeto original OpenGitDesktop como coautor no histórico do repositório.',
+      'Quando ativado, cada commit feito pelo Gitloom inclui o projeto original OpenGitDesktop como coautor no histórico do repositório.',
     coAuthorPreview: 'Linha adicionada à mensagem:'
   },
   clone: {
@@ -298,7 +298,7 @@ const ptBR = {
   },
   app: {
     heading: 'Aplicativo',
-    about: 'Sobre o Branchloom',
+    about: 'Sobre o Gitloom',
     aboutHint: 'Nome, versão e data da build.'
   },
   connectedTo: (host: string) => `Conectado a ${host}`,
@@ -338,7 +338,7 @@ const en: M = {
     signInHint: 'Sign in to list and manage Pull Requests for your repositories.',
     signIn: 'Sign in with GitHub',
     revokeHintBefore:
-      'The token was deleted from this machine. Branchloom’s authorization is still active on your GitHub account — to remove it for good, ',
+      'The token was deleted from this machine. Gitloom’s authorization is still active on your GitHub account — to remove it for good, ',
     revokeHintLink: 'revoke the app’s access on GitHub',
     revokeHintAfter: '.'
   },
@@ -348,7 +348,7 @@ const en: M = {
     autoPushHint: 'After committing, pushes the changes to the remote right away, without clicking "Push origin" separately.',
     coAuthor: 'Credit the original OpenGitDesktop project',
     coAuthorHint:
-      'When enabled, each commit made through Branchloom credits the original OpenGitDesktop project as a co-author in the repository history.',
+      'When enabled, each commit made through Gitloom credits the original OpenGitDesktop project as a co-author in the repository history.',
     coAuthorPreview: 'Line added to the message:'
   },
   clone: {
@@ -607,7 +607,7 @@ const en: M = {
   },
   app: {
     heading: 'Application',
-    about: 'About Branchloom',
+    about: 'About Gitloom',
     aboutHint: 'Name, version and build date.'
   },
   connectedTo: (host) => `Connected to ${host}`,
@@ -645,7 +645,7 @@ const es: M = {
     signInHint: 'Inicia sesión para listar y gestionar los Pull Requests de tus repositorios.',
     signIn: 'Iniciar sesión con GitHub',
     revokeHintBefore:
-      'El token se borró de este equipo. La autorización de Branchloom sigue activa en tu cuenta de GitHub — para eliminarla definitivamente, ',
+      'El token se borró de este equipo. La autorización de Gitloom sigue activa en tu cuenta de GitHub — para eliminarla definitivamente, ',
     revokeHintLink: 'revoca el acceso de la aplicación en GitHub',
     revokeHintAfter: '.'
   },
@@ -655,7 +655,7 @@ const es: M = {
     autoPushHint: 'Al hacer commit, envía los cambios al remoto a continuación, sin tener que pulsar "Enviar origin" por separado.',
     coAuthor: 'Atribución al proyecto original OpenGitDesktop',
     coAuthorHint:
-      'Al activar esta opción, cada commit realizado desde Branchloom incluye al proyecto original OpenGitDesktop como coautor en el historial del repositorio.',
+      'Al activar esta opción, cada commit realizado desde Gitloom incluye al proyecto original OpenGitDesktop como coautor en el historial del repositorio.',
     coAuthorPreview: 'Línea añadida al mensaje:'
   },
   clone: {
@@ -915,7 +915,7 @@ const es: M = {
   },
   app: {
     heading: 'Aplicación',
-    about: 'Acerca de Branchloom',
+    about: 'Acerca de Gitloom',
     aboutHint: 'Nombre, versión y fecha de la build.'
   },
   connectedTo: (host) => `Conectado a ${host}`,
@@ -953,7 +953,7 @@ const zhCN: M = {
     signInHint: '登录后即可查看和管理仓库的拉取请求。',
     signIn: '使用 GitHub 登录',
     revokeHintBefore:
-      '本机令牌已删除。你的 GitHub 账号仍保留对枝序 Branchloom 的授权。如需彻底移除授权，请',
+      '本机令牌已删除。你的 GitHub 账号仍保留对Git 织 Gitloom 的授权。如需彻底移除授权，请',
     revokeHintLink: '前往 GitHub 撤销应用的访问权限',
     revokeHintAfter: '。'
   },
@@ -963,7 +963,7 @@ const zhCN: M = {
     autoPushHint: '提交后立即将更改推送到远程仓库，无需再点击“推送到 origin”。',
     coAuthor: '为原项目 OpenGitDesktop 署名',
     coAuthorHint:
-      '启用后，通过枝序 Branchloom 创建的每个提交都会将原项目 OpenGitDesktop 列为共同作者。这样可以在仓库历史记录中保留原项目署名，支持原项目。',
+      '启用后，通过Git 织 Gitloom 创建的每个提交都会将原项目 OpenGitDesktop 列为共同作者。这样可以在仓库历史记录中保留原项目署名，支持原项目。',
     coAuthorPreview: '将在提交说明中添加以下一行：'
   },
   clone: {
@@ -1222,7 +1222,7 @@ const zhCN: M = {
   },
   app: {
     heading: '应用',
-    about: '关于枝序 Branchloom',
+    about: '关于Git 织 Gitloom',
     aboutHint: '名称、版本和构建日期。'
   },
   connectedTo: (host) => `已连接到 ${host}`,

@@ -31,6 +31,29 @@ const ptBR = {
   stopAndStart: 'Parar e começar',
   letFinish: 'Deixar terminar',
   selectCommit: 'Selecione um commit.'
+,
+  actionPending: 'Ação pendente…',
+  comparing: 'Comparando versões…',
+  compareWithWorking: 'Comparar com o working tree',
+  compareWithLocal: 'Comparar com o repositório local',
+  compareRevision: 'Comparar revisão',
+  createPatch: 'Criar patch',
+  revertMenu: 'Desfazer (revert) deste commit',
+  branchHereMenu: 'Criar branch',
+  createTagMenu: 'Criar tag',
+  cherryPick: 'Cherry-pick...',
+  copyHashMenu: 'Copiar hash',
+  commitMenu: 'Menu do commit',
+  patchUnavailable: 'Patch indisponível nesta prévia.',
+  resetBranchTitle: (hash: string) => `Redefinir branch para ${hash}`,
+  resetBranchHereSoft: 'Redefinir branch aqui… (soft)',
+  resetBranchHereMixed: 'Redefinir branch aqui… (mixed)',
+  resetConfirm: 'Redefinir',
+  cherryPickConfirm: 'Cherry-pick',
+  cherryPickTitle: 'Cherry-pick de',
+  cherryPickMessage: 'Aplica as alterações deste commit à branch atual.',
+  resetSoftWarning: 'Mantém arquivos e índice; só move o branch.',
+  resetMixedWarning: 'Move o branch e redefinhe o índice; mantém os arquivos.'
 }
 
 type M = typeof ptBR
@@ -68,6 +91,29 @@ const en: M = {
   stopAndStart: 'Stop and start',
   letFinish: 'Let it finish',
   selectCommit: 'Select a commit.'
+,
+  actionPending: 'Action pending…',
+  comparing: 'Comparing revisions…',
+  compareWithWorking: 'Compare with working tree',
+  compareWithLocal: 'Compare with local repository',
+  compareRevision: 'Compare revision',
+  createPatch: 'Create patch',
+  revertMenu: 'Revert this commit',
+  branchHereMenu: 'Create branch',
+  createTagMenu: 'Create tag',
+  cherryPick: 'Cherry-Pick',
+  copyHashMenu: 'Copy Revision Number',
+  commitMenu: 'Commit actions',
+  patchUnavailable: 'Patch export is unavailable in this preview.',
+  resetBranchTitle: (hash) => `Reset branch to ${hash}`,
+  resetBranchHereSoft: 'Reset Current Branch to Here… (soft)',
+  resetBranchHereMixed: 'Reset Current Branch to Here… (mixed)',
+  resetConfirm: 'Reset',
+  cherryPickConfirm: 'Cherry-Pick',
+  cherryPickTitle: 'Cherry-Pick',
+  cherryPickMessage: 'Applies the changes of this commit to the current branch.',
+  resetSoftWarning: 'Keeps files and index; only moves the branch pointer.',
+  resetMixedWarning: 'Moves the branch and resets the index; keeps files.'
 }
 
 const es: M = {
@@ -103,6 +149,29 @@ const es: M = {
   stopAndStart: 'Detener y empezar',
   letFinish: 'Dejar terminar',
   selectCommit: 'Selecciona un commit.'
+,
+  actionPending: 'Acción pendiente…',
+  comparing: 'Comparando revisiones…',
+  compareWithWorking: 'Comparar con el árbol de trabajo',
+  compareWithLocal: 'Comparar con el repositorio local',
+  compareRevision: 'Comparar revisión',
+  createPatch: 'Crear parche',
+  revertMenu: 'Revertir este commit',
+  branchHereMenu: 'Crear rama',
+  createTagMenu: 'Crear etiqueta',
+  cherryPick: 'Cherry-Pick',
+  copyHashMenu: 'Copiar número de revisión',
+  commitMenu: 'Acciones del commit',
+  patchUnavailable: 'La exportación de parches no está disponible en esta vista previa.',
+  resetBranchTitle: (hash) => `Restablecer rama en ${hash}`,
+  resetBranchHereSoft: 'Restablecer rama actual aquí… (soft)',
+  resetBranchHereMixed: 'Restablecer rama actual aquí… (mixed)',
+  resetConfirm: 'Restablecer',
+  cherryPickConfirm: 'Cherry-Pick',
+  cherryPickTitle: 'Cherry-Pick',
+  cherryPickMessage: 'Aplica los cambios de este commit a la rama actual.',
+  resetSoftWarning: 'Conserva archivos e índice; solo mueve la rama.',
+  resetMixedWarning: 'Mueve la rama y reinicia el índice; conserva los archivos.'
 }
 
 const zhCN: M = {
@@ -137,6 +206,29 @@ const zhCN: M = {
   stopAndStart: '停止并开始新分析',
   letFinish: '等待完成',
   selectCommit: '请选择一次提交。'
+,
+  actionPending: '操作等待中…',
+  comparing: '正在比较版本…',
+  compareWithWorking: '与工作区比较',
+  compareWithLocal: '与本地仓库比较',
+  compareRevision: '比较当前版本',
+  createPatch: '创建补丁',
+  revertMenu: '还原此提交',
+  branchHereMenu: '新建分支',
+  createTagMenu: '新建标签',
+  cherryPick: '挑拣提交',
+  copyHashMenu: '复制版本号',
+  commitMenu: '提交操作',
+  patchUnavailable: '此预览不支持导出补丁。',
+  resetBranchTitle: (hash: string) => `将分支重置到 ${hash}`,
+  resetBranchHereSoft: '将当前分支重置到此…（保留暂存）',
+  resetBranchHereMixed: '将当前分支重置到此…（重置暂存）',
+  resetConfirm: '重置',
+  cherryPickConfirm: '挑拣提交',
+  cherryPickTitle: '挑拣提交',
+  cherryPickMessage: '把此提交的改动应用到当前分支。',
+  resetSoftWarning: '保留文件和暂存区，只移动分支指针。',
+  resetMixedWarning: '移动分支并重置暂存区，保留工作区文件。'
 }
 
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

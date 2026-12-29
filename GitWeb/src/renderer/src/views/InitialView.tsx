@@ -574,7 +574,7 @@ function InitialView(): JSX.Element {
               <span className="truncate text-body font-medium text-primary-text">{repo.name}</span>
               {check?.branch && (
                 <span className="inline-flex min-w-0 shrink items-center gap-1 rounded-pill border border-default-border bg-coal-raised/80 px-1.5 py-px font-mono text-meta leading-3.5 text-secondary-text">
-                  <GitBranch size={9.5} className="shrink-0" aria-hidden />
+                  <GitBranch size={10} className="shrink-0" aria-hidden />
                   <span className="truncate">{check.branch}</span>
                 </span>
               )}
@@ -610,7 +610,7 @@ function InitialView(): JSX.Element {
                     title={chip.title}
                     aria-label={chip.title}
                   >
-                    <chip.icon size={10.5} aria-hidden />
+                    <chip.icon size={12} aria-hidden />
                     {chip.value}
                   </span>
                 ))}

@@ -157,7 +157,7 @@ interface RepoState {
   /** Keeps one path of a case collision (agents.md / AGENTS.md); `source` picks the content. */
   resolveCaseCollision: (keepPath: string, source: string) => Promise<boolean>
   /** `expected`: the commit an approval card showed; main stages its paths and commits only if nothing moved. */
-  commitChanges: (summary: string, description: string, expected?: CommitTarget, api?: Window['api']) => Promise<void>
+  commitChanges: (summary: string, description: string, expected?: CommitTarget, api?: Window['api'], pushAfterCommit?: boolean) => Promise<void>
   /** Creates the repo on GitHub, sets origin and pushes; null (with `error` set) on failure. */
   publishRepository: (input: PublishRepositoryInput) => Promise<PublishRepositoryResult | null>
   /** With `expectedHash`, refuses unless HEAD is still that commit and unpublished. */
@@ -930,7 +930,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  commitChanges: async (summary: string, description: string, expected?: CommitTarget, api = window.api) => {
+  commitChanges: async (summary: string, description: string, expected?: CommitTarget, api = window.api, pushAfterCommit?: boolean) => {
     const { currentRepoPath } = get()
     if (!currentRepoPath) return
     set({ isBusy: true, error: null })
@@ -951,7 +951,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       set({ selectedFile: null, diffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
 
-      if (useAppSettingsStore.getState().settings?.commitAndPush) {
+      if (pushAfterCommit ?? useAppSettingsStore.getState().settings?.commitAndPush) {
         // Read from the repo committed to: the store's status is whichever
         // repo is open now, and the user may have switched during the commit.
         const status = await window.api.git.status(currentRepoPath)

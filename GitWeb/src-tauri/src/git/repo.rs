@@ -625,6 +625,18 @@ pub async fn get_branch_diff(cwd: &Path, base: &str, head: &str) -> AppResult<St
     read_checked(&["diff", "--no-ext-diff", &range, "-U3"], cwd, &["diff", &range]).await
 }
 
+pub async fn get_revision_diff(cwd: &Path, from: &str, to: Option<&str>) -> AppResult<String> {
+    assert_not_option(from, msg!("git.optionLabel.baseBranch"))?;
+    let range = match to {
+        Some(target) => {
+            assert_not_option(target, msg!("git.optionLabel.sourceBranch"))?;
+            format!("{from}..{target}")
+        }
+        None => from.to_string(),
+    };
+    read_checked(&["diff", "--no-ext-diff", "-U3", &range], cwd, &["diff", &range]).await
+}
+
 /// The commit `paths` would make, built in a private copy of the index: the
 /// real one is only read. `env` points git at the copy until `dispose`.
 struct CommitIndex {
@@ -1101,6 +1113,10 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:diffStagedAll" => json(get_staged_diff_all(&cwd_arg(args, 0)?).await?)?,
         "git:diffUnstagedAll" => json(get_unstaged_diff_all(&cwd_arg(args, 0)?).await?)?,
         "git:branchDiff" => json(get_branch_diff(&cwd_arg(args, 0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?)?,
+        "git:revisionDiff" => {
+            let to: Option<String> = args.get(2)?;
+            json(get_revision_diff(&cwd_arg(args, 0)?, &args.get::<String>(1)?, to.as_deref()).await?)?
+        }
         // The co-author credit is applied here rather than in the UI so every
         // commit path (the Changes view and the AI agent alike) honors the
         // setting. A merge being concluded (empty summary) keeps git's
@@ -1679,6 +1695,11 @@ mod tests {
         let dir = TempDir::new("repo-diff-fail");
         assert!(raw(get_staged_diff_all(&dir.0).await.unwrap_err()).to_lowercase().contains("git"));
         assert_eq!(get_branch_diff(&dir.0, "-x", "main").await.unwrap_err(), msg!("git.optionLikeValue", msg!("git.optionLabel.baseBranch")).into());
+        assert_eq!(get_revision_diff(&dir.0, "-x", None).await.unwrap_err(), msg!("git.optionLikeValue", msg!("git.optionLabel.baseBranch")).into());
+        assert_eq!(
+            get_revision_diff(&dir.0, "HEAD", Some("-y")).await.unwrap_err(),
+            msg!("git.optionLikeValue", msg!("git.optionLabel.sourceBranch")).into()
+        );
     }
 
     // --- case collisions (caseCollision.test.ts) ---

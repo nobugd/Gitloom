@@ -134,6 +134,7 @@ export interface Api {
     diffStagedAll: (cwd: string) => Promise<string>
     diffUnstagedAll: (cwd: string) => Promise<string>
     branchDiff: (cwd: string, base: string, head: string) => Promise<string>
+    revisionDiff: (cwd: string, from: string, to?: string) => Promise<string>
     commit: (summary: string, description: string, cwd: string, expected?: CommitTarget) => Promise<void>
     /** What committing now would record (`paths` staged first), read in a private index copy. */
     commitTarget: (cwd: string, paths: string[]) => Promise<CommitTarget>
@@ -249,6 +250,7 @@ export interface Api {
   }
   dialogs: {
     openDirectory: () => Promise<string | null>
+    savePatch: (defaultName: string, content: string) => Promise<string | null>
   }
   /** AI provider keys only — main rejects any other key prefix. */
   secrets: {

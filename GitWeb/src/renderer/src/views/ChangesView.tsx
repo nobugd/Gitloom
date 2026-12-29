@@ -6,10 +6,16 @@ import {
   ArrowLeft,
   CaseSensitive,
   Check,
+  ChevronRight,
+  FileCode2,
+  FileText,
+  X,
   FileDiff,
   GitBranch,
   GitCommitHorizontal,
   GitMerge,
+  Minus,
+  Plus,
   Loader2,
   StepForward,
   MoreHorizontal,
@@ -77,6 +83,9 @@ const DEFAULT_SIDEBAR_WIDTH = 316
 const MIN_COMMIT_PANEL_HEIGHT = 136
 const MAX_COMMIT_PANEL_HEIGHT = 480
 const DEFAULT_COMMIT_PANEL_HEIGHT = 228
+const WB_HEIGHT_KEY = 'workbench.commitPanelHeight'
+const WB_MIN_COMMIT_HEIGHT = 122
+const WB_DEFAULT_COMMIT_HEIGHT = 166
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
 // The shortcuts accept Ctrl or Cmd (ctrlKey || metaKey); the help shows the one this keyboard has.
@@ -280,35 +289,49 @@ function LineStat({ stat }: { stat: FileLineStat }): JSX.Element {
   )
 }
 
+const CODE_EXT = /\.(c|cc|cpp|cs|css|go|h|hpp|html|java|js|jsx|json|kt|mjs|py|rs|scss|sh|sql|svelte|toml|ts|tsx|vue|xml|yaml|yml)$/i
+function isCodeFile(path: string): boolean {
+  return CODE_EXT.test(path)
+}
+
 function splitPath(path: string): { name: string; dir: string } {
   const slash = path.lastIndexOf('/')
   return slash < 0 ? { name: path, dir: '' } : { name: path.slice(slash + 1), dir: path.slice(0, slash) }
 }
 
+const EMPTY_CHECKED_KEYS: ReadonlySet<string> = new Set()
+
 /** One changed file — the same row in the staged and unstaged lists, virtualized or not. */
 function FileRow({
   entry,
   kind,
+  rowChecked,
   selected,
   focused,
   stat,
   onToggle,
   onSelect,
+  onStageAction,
   onDiscard,
-  onContextMenu
+  onContextMenu,
+  dense = false
 }: {
   entry: StatusEntry
   kind: 'staged' | 'unstaged'
+  rowChecked?: boolean
   selected: boolean
   focused: boolean
   stat?: FileLineStat
   onToggle: () => void
   onSelect: () => void
+  onStageAction?: () => void
   onDiscard?: () => void
   onContextMenu: (e: React.MouseEvent) => void
+  dense?: boolean
 }): JSX.Element {
   const t = useT().changes
   const staged = kind === 'staged'
+  const isChecked = rowChecked ?? staged
   const labelId = labelIdFor(kind, entry.path)
   const { name, dir } = splitPath(entry.path)
   return (
@@ -318,19 +341,19 @@ function FileRow({
       aria-label={staged ? t.fileRowStaged(entry.path) : t.fileRowUnstaged(entry.path)}
       aria-selected={selected}
       onContextMenu={onContextMenu}
-      className={`list-row file-row group py-1 pr-1 ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
+      className={`list-row file-row group py-1 pr-1 ${dense ? 'wb-file-row' : ''} ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
     >
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
         <input
           type="checkbox"
-          checked={staged}
+          checked={isChecked}
           aria-labelledby={labelId}
           onChange={onToggle}
           onClick={(e) => e.stopPropagation()}
           className="file-check"
         />
         <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          <StatusBadge code={statusCode(entry, staged)} />
+          {dense ? (isCodeFile(entry.path) ? <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden /> : <FileText size={13} className="shrink-0 text-tertiary-text" aria-hidden />) : <StatusBadge code={statusCode(entry, staged)} />}
           <span id={labelId} className="sr-only">
             {entry.path}
           </span>
@@ -340,12 +363,23 @@ function FileRow({
           </span>
         </button>
         {stat && <LineStat stat={stat} />}
+        {onStageAction && (
+          <button
+            type="button"
+            title={staged ? t.unstageFile : t.stageFile}
+            aria-label={staged ? t.unstageFile : t.stageFile}
+            onClick={(e) => { e.stopPropagation(); onStageAction() }}
+            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-95"
+          >
+            {staged ? <Minus size={12} aria-hidden /> : <Plus size={12} aria-hidden />}
+          </button>
+        )}
         {onDiscard && (
           <button
             type="button"
             title={t.discard}
             aria-label={t.discardFileAria(entry.path)}
-            onClick={onDiscard}
+            onClick={(e) => { e.stopPropagation(); onDiscard() }}
             className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-danger-red focus-visible:opacity-100 active:scale-95"
           >
             <RotateCcw size={12} aria-hidden />
@@ -414,7 +448,7 @@ export interface ChangesWorkbenchProps {
   width: number
   onWidthChange: (width: number) => void
   collapsed: boolean
-  leftHeader?: ReactNode
+  leftHeader?: (actions?: ReactNode) => ReactNode
   leftOverride?: ReactNode
   rightTopBar?: ReactNode
   overrideDiff?: ReactNode
@@ -481,6 +515,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const setSummary = (value: string): void => setCommitDraft({ summary: value })
   const setDescription = (value: string): void => setCommitDraft({ description: value })
   const [filter, setFilter] = useState('')
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [currentOnly, setCurrentOnly] = useState(false)
+  const filterButtonRef = useRef<HTMLButtonElement>(null)
+  const [stagedOpen, setStagedOpen] = useState(true)
+  const [unstagedOpen, setUnstagedOpen] = useState(true)
   const [generating, setGenerating] = useState(false)
   const commitTemplate = useAppSettingsStore((s) => s.settings?.commitTemplate ?? '')
   const commitLanguage = useAppSettingsStore((s) => s.settings?.commitLanguage ?? '')
@@ -504,6 +543,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     }
   }, [])
   const [committing, setCommitting] = useState(false)
+  const [pushRequested, setPushRequested] = useState(false)
   const commitDustRef = useRef<{ dust: Dust; paths: Set<string>; left: boolean } | null>(null)
   // Synchronous twin of `committing`: two quick Ctrl+Enter presses both land
   // before the re-render that would disable the shortcut.
@@ -532,7 +572,36 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     },
     [workbench]
   )
-  const [commitPanelHeight, setCommitPanelHeight] = useState(DEFAULT_COMMIT_PANEL_HEIGHT)
+  const inWorkbench = Boolean(workbench)
+  const [commitPanelHeight, setCommitPanelHeight] = useState(() => {
+    if (!workbench) return DEFAULT_COMMIT_PANEL_HEIGHT
+    try {
+      const saved = Number(localStorage.getItem(WB_HEIGHT_KEY))
+      if (saved >= WB_MIN_COMMIT_HEIGHT && saved <= MAX_COMMIT_PANEL_HEIGHT) return saved
+    } catch { /* Storage may be unavailable. */ }
+    return WB_DEFAULT_COMMIT_HEIGHT
+  })
+  const [panelMax, setPanelMax] = useState(MAX_COMMIT_PANEL_HEIGHT)
+  const panelMin = inWorkbench ? WB_MIN_COMMIT_HEIGHT : MIN_COMMIT_PANEL_HEIGHT
+  const displayHeight = Math.min(commitPanelHeight, panelMax)
+  const showEditor = !workbench?.collapsed && !workbench?.leftOverride
+  useLayoutEffect(() => {
+    const body = commitPanelRef.current?.parentElement
+    if (!inWorkbench || !body) return
+    const observer = new ResizeObserver(([entry]) => {
+      // Keep the filter and six tree rows reachable when the window shrinks.
+      setPanelMax(Math.max(WB_MIN_COMMIT_HEIGHT, Math.min(MAX_COMMIT_PANEL_HEIGHT, Math.floor(entry.contentRect.height) - 182)))
+    })
+    observer.observe(body)
+    return () => observer.disconnect()
+  }, [inWorkbench, showEditor])
+  useEffect(() => {
+    if (!inWorkbench) return
+    try { localStorage.setItem(WB_HEIGHT_KEY, String(commitPanelHeight)) } catch { /* Session only. */ }
+  }, [commitPanelHeight, inWorkbench])
+  const resizePanel = useCallback((height: number) => {
+    setCommitPanelHeight(Math.max(panelMin, Math.min(panelMax, Math.round(height))))
+  }, [panelMin, panelMax])
   const [contextMenu, setContextMenu] = useState<{
     x: number
     y: number
@@ -578,35 +647,18 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     [effectiveSidebarWidth, updateSidebarWidth]
   )
 
-  // commitPanelHeight is only a floor: the summary wrapping or the hint can hold
-  // the panel taller. The divider reports and resizes from the real height, so
-  // a drag or arrow key never starts from a size that isn't on screen.
-  const [renderedPanelHeight, setRenderedPanelHeight] = useState(DEFAULT_COMMIT_PANEL_HEIGHT)
-  const panelObserverRef = useRef<ResizeObserver | null>(null)
-  const setCommitPanelNode = useCallback((el: HTMLDivElement | null) => {
-    commitPanelRef.current = el
-    panelObserverRef.current?.disconnect()
-    panelObserverRef.current = null
-    if (!el) return
-    const observer = new ResizeObserver(() => setRenderedPanelHeight(Math.round(el.getBoundingClientRect().height)))
-    observer.observe(el)
-    panelObserverRef.current = observer
-  }, [])
-
   const handleCommitPanelResizeStart = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault()
       commitPanelDraggingRef.current = true
       const startY = e.clientY
-      const startHeight = renderedPanelHeight
+      const startHeight = commitPanelRef.current?.offsetHeight ?? displayHeight
       document.body.style.cursor = 'row-resize'
       document.body.style.userSelect = 'none'
 
       function onMouseMove(moveEvent: MouseEvent): void {
         if (!commitPanelDraggingRef.current) return
-        // Dragging the top edge: moving up grows the panel.
-        const next = startHeight - (moveEvent.clientY - startY)
-        setCommitPanelHeight(Math.min(MAX_COMMIT_PANEL_HEIGHT, Math.max(MIN_COMMIT_PANEL_HEIGHT, next)))
+        resizePanel(startHeight - (moveEvent.clientY - startY))
       }
       function onMouseUp(): void {
         commitPanelDraggingRef.current = false
@@ -620,7 +672,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       document.addEventListener('pointerup', onMouseUp)
       document.addEventListener('pointercancel', onMouseUp)
     },
-    [renderedPanelHeight]
+    [displayHeight, resizePanel]
   )
 
   const { staged, unstaged, conflicted } = useMemo(() => splitStatus(status), [status])
@@ -672,10 +724,26 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     [staged, filter]
   )
   const filteredUnstaged = useMemo(
-    () => unstaged.filter((e) => e.path.toLowerCase().includes(filter.toLowerCase())),
-    [unstaged, filter]
+    () => unstaged.filter((e) => currentOnly ? selectedFile?.path === e.path : e.path.toLowerCase().includes(filter.toLowerCase())),
+    [unstaged, filter, currentOnly, selectedFile]
   )
+  useEffect(() => {
+    if (currentOnly && (!selectedFile || filteredUnstaged.length === 0)) setCurrentOnly(false)
+  }, [currentOnly, selectedFile, filteredUnstaged.length])
+  const [checkedState, setCheckedState] = useState<{ repo: string | null; keys: ReadonlySet<string> }>({
+    repo: null,
+    keys: EMPTY_CHECKED_KEYS
+  })
+  const activeCheckedKeys = checkedState.repo === currentRepoPath ? checkedState.keys : EMPTY_CHECKED_KEYS
   const stagedPaths = useMemo(() => new Set(staged.map((e) => e.path)), [staged])
+  const checkedStagedPaths = useMemo(
+    () => filteredStaged.filter((e) => activeCheckedKeys.has(`staged:${e.path}`)).map((e) => e.path),
+    [filteredStaged, activeCheckedKeys]
+  )
+  const checkedUnstagedPaths = useMemo(
+    () => filteredUnstaged.filter((e) => activeCheckedKeys.has(`unstaged:${e.path}`)).map((e) => e.path),
+    [filteredUnstaged, activeCheckedKeys]
+  )
   const totalCount = staged.length + unstaged.length + conflicted.length
   const canConcludeMerge = Boolean(status?.mergeInProgress) && conflicted.length === 0
   const finalMessage = useMemo(() => {
@@ -699,17 +767,17 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const flatEntries = useMemo<FlatEntry[]>(() => {
     return [
       ...conflicted.map((entry) => ({ kind: 'conflict' as const, entry })),
-      ...filteredStaged.map((entry) => ({ kind: 'staged' as const, entry })),
-      ...filteredUnstaged.map((entry) => ({ kind: 'unstaged' as const, entry }))
+      ...(stagedOpen ? filteredStaged : []).map((entry) => ({ kind: 'staged' as const, entry })),
+      ...(unstagedOpen ? filteredUnstaged : []).map((entry) => ({ kind: 'unstaged' as const, entry }))
     ]
-  }, [conflicted, filteredStaged, filteredUnstaged])
+  }, [conflicted, filteredStaged, filteredUnstaged, stagedOpen, unstagedOpen])
 
   const virtualRows = useMemo<VirtualRow[]>(() => {
     const indexByKey = new Map<string, number>()
     flatEntries.forEach((f, i) => indexByKey.set(`${f.kind}:${f.entry.path}`, i))
 
     const rows: VirtualRow[] = [{ key: 'staged-header', type: 'staged-header', count: filteredStaged.length }]
-    for (const entry of filteredStaged) {
+    for (const entry of stagedOpen ? filteredStaged : []) {
       rows.push({
         key: `staged:${entry.path}`,
         type: 'file',
@@ -722,7 +790,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     if (filteredUnstaged.length === 0) {
       rows.push({ key: 'empty-unstaged', type: 'empty-unstaged' })
     } else {
-      for (const entry of filteredUnstaged) {
+      for (const entry of unstagedOpen ? filteredUnstaged : []) {
         rows.push({
           key: `unstaged:${entry.path}`,
           type: 'file',
@@ -732,8 +800,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         })
       }
     }
-    return rows
-  }, [filteredStaged, filteredUnstaged, flatEntries])
+    if (!inWorkbench) return rows
+    return rows.filter((row) => row.type === 'file' || (row.type !== 'empty-unstaged' && row.count > 0))
+  }, [filteredStaged, filteredUnstaged, flatEntries, inWorkbench, stagedOpen, unstagedOpen])
 
   const shouldVirtualize = filteredStaged.length + filteredUnstaged.length >= VIRTUALIZE_FILE_THRESHOLD
 
@@ -742,6 +811,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     getScrollElement: () => listRef.current,
     estimateSize: (index) => {
       const row = virtualRows[index]
+      if (inWorkbench) {
+        if (row && (row.type === 'staged-header' || row.type === 'unstaged-header')) return 34
+        return 29
+      }
       if (!row) return FILE_ROW_ESTIMATE
       if (row.type === 'staged-header' || row.type === 'unstaged-header') return SECTION_HEADER_ESTIMATE
       if (row.type === 'empty-unstaged') return EMPTY_ROW_ESTIMATE
@@ -811,12 +884,14 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   }
 
   // `skipSensitiveCheck`: the user already saw the warning and chose to commit anyway.
-  async function handleCommit(options?: { skipSensitiveCheck?: boolean }): Promise<void> {
+  async function handleCommit(options?: { skipSensitiveCheck?: boolean; push?: boolean }): Promise<void> {
     // Ctrl+Enter reaches here too, so the in-flight generation guard lives
     // here and not only on the button.
     if (committingRef.current || generating) return
     if (sequenceOperation) return
     if (!canConcludeMerge && (!summary.trim() || staged.length === 0)) return
+    const push = options?.push ?? commitAndPush
+    setPushRequested(push)
     committingRef.current = true
     setCommitting(true)
     setAiError(null)
@@ -850,7 +925,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         setSensitiveFindings(findings)
         return
       }
-      await commitChanges(finalMessage.summary, finalMessage.description)
+      if (options?.push === undefined) await commitChanges(finalMessage.summary, finalMessage.description)
+      else await commitChanges(finalMessage.summary, finalMessage.description, undefined, undefined, push)
       const after = useRepoStore.getState()
       if (left() || after.error) return
       setApplyTemplate(true)
@@ -858,7 +934,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       if (after.commitSummary === summary) setSummary('')
       if (after.commitDescription === description) setDescription('')
       setJustCommitted(true)
-      const success = commitAndPush ? t.committedAndPushed(currentBranch) : t.committed(currentBranch)
+      const success = push ? t.committedAndPushed(currentBranch) : t.committed(currentBranch)
       setLiveMessage(success)
       setTimeout(() => setJustCommitted(false), 1800)
     } finally {
@@ -906,6 +982,56 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     } finally {
       if (request === generation.revision) setGenerating(false)
     }
+  }
+
+  function toggleChecked(kind: 'staged' | 'unstaged', path: string): void {
+    const key = `${kind}:${path}`
+    setCheckedState((prev) => {
+      const next = new Set(prev.repo === currentRepoPath ? prev.keys : EMPTY_CHECKED_KEYS)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return { repo: currentRepoPath, keys: next }
+    })
+  }
+
+  function toggleGroupChecked(kind: 'staged' | 'unstaged'): void {
+    const list = kind === 'staged' ? filteredStaged : filteredUnstaged
+    const selectedCount = kind === 'staged' ? checkedStagedPaths.length : checkedUnstagedPaths.length
+    setCheckedState((prev) => {
+      const next = new Set(prev.repo === currentRepoPath ? prev.keys : EMPTY_CHECKED_KEYS)
+      if (selectedCount === list.length && list.length > 0) {
+        for (const entry of list) next.delete(`${kind}:${entry.path}`)
+      } else {
+        for (const entry of list) next.add(`${kind}:${entry.path}`)
+      }
+      return { repo: currentRepoPath, keys: next }
+    })
+  }
+
+  function clearChecked(kind: 'staged' | 'unstaged', paths: string[]): void {
+    if (paths.length === 0) return
+    setCheckedState((prev) => {
+      if (prev.repo !== currentRepoPath || prev.keys.size === 0) return prev
+      const next = new Set(prev.keys)
+      for (const path of paths) next.delete(`${kind}:${path}`)
+      return { repo: currentRepoPath, keys: next }
+    })
+  }
+
+  async function handleStageSubset(paths: string[]): Promise<void> {
+    if (paths.length === 0) return
+    setBulkAction('stage')
+    try {
+      await stagePaths(paths)
+      clearChecked('unstaged', paths)
+      setLiveMessage(t.stagedCount(paths.length))
+    } finally {
+      setBulkAction(null)
+    }
+  }
+
+  async function handleStageAll(): Promise<void> {
+    await handleStageSubset(filteredUnstaged.map((e) => e.path))
   }
 
   function requestDiscard(paths: string | string[]): void {
@@ -975,24 +1101,22 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     else stagePaths([entry.path])
   }
 
-  async function handleStageAll(): Promise<void> {
-    setBulkAction('stage')
+
+
+  async function handleUnstageSubset(paths: string[]): Promise<void> {
+    if (paths.length === 0) return
+    setBulkAction('unstage')
     try {
-      await stagePaths(filteredUnstaged.map((e) => e.path))
-      setLiveMessage(t.stagedCount(filteredUnstaged.length))
+      await unstagePaths(paths)
+      clearChecked('staged', paths)
+      setLiveMessage(t.unstagedCount(paths.length))
     } finally {
       setBulkAction(null)
     }
   }
 
   async function handleUnstageAll(): Promise<void> {
-    setBulkAction('unstage')
-    try {
-      await unstagePaths(filteredStaged.map((e) => e.path))
-      setLiveMessage(t.unstagedCount(filteredStaged.length))
-    } finally {
-      setBulkAction(null)
-    }
+    await handleUnstageSubset(filteredStaged.map((e) => e.path))
   }
 
   function selectFlat(index: number): void {
@@ -1006,7 +1130,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   }
 
   function handleListKeyDown(e: React.KeyboardEvent): void {
-    if (flatEntries.length === 0) return
+    if (e.target !== e.currentTarget || flatEntries.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       selectFlat(Math.min(focusIndex + 1, flatEntries.length - 1))
@@ -1021,7 +1145,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       const item = flatEntries[focusIndex]
       if (!item || item.kind === 'conflict') return
       e.preventDefault()
-      toggleStage(item.entry)
+      if (inWorkbench) toggleChecked(item.kind, item.entry.path)
+      else toggleStage(item.entry)
     }
   }
 
@@ -1094,6 +1219,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     if (action.paths.length > 1) setBulkAction('discard')
     try {
       await discardPaths(action.paths)
+      clearChecked('unstaged', action.paths)
       setLiveMessage(
         action.paths.length === 1 ? t.discardedOne(action.paths[0]) : t.discardedMany(action.paths.length)
       )
@@ -1126,7 +1252,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   // Once the staged rows are gone the commit has landed: what's left of the
   // wait is the push, so the button says so while the rows crumble.
   const commitLabel = committing
-    ? commitAndPush && !canConcludeMerge && staged.length === 0
+    ? pushRequested && !canConcludeMerge && staged.length === 0
       ? t.pushingAfterCommit
       : t.committing
     : justCommitted
@@ -1160,6 +1286,127 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           ? t.writeSummary
           : null
 
+  function renderChangeRow(row: VirtualRow): JSX.Element {
+    if (row.type === 'file') {
+      const { entry, kind, flatIdx } = row
+      const stagedRow = kind === 'staged'
+      return (
+        <ul role="presentation" className={`px-1.5 ${bulkAction ? 'pointer-events-none opacity-40' : ''}`}>
+          <FileRow entry={entry} kind={kind} dense={inWorkbench}
+            rowChecked={inWorkbench ? activeCheckedKeys.has(`${kind}:${entry.path}`) : undefined}
+            selected={selectedFile?.path === entry.path && selectedFile.staged === stagedRow}
+            focused={isRowFocused(kind, entry.path)} stat={lineStats?.[kind].get(entry.path)}
+            onToggle={() => (inWorkbench ? toggleChecked(kind, entry.path) : toggleStage(entry))}
+            onStageAction={inWorkbench ? () => toggleStage(entry) : undefined}
+            onSelect={() => selectFlat(flatIdx)}
+            onDiscard={() => requestDiscard(entry.path)} onContextMenu={(e) => void openFileContextMenu(e, entry)} />
+        </ul>
+      )
+    }
+    if (row.type === 'empty-unstaged') return <div role="row"><div role="gridcell" className="px-3 py-2 text-caption text-tertiary-text">{t.noUnstaged}</div></div>
+    const checked = row.type === 'staged-header'
+    if (!inWorkbench && !checked) return <UnstagedSectionHeader count={row.count} bulkAction={bulkAction} onStageAll={handleStageAll} onDiscardAll={requestDiscardAll} />
+    const groupKind = checked ? 'staged' : 'unstaged'
+    const selectedPaths = checked ? checkedStagedPaths : checkedUnstagedPaths
+    const hasSelection = selectedPaths.length > 0
+    const allSelected = row.count > 0 && selectedPaths.length === row.count
+    const someSelected = hasSelection && !allSelected
+    const open = checked ? stagedOpen : unstagedOpen
+    const toggle = checked ? setStagedOpen : setUnstagedOpen
+    const groupLabel = checked
+      ? (status && status.entries.every((e) => e.index !== ' ' && e.worktree === ' ') ? t.filesChanged(staged.length) : t.staged)
+      : t.unstaged
+    const stageActionLabel = checked
+      ? (hasSelection ? t.unstageSelected(selectedPaths.length) : t.unstageAll)
+      : (hasSelection ? t.stageSelected(selectedPaths.length) : t.stageAll)
+    const discardActionLabel = hasSelection ? t.discardSelected(selectedPaths.length) : t.discardGroupTitle
+    return (
+      <div role="row" aria-label={checked ? t.stagedRow(row.count) : t.unstagedRow(row.count)} className={inWorkbench ? 'wb-group' : 'px-2.5 py-1.5'}>
+        <div role="gridcell" className={inWorkbench ? 'wb-group-row' : 'flex items-center justify-between gap-1'}>
+          {inWorkbench ? (
+            <>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-label={groupLabel}
+                onClick={() => toggle(!open)}
+                className="wb-group-chevron"
+              >
+                <ChevronRight size={13} className={`transition-transform duration-150 ${open ? 'rotate-90' : ''}`} aria-hidden />
+              </button>
+              <input
+                type="checkbox"
+                className="file-check"
+                checked={allSelected}
+                ref={(el) => { if (el) el.indeterminate = someSelected }}
+                aria-label={groupLabel}
+                disabled={row.count === 0 || !!bulkAction || isBusy}
+                onChange={() => {
+                  if (row.count === 0 || !!bulkAction || isBusy) return
+                  toggleGroupChecked(groupKind)
+                }}
+              />
+              <button
+                type="button"
+                aria-expanded={open}
+                className="wb-group-toggle"
+                title={checked ? t.stagedHint : t.unstagedHint}
+                onClick={() => toggle(!open)}
+              >
+                <span className="truncate">{groupLabel}</span>
+                <span className="count tabular-nums">{hasSelection ? `${selectedPaths.length}/${row.count}` : row.count}</span>
+              </button>
+              <span className="ml-auto flex shrink-0 items-center gap-0.5">
+                {!checked && (
+                  <button
+                    type="button"
+                    aria-label={discardActionLabel}
+                    title={discardActionLabel}
+                    disabled={!row.count || isBusy || !!bulkAction}
+                    onClick={() => (hasSelection ? requestDiscard(selectedPaths) : requestDiscardAll())}
+                    className="wb-group-icon"
+                  >
+                    <RotateCcw size={13} aria-hidden />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={hasSelection ? 'wb-group-pill' : 'wb-group-icon'}
+                  aria-label={stageActionLabel}
+                  title={stageActionLabel}
+                  disabled={!row.count || !!bulkAction || isBusy}
+                  onClick={() => {
+                    if (checked) void (hasSelection ? handleUnstageSubset(selectedPaths) : handleUnstageAll())
+                    else void (hasSelection ? handleStageSubset(selectedPaths) : handleStageAll())
+                  }}
+                >
+                  {checked ? <Minus size={13} aria-hidden /> : <Plus size={13} aria-hidden />}
+                  {hasSelection && <span className="tabular-nums">{selectedPaths.length}</span>}
+                </button>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="files-section-title is-staged" title={t.stagedHint}>
+                {t.staged}<span className="count-badge">{filteredStaged.length}</span><SectionHint text={t.stagedHint} />
+              </span>
+              <button
+                type="button"
+                className="wb-group-icon"
+                aria-label={t.unstageAll}
+                title={t.unstageAll}
+                disabled={!row.count || !!bulkAction || isBusy}
+                onClick={() => void handleUnstageAll()}
+              >
+                <Minus size={13} aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   const hideLeftPane = Boolean(workbench?.collapsed)
 
   return (
@@ -1167,17 +1414,46 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       <h1 className="sr-only">{t.title}</h1>
       {!hideLeftPane && (
       <div
-        className={`flex flex-col overflow-hidden bg-obsidian-panel ${narrow ? (showFileDetail ? 'hidden' : 'min-w-0 w-full') : 'shrink-0'}`}
+        className={`${workbench ? 'wb-changes-pane ' : ''}flex flex-col overflow-hidden bg-obsidian-panel ${narrow ? (showFileDetail ? 'hidden' : 'min-w-0 w-full') : 'shrink-0'}`}
         style={narrow ? undefined : { width: effectiveSidebarWidth }}
       >
-        {workbench?.leftHeader}
+        {workbench?.leftHeader?.(!workbench.leftOverride && (
+          <>
+            {filterOpen && (
+              <input ref={(el) => { if (el && !filter) el.focus() }} type="search" value={filter}
+                aria-label={t.filterFiles} placeholder={t.filterFiles}
+                className="field h-7 min-w-0 max-w-52 px-2 py-0 text-caption"
+                onChange={(e) => { setFilter(e.target.value); setStagedOpen(true); setUnstagedOpen(true) }}
+                onBlur={(e) => {
+                  if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.wb-filter-options')) return
+                  if (!filter && !currentOnly) setFilterOpen(false)
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return
+                  if (e.key === 'Escape') { setFilter(''); setCurrentOnly(false); setFilterOpen(false); filterButtonRef.current?.focus() }
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) listRef.current?.focus()
+                }} />
+            )}
+            {filterOpen && (
+              <div className="wb-filter-options flex shrink-0 items-center">
+                {filter && <button type="button" className="btn-ghost size-7 px-0" title={t.clearFilter} aria-label={t.clearFilter} onClick={() => { setFilter(''); filterButtonRef.current?.focus() }}><X size={13} aria-hidden /></button>}
+                <button type="button" className={`btn-ghost size-7 px-0 ${currentOnly ? 'text-command-blue' : ''}`} aria-pressed={currentOnly} aria-label={t.currentFileFilter} title={t.currentFileFilter} disabled={!selectedFile?.staged} onClick={() => setCurrentOnly((v) => !v)}><FileDiff size={14} aria-hidden /></button>
+              </div>
+            )}
+            <button ref={filterButtonRef} type="button" className={`btn-ghost size-6 shrink-0 px-0 ${filter || currentOnly ? 'text-command-blue' : ''}`}
+              aria-label={t.filterFiles} aria-expanded={filterOpen} title={filter ? `${t.filterFiles}: ${filter}` : t.filterFiles}
+              onClick={() => { setFilterOpen((v) => !v) }}>
+              <Search size={15} aria-hidden />
+            </button>
+          </>
+        ))}
         <div id={statusRegionId} className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {liveMessage}
         </div>
         {workbench?.leftOverride ? (
           <div className="min-h-0 flex-1 overflow-y-auto">{workbench.leftOverride}</div>
         ) : (
-        <>
+        <div className={workbench ? 'wb-tree-pane flex min-h-0 flex-1 flex-col overflow-hidden' : 'contents'}>
 
         {sequenceOperation && (
           <section className="border-b border-warning-amber/20 bg-warning-amber-soft p-3">
@@ -1313,8 +1589,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           </section>
         )}
 
-        {totalCount > 0 && <ChangeMeter entries={meterEntries} stagedCount={staged.length} lines={meterLines} />}
+        {!inWorkbench && totalCount > 0 && <ChangeMeter entries={meterEntries} stagedCount={staged.length} lines={meterLines} />}
 
+        {!inWorkbench && (
         <div className="px-2.5 pt-2 pb-1">
           <div className="flex items-center gap-1.5">
             <label className="field flex h-[28px] min-w-0 flex-1 items-center gap-1.5 py-0">
@@ -1324,7 +1601,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 placeholder={t.filterFiles}
                 aria-label={t.filterFiles}
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={(e) => { setFilter(e.target.value); setStagedOpen(true); setUnstagedOpen(true) }}
                 className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
               />
             </label>
@@ -1351,6 +1628,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             </SectionHint>
           </div>
         </div>
+        )}
 
         {totalCount === 0 && committing ? (
           // The rows leave as soon as the commit lands, but their frozen dust
@@ -1358,7 +1636,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           // Hold the empty state until then so it arrives with the crumble.
           <div className="min-h-0 flex-1" />
         ) : totalCount === 0 ? (
-          <EmptyState icon={Check} tone="success" title={t.cleanTree} hint={t.cleanTreeHint} className="min-h-0 flex-1 justify-center px-4 py-8">
+          <EmptyState icon={Check} tone="success" title={t.cleanTree} hint={t.cleanTreeHint} className="clean-tree min-h-0 flex-1 justify-center px-4 py-2">
             {log[0] && (
               <p
                 className="mt-2.5 inline-flex max-w-[260px] items-center gap-1.5 rounded-pill border border-default-border bg-hover-overlay px-2.5 py-1 text-meta text-tertiary-text"
@@ -1383,142 +1661,20 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             onKeyDown={handleListKeyDown}
             className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-command-blue"
           >
-            {shouldVirtualize ? (
-              <div className="relative w-full" style={{ height: fileVirtualizer.getTotalSize() }}>
-                {fileVirtualizer.getVirtualItems().map((vRow) => {
-                  const row = virtualRows[vRow.index]
-                  return (
-                    <div
-                      key={row.key}
-                      data-index={vRow.index}
-                      ref={fileVirtualizer.measureElement}
-                      className="absolute top-0 left-0 w-full"
-                      style={{ transform: `translateY(${vRow.start}px)` }}
-                    >
-                      {row.type === 'staged-header' ? (
-                        <div role="row" aria-label={t.stagedRow(row.count)} className="px-2.5 py-1.5">
-                          <div role="gridcell" className="flex items-center justify-between">
-                            <span className="files-section-title is-staged">
-                              {t.staged} <span className="count-badge">{row.count}</span>
-                              <SectionHint text={t.stagedHint} />
-                            </span>
-                            <button
-                              type="button"
-                              onClick={handleUnstageAll}
-                              disabled={row.count === 0 || bulkAction !== null}
-                              className="section-action is-primary"
-                            >
-                              {bulkAction === 'unstage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
-                              {bulkAction === 'unstage' ? t.unstaging : t.unstageAll}
-                            </button>
-                          </div>
-                        </div>
-                      ) : row.type === 'unstaged-header' ? (
-                        <UnstagedSectionHeader
-                          count={row.count}
-                          bulkAction={bulkAction}
-                          onStageAll={handleStageAll}
-                          onDiscardAll={requestDiscardAll}
-                        />
-                      ) : row.type === 'empty-unstaged' ? (
-                        <div role="row">
-                          <div role="gridcell" className="px-3 py-2 text-caption text-tertiary-text">{t.noUnstaged}</div>
-                        </div>
-                      ) : (
-                        (() => {
-                          const { entry, kind, flatIdx } = row
-                          const staged = kind === 'staged'
-                          return (
-                            <ul role="presentation" className={`px-1.5 ${bulkAction === (staged ? 'unstage' : 'stage') || (!staged && bulkAction === 'discard') ? 'pointer-events-none opacity-40' : ''}`}>
-                              <FileRow
-                                entry={entry}
-                                kind={kind}
-                                selected={selectedFile?.path === entry.path && selectedFile.staged === staged}
-                                focused={isRowFocused(kind, entry.path)}
-                                stat={(staged ? lineStats?.staged : lineStats?.unstaged)?.get(entry.path)}
-                                onToggle={() => toggleStage(entry)}
-                                onSelect={() => selectFlat(flatIdx)}
-                                onDiscard={staged ? undefined : () => requestDiscard(entry.path)}
-                                onContextMenu={(e) => void openFileContextMenu(e, entry)}
-                              />
-                            </ul>
-                          )
-                        })()
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <>
-            <div role="row" aria-label={t.stagedRow(filteredStaged.length)} className="px-2.5 py-1.5">
-              <div role="gridcell" className="flex items-center justify-between">
-                <span className="files-section-title is-staged">
-                  {t.staged} <span className="count-badge">{filteredStaged.length}</span>
-                  <SectionHint text={t.stagedHint} />
-                </span>
-                <button
-                  type="button"
-                  onClick={handleUnstageAll}
-                  disabled={filteredStaged.length === 0 || bulkAction !== null}
-                  className="section-action is-primary"
-                >
-                  {bulkAction === 'unstage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
-                  {bulkAction === 'unstage' ? t.unstaging : t.unstageAll}
-                </button>
-              </div>
-            </div>
-            <ul role="presentation" className={`flex flex-col gap-0.5 px-1.5 transition-opacity duration-150 ${bulkAction === 'unstage' ? 'pointer-events-none opacity-40' : ''}`}>
-              {filteredStaged.map((entry) => {
-                const flatIdx = flatEntries.findIndex((f) => f.kind === 'staged' && f.entry.path === entry.path)
-                return (
-                  <FileRow
-                    key={entry.path}
-                    entry={entry}
-                    kind="staged"
-                    selected={Boolean(selectedFile?.path === entry.path && selectedFile.staged)}
-                    focused={isRowFocused('staged', entry.path)}
-                    stat={lineStats?.staged.get(entry.path)}
-                    onToggle={() => toggleStage(entry)}
-                    onSelect={() => selectFlat(flatIdx)}
-                    onContextMenu={(e) => void openFileContextMenu(e, entry)}
-                  />
-                )
-              })}
-            </ul>
-
-            <UnstagedSectionHeader
-              count={filteredUnstaged.length}
-              bulkAction={bulkAction}
-              onStageAll={handleStageAll}
-              onDiscardAll={requestDiscardAll}
-            />
-            <ul role="presentation" className={`flex flex-col gap-0.5 px-1.5 transition-opacity duration-150 ${bulkAction === 'stage' || bulkAction === 'discard' ? 'pointer-events-none opacity-40' : ''}`}>
-              {filteredUnstaged.map((entry) => {
-                const flatIdx = flatEntries.findIndex((f) => f.kind === 'unstaged' && f.entry.path === entry.path)
-                return (
-                  <FileRow
-                    key={entry.path}
-                    entry={entry}
-                    kind="unstaged"
-                    selected={Boolean(selectedFile?.path === entry.path && !selectedFile.staged)}
-                    focused={isRowFocused('unstaged', entry.path)}
-                    stat={lineStats?.unstaged.get(entry.path)}
-                    onToggle={() => toggleStage(entry)}
-                    onSelect={() => selectFlat(flatIdx)}
-                    onDiscard={() => requestDiscard(entry.path)}
-                    onContextMenu={(e) => void openFileContextMenu(e, entry)}
-                  />
-                )
-              })}
-              {filteredUnstaged.length === 0 && (
-                <li role="row" className="px-2 py-2 text-caption text-tertiary-text">
-                  <span role="gridcell">{t.noUnstaged}</span>
-                </li>
-              )}
-            </ul>
-              </>
+            {inWorkbench && !filteredStaged.length && !filteredUnstaged.length && filter && (
+              <p className="px-3 py-2 text-caption text-tertiary-text">{t.changedFiles} · 0</p>
             )}
+            <div className="relative w-full shrink-0" style={shouldVirtualize ? { height: fileVirtualizer.getTotalSize() } : undefined}>
+              {(shouldVirtualize ? fileVirtualizer.getVirtualItems() : virtualRows.map((_, index) => ({ index, start: 0 }))).map(({ index, start }) => {
+                const row = virtualRows[index]
+                return (
+                  <div key={row.key} data-index={index} ref={shouldVirtualize ? fileVirtualizer.measureElement : undefined}
+                    style={shouldVirtualize ? { position: 'absolute', top: 0, width: '100%', transform: 'translateY(' + start + 'px)' } : undefined}>
+                    {renderChangeRow(row)}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
 
@@ -1526,34 +1682,43 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           role="separator"
           aria-orientation="horizontal"
           aria-label={t.resizeCommitPanel}
-          aria-valuemin={MIN_COMMIT_PANEL_HEIGHT}
-          aria-valuemax={MAX_COMMIT_PANEL_HEIGHT}
-          aria-valuenow={renderedPanelHeight}
+          aria-valuemin={panelMin}
+          aria-valuemax={panelMax}
+          aria-valuenow={displayHeight}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an ARIA window splitter (separator with a value): focusable on purpose
           tabIndex={0}
+          title={t.resizeCommitPanel}
+          onDoubleClick={() => setCommitPanelHeight(inWorkbench ? WB_DEFAULT_COMMIT_HEIGHT : DEFAULT_COMMIT_PANEL_HEIGHT)}
           onPointerDown={handleCommitPanelResizeStart}
           onKeyDown={(e) => {
             if (e.key === 'ArrowUp') {
               e.preventDefault()
-              setCommitPanelHeight(Math.min(MAX_COMMIT_PANEL_HEIGHT, renderedPanelHeight + 16))
+              resizePanel(displayHeight + 16)
             } else if (e.key === 'ArrowDown') {
               e.preventDefault()
-              setCommitPanelHeight(Math.max(MIN_COMMIT_PANEL_HEIGHT, renderedPanelHeight - 16))
+              resizePanel(displayHeight - 16)
             }
           }}
-          className="touch-none h-1.5 shrink-0 cursor-row-resize border-t border-default-border bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+          className={`${workbench ? 'wb-row-grip ' : ''}touch-none h-1.5 shrink-0 cursor-row-resize border-t border-default-border bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue`}
         />
 
         <div
-          ref={setCommitPanelNode}
-          className="flex shrink-0 flex-col gap-1.5 overflow-y-auto border-t border-default-border bg-obsidian-panel p-2.5"
-          // In workbench mode cap max-height so the file list above is never completely crushed.
+          ref={commitPanelRef}
+          className={`flex shrink-0 flex-col overflow-y-auto border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel gap-1 px-2 py-1.5' : 'gap-1.5 p-2.5'}`}
           style={
             workbench
-              ? { minHeight: Math.min(commitPanelHeight, 152), maxHeight: '55%' }
+              ? { height: displayHeight }
               : { minHeight: commitPanelHeight }
           }
         >
+          {inWorkbench ? (
+            <div className="wb-commit-info flex shrink-0 items-center justify-between gap-2 text-caption text-secondary-text">
+              <span className="truncate">{commitDisabledReason ?? t.stagedShort(staged.length)}</span>
+              {meterLines && <span className="shrink-0 tabular-nums" title={t.linesAria(meterLines.additions, meterLines.deletions)}>
+                <span className="text-diff-add-ink">+{meterLines.additions}</span> <span className="text-danger-red">−{meterLines.deletions}</span>
+              </span>}
+            </div>
+          ) : (
           <div className="flex shrink-0 items-center justify-between gap-2">
             <h2 className="text-caption font-semibold text-secondary-text">{t.commitHeading}</h2>
             <span className="branch-chip" title={currentBranch}>
@@ -1561,6 +1726,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               <span className="truncate">{currentBranch}</span>
             </span>
           </div>
+          )}
           {currentRepoPath && <CommitIdentityNotice repoPath={currentRepoPath} />}
           {aiError && (
             <div className="flex items-start gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-2.5 py-2 text-caption text-danger-red" role="alert">
@@ -1571,13 +1737,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             </div>
           )}
 
-          {/* Summary, description and the AI action share one bordered object so
-              the panel reads as a single composer instead of three stacked boxes.
-              `.field` supplies the system border, hover and focus-within ring; the
-              children stay transparent and borderless inside it. The description
-              starts at one line (h-10) and grows into the free space: sized by
-              its default two rows, it pushed the commit button off the bottom
-              edge whenever the summary wrapped or the hint showed. */}
+          {/* Summary, description and the AI action share one bordered composer. */}
           <div
             className={`field flex shrink-0 grow basis-auto flex-col p-0 ${
               generating ? 'border-command-blue ring-[3px] ring-command-blue-soft' : ''
@@ -1667,12 +1827,25 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             </section>
           )}
           {commitDisabledReason && (
-            <p id={`${summaryId}-commit-hint`} className="shrink-0 text-caption text-tertiary-text">
+            <p id={`${summaryId}-commit-hint`} className={inWorkbench ? 'sr-only' : 'shrink-0 text-caption text-tertiary-text'}>
               {commitDisabledReason}
             </p>
           )}
 
           <div className="flex shrink-0 items-center gap-px">
+            {inWorkbench ? (
+              [false, true].map((push) => (
+                <button key={String(push)} type="button"
+                  className={push ? 'btn-secondary min-w-0' : 'btn-primary min-w-0'}
+                  title={push ? t.commitAndPushTo(currentBranch) : t.commitTo(currentBranch)}
+                  disabled={commitButtonDisabled || (push && !status?.branch)}
+                  onClick={() => void handleCommit({ push })}>
+                  <span className="truncate">{(committing || justCommitted) && push === pushRequested ? commitLabel
+                    : canConcludeMerge ? (push ? t.concludeMergeAndPush : t.concludeMerge)
+                    : push ? t.protectedPhasePush : t.commitHeading}</span>
+                </button>
+              ))
+            ) : (
             <button
               type="button"
               onClick={() => void handleCommit()}
@@ -1702,6 +1875,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 </>
               )}
             </button>
+            )}
             {log.length > 0 && (
               <LastCommitMenu
                 disabled={isBusy || committing}
@@ -1712,7 +1886,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             )}
           </div>
         </div>
-        </>
+        </div>
         )}
       </div>
       )}
@@ -1737,11 +1911,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               updateSidebarWidth(effectiveSidebarWidth + 16)
             }
           }}
-          className="touch-none w-1 shrink-0 cursor-col-resize border-r border-default-border bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+          className={`${workbench ? 'wb-column-grip ' : ''}touch-none w-1 shrink-0 cursor-col-resize border-r border-default-border bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue`}
         />
       )}
 
-      <div className={`min-w-0 flex-1 overflow-hidden ${narrow && !showFileDetail ? 'hidden' : 'flex flex-col'}`}>
+      <div className={`${workbench ? 'wb-preview-pane ' : ''}min-w-0 flex-1 overflow-hidden ${narrow && !showFileDetail ? 'hidden' : 'flex flex-col'}`}>
         {workbench?.rightTopBar}
         {workbench?.overrideDiff ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{workbench.overrideDiff}</div>
@@ -1831,7 +2005,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         }}
         onCommitAnyway={() => {
           setSensitiveFindings(null)
-          void handleCommit({ skipSensitiveCheck: true })
+          void handleCommit({ skipSensitiveCheck: true, push: pushRequested })
         }}
         onOpenSettings={() => {
           setSensitiveFindings(null)

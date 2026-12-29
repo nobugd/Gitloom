@@ -172,9 +172,9 @@ export default function ProjectExplorer(): JSX.Element {
               </span>
               <span className="flex items-center justify-center text-tertiary-text">
                 {expanded ? (
-                  <FolderOpen size={13.5} strokeWidth={1.6} aria-hidden />
+                  <FolderOpen size={14} strokeWidth={1.6} aria-hidden />
                 ) : (
-                  <Folder size={13.5} strokeWidth={1.6} aria-hidden />
+                  <Folder size={14} strokeWidth={1.6} aria-hidden />
                 )}
               </span>
               <span className="truncate text-primary-text/90">{node.name}</span>
@@ -211,7 +211,7 @@ export default function ProjectExplorer(): JSX.Element {
           >
             <span aria-hidden />
             <span className="flex items-center justify-center text-tertiary-text">
-              <FileIcon size={13} strokeWidth={1.6} aria-hidden />
+              <FileIcon size={14} strokeWidth={1.6} aria-hidden />
             </span>
             <span className={`truncate ${code ? statusInkClass(code) : ''}`}>{node.name}</span>
             {code ? (
@@ -258,7 +258,7 @@ export default function ProjectExplorer(): JSX.Element {
           aria-label={t.refreshFiles}
           className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
         >
-          <RefreshCw size={12.5} className={loading ? 'animate-spin' : undefined} aria-hidden />
+          <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} aria-hidden />
         </button>
       </div>
 

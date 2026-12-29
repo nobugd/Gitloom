@@ -130,6 +130,18 @@ describe('createRepository', () => {
 })
 
 describe('commitChanges with commit-and-push', () => {
+  it.each([false, true])('honors explicit push=%s without changing the saved preference', async (requested) => {
+    useAppSettingsStore.setState({ settings: { commitAndPush: !requested } as never })
+    status.mockResolvedValue(repoStatus('main', 'origin/main'))
+    useRepoStore.setState({ currentRepoPath: '/A', status: repoStatus('main', 'origin/main', ['x']) })
+    commit.mockResolvedValue(undefined)
+    push.mockResolvedValue(undefined)
+    await useRepoStore.getState().commitChanges('msg', '', undefined, undefined, requested)
+    expect(commit).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledTimes(requested ? 1 : 0)
+    expect(useAppSettingsStore.getState().settings?.commitAndPush).toBe(!requested)
+  })
+
   it('pushes the branch of the repo committed to, even after switching repos', async () => {
     useAppSettingsStore.setState({ settings: { commitAndPush: true } as never })
     status.mockImplementation(async (path: string) => (path === '/A' ? repoStatus('main', 'origin/main') : repoStatus('experiment', null)))

@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Archive,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   FileClock,
   FileCode2,
   FileDiff,
-  Folder,
   FolderOpen,
   GitBranch,
   GitCommitHorizontal,
@@ -30,7 +28,9 @@ import ProjectExplorer from '../components/ProjectExplorer'
 import { BranchCard } from '../components/TopBar'
 
 const MAX_PREVIEW_BYTES = 256 * 1024
-const MIN_UPPER_HEIGHT = 220
+// Keep the file list and commit editor usable even with the Git dock expanded.
+const MIN_UPPER_HEIGHT = 360
+const DOCK_GAP = 5
 
 function fileBase(path: string): string {
   const idx = path.lastIndexOf('/')
@@ -167,12 +167,9 @@ function WorkbenchView(): JSX.Element {
   const selectedCommit = useRepoStore((s) => s.selectedCommit)
   const commitDiffText = useRepoStore((s) => s.commitDiffText)
   const log = useRepoStore((s) => s.log)
-  const stashCount = useRepoStore((s) => s.stashes.length)
-  const setView = useRepoStore((s) => s.setView)
 
   const panes = useWorkbenchLayoutStore((s) => s.panes)
   const activeTool = useWorkbenchLayoutStore((s) => s.activeTool)
-  const setActiveTool = useWorkbenchLayoutStore((s) => s.setActiveTool)
   const toggleLeftTool = useWorkbenchLayoutStore((s) => s.toggleLeftTool)
   const updatePanes = useWorkbenchLayoutStore((s) => s.updatePanes)
   const resetPanes = useWorkbenchLayoutStore((s) => s.resetPanes)
@@ -202,7 +199,7 @@ function WorkbenchView(): JSX.Element {
     function syncBounds(): void {
       const h = el?.clientHeight ?? 0
       if (h <= 0) return
-      const allowed = Math.min(WORKBENCH_BOUNDS.bottomHeight.max, Math.max(WORKBENCH_BOUNDS.bottomHeight.min, h - MIN_UPPER_HEIGHT))
+      const allowed = Math.min(WORKBENCH_BOUNDS.bottomHeight.max, Math.max(WORKBENCH_BOUNDS.bottomHeight.min, h - MIN_UPPER_HEIGHT - DOCK_GAP))
       setMaxBottomHeight(allowed)
     }
     syncBounds()
@@ -233,10 +230,7 @@ function WorkbenchView(): JSX.Element {
       bottomDraggingRef.current = true
       const startY = e.clientY
       const startHeight = effectiveBottomHeight
-      const maxAllowed = Math.min(
-        WORKBENCH_BOUNDS.bottomHeight.max,
-        Math.max(WORKBENCH_BOUNDS.bottomHeight.min, (containerRef.current?.clientHeight ?? 760) - MIN_UPPER_HEIGHT)
-      )
+      const maxAllowed = maxBottomHeight
       document.body.style.cursor = 'row-resize'
       document.body.style.userSelect = 'none'
 
@@ -257,7 +251,7 @@ function WorkbenchView(): JSX.Element {
       document.addEventListener('pointerup', onUp)
       document.addEventListener('pointercancel', onUp)
     },
-    [effectiveBottomHeight, updatePanes]
+    [effectiveBottomHeight, maxBottomHeight, updatePanes]
   )
 
   // Horizontal resize: bottom-left branches tree width.
@@ -294,64 +288,20 @@ function WorkbenchView(): JSX.Element {
     [panes.branchesWidth, updatePanes]
   )
 
-  const changeCount = status?.entries.length ?? 0
   const currentBranch = status?.branch ?? 'HEAD'
   const selectedCommitInfo = selectedCommit ? log.find((c) => c.hash === selectedCommit.hash) : undefined
   const showCommitDiff = activeDiffSource === 'commit' && selectedCommit !== null
   const showProjectFile = activeDiffSource === 'file' && selectedProjectFile !== null && currentRepoPath !== null
 
-  const leftHeader = (
-    <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-default-border bg-obsidian-panel px-2 select-none">
-      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTool === 'project'}
-          onClick={() => setActiveTool('project')}
-          title={`${t.projectFiles} (Alt+1)`}
-          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
-            activeTool === 'project'
-              ? 'bg-active-overlay text-primary-text'
-              : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-          }`}
-        >
-          <Folder size={11.5} aria-hidden />
-          {t.projectFiles}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTool === 'changes'}
-          onClick={() => {
-            setActiveTool('changes')
-            setView('changes')
-          }}
-          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
-            activeTool === 'changes'
-              ? 'bg-active-overlay text-primary-text'
-              : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-          }`}
-        >
-          <FileDiff size={11.5} aria-hidden />
-          {t.tabs.changes}
-          {changeCount > 0 && <span className="tabular-nums opacity-75">{changeCount}</span>}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTool === 'stash'}
-          onClick={() => setActiveTool('stash')}
-          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
-            activeTool === 'stash'
-              ? 'bg-active-overlay text-primary-text'
-              : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-          }`}
-        >
-          <Archive size={11.5} aria-hidden />
-          {t.tabs.stash}
-          {stashCount > 0 && <span className="tabular-nums opacity-75">{stashCount}</span>}
-        </button>
-      </div>
+  const leftHeader = (actions?: ReactNode): JSX.Element => (
+    <div className="wb-pane-header flex h-10 shrink-0 items-center justify-between gap-1 border-b border-default-border px-3 select-none">
+      <h2 className="flex min-w-0 items-baseline gap-1.5 text-[12px] font-semibold leading-4 text-primary-text">
+        <span className="min-w-0 truncate">{activeTool === 'project' ? t.projectFiles : t.tabs[activeTool]}</span>
+        {activeTool === 'changes' && (status?.entries.length ?? 0) > 0 && (
+          <span className="shrink-0 text-[10.5px] font-normal tabular-nums text-tertiary-text">{status?.entries.length}</span>
+        )}
+      </h2>
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</div>
       <button
         type="button"
         onClick={() => updatePanes({ commitCollapsed: true })}
@@ -359,13 +309,13 @@ function WorkbenchView(): JSX.Element {
         aria-label={t.toggleCommitPane}
         className="shrink-0 rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
       >
-        <PanelLeftClose size={13} aria-hidden />
+        <PanelLeftClose size={15} aria-hidden />
       </button>
     </div>
   )
 
   const rightTopBar = (
-    <div className="flex h-8 shrink-0 items-center gap-1 border-b border-default-border bg-obsidian-panel/70 px-2 select-none">
+    <div className="wb-pane-header flex h-10 shrink-0 items-center gap-1 border-b border-default-border px-1.5 select-none">
       {panes.commitCollapsed && (
         <button
           type="button"
@@ -377,35 +327,35 @@ function WorkbenchView(): JSX.Element {
           <PanelLeftOpen size={13} aria-hidden />
         </button>
       )}
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div className="wb-editor-tabs flex min-w-0 items-center gap-1 overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveDiffSource('working')}
-          className={`flex h-6 max-w-[220px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-meta font-medium transition-colors ${
+          className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center gap-1.5 rounded-sm border px-2 text-caption font-medium leading-4 transition-colors ${
             !showCommitDiff && !showProjectFile
-              ? 'border border-default-border bg-active-overlay text-primary-text'
-              : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+              ? 'border-default-border bg-active-overlay text-primary-text'
+              : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
           }`}
           title={selectedFile?.path ?? t.workingTreeDiff}
         >
-          <FileDiff size={11} className="shrink-0" aria-hidden />
+          <FileDiff size={12} className="shrink-0" aria-hidden />
           <span className="truncate">{selectedFile ? fileBase(selectedFile.path) : t.workingTreeDiff}</span>
         </button>
         {selectedProjectFile && (
           <div
-            className={`flex h-6 max-w-[240px] shrink-0 items-center rounded-sm transition-colors ${
+            className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center rounded-sm border transition-colors ${
               showProjectFile
-                ? 'border border-default-border bg-active-overlay text-primary-text'
-                : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+                ? 'border-default-border bg-active-overlay text-primary-text'
+                : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
             }`}
           >
             <button
               type="button"
               onClick={() => setActiveDiffSource('file')}
-              className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-meta font-medium"
+              className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-caption font-medium leading-4"
               title={selectedProjectFile}
             >
-              <FileCode2 size={11} className="shrink-0 text-command-blue" aria-hidden />
+              <FileCode2 size={12} className="shrink-0 text-command-blue" aria-hidden />
               <span className="truncate">{fileBase(selectedProjectFile)}</span>
             </button>
             <button
@@ -422,14 +372,14 @@ function WorkbenchView(): JSX.Element {
           <button
             type="button"
             onClick={() => setActiveDiffSource('commit')}
-            className={`flex h-6 max-w-[240px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-meta font-medium transition-colors ${
+            className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center gap-1.5 rounded-sm border px-2 text-caption font-medium leading-4 transition-colors ${
               showCommitDiff
-                ? 'border border-default-border bg-active-overlay text-primary-text'
-                : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+                ? 'border-default-border bg-active-overlay text-primary-text'
+                : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
             }`}
             title={selectedCommit.selectedPath ?? selectedCommitInfo?.summary ?? t.commitDiff}
           >
-            <GitCommitHorizontal size={11} className="shrink-0 text-warning-amber" aria-hidden />
+            <GitCommitHorizontal size={12} className="shrink-0 text-warning-amber" aria-hidden />
             <span className="font-mono text-tertiary-text">{selectedCommitInfo?.shortHash ?? selectedCommit.hash.slice(0, 7)}</span>
             {selectedCommit.selectedPath && <span className="truncate">{fileBase(selectedCommit.selectedPath)}</span>}
           </button>
@@ -452,7 +402,7 @@ function WorkbenchView(): JSX.Element {
     activeTool === 'project' ? (
       <ProjectExplorer key={currentRepoPath ?? ''} />
     ) : activeTool === 'stash' ? (
-      <StashesView />
+      <StashesView embedded />
     ) : undefined
 
   const overrideDiffNode = showProjectFile ? (
@@ -481,7 +431,7 @@ function WorkbenchView(): JSX.Element {
   ) : undefined
 
   return (
-    <div ref={containerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div ref={containerRef} className="wb-stage flex h-full min-h-0 flex-col overflow-hidden">
       {/* Upper Half: Project / Changes / Stash + Shared Primary Diff/Code Canvas */}
       <div className="min-h-0 flex-1 overflow-hidden">
         <ChangesView
@@ -519,22 +469,23 @@ function WorkbenchView(): JSX.Element {
               updatePanes({ bottomHeight: Math.max(WORKBENCH_BOUNDS.bottomHeight.min, effectiveBottomHeight - 16) })
             }
           }}
-          className="touch-none h-1 shrink-0 cursor-row-resize border-t border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+          style={{ height: DOCK_GAP }}
+          className="touch-none shrink-0 cursor-row-resize bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
         />
       )}
 
       {/* Bottom Dock: Git Log Header + 3 Columns (Branches Tree | Commit Graph | Commit Details) */}
       <section
-        className={`flex shrink-0 flex-col overflow-hidden bg-obsidian-panel ${panes.bottomCollapsed ? 'border-t border-default-border' : ''}`}
+        className={`wb-dock flex shrink-0 flex-col overflow-hidden bg-obsidian-panel ${panes.bottomCollapsed ? 'mt-[5px]' : ''}`}
         style={panes.bottomCollapsed ? undefined : { height: effectiveBottomHeight }}
         aria-label="Git"
       >
-        <header className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-default-border bg-obsidian-panel px-2.5 select-none">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-caption font-semibold text-primary-text">Git</span>
-            <span className="inline-flex min-w-0 items-center gap-1 rounded-sm bg-active-overlay px-2 py-0.5 text-meta font-medium text-primary-text">
-              <GitBranch size={10.5} className="shrink-0 text-warning-amber" aria-hidden />
-              <span className="truncate">{currentBranch}</span>
+        <header className="wb-pane-header flex h-10 shrink-0 items-center justify-between gap-2 border-b border-default-border px-3 select-none">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="text-[12px] font-semibold text-primary-text">Git</span>
+            <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[5px] border border-command-blue/30 bg-command-blue-soft px-2 text-[12px] text-primary-text">
+              <GitBranch size={13} className="shrink-0 text-secondary-text" aria-hidden />
+              <span className="truncate" title={currentBranch}>{currentBranch}</span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
@@ -589,7 +540,7 @@ function WorkbenchView(): JSX.Element {
             {!panes.branchesCollapsed && (
               <>
                 <div
-                  className="nl-sidebar flex h-full shrink-0 flex-col overflow-hidden px-1.5 py-1.5"
+                  className="wb-branches flex h-full shrink-0 flex-col overflow-hidden"
                   style={{ width: panes.branchesWidth }}
                 >
                   <BranchCard compact={false} rail />
@@ -613,7 +564,7 @@ function WorkbenchView(): JSX.Element {
                       updatePanes({ branchesWidth: Math.min(WORKBENCH_BOUNDS.branchesWidth.max, panes.branchesWidth + 16) })
                     }
                   }}
-                  className="touch-none w-1 shrink-0 cursor-col-resize border-r border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+                  className="relative z-10 -mx-0.5 w-[5px] touch-none shrink-0 cursor-col-resize bg-transparent before:absolute before:inset-y-0 before:left-0.5 before:w-px before:bg-default-border transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
                 />
               </>
             )}

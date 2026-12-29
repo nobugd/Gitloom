@@ -55,6 +55,7 @@ import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
 import UpstreamSyncCard from './UpstreamSyncCard'
 import { LaneMark } from './RepoLane'
+import SegmentThumb from './SegmentThumb'
 import { isConflicted } from '../../../shared/git'
 
 function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
@@ -69,8 +70,9 @@ function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
 
 const STATUS_TRIGGER =
   'flex h-[38px] items-center gap-2.5 px-3 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
+const COMPACT_STATUS_CARD = 'relative min-w-[60px] flex-1 max-w-max'
 const COMPACT_STATUS_TRIGGER =
-  'flex h-full items-center gap-1.5 px-2 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
+  'flex h-full w-full items-center gap-1.5 px-2 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
 const CHEVRON = 'ml-1 shrink-0 text-tertiary-text transition-transform duration-200'
 const MENU_PANEL =
   'fixed z-30 min-w-[224px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
@@ -154,7 +156,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   }
 
   return (
-    <div className={rail ? 'relative min-w-0 flex-1' : 'relative shrink-0'} ref={ref}>
+    <div className={rail ? 'relative min-w-0 flex-1' : compact ? COMPACT_STATUS_CARD : 'relative shrink-0'} ref={ref}>
       <button
         ref={triggerRef}
         type="button"
@@ -162,7 +164,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
           rail
             ? 'flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors duration-100 hover:bg-hover-overlay active:bg-primary-text/10'
             : compact
-              ? `${COMPACT_STATUS_TRIGGER} max-w-[156px]`
+              ? COMPACT_STATUS_TRIGGER
               : STATUS_TRIGGER
         }
         aria-haspopup="menu"
@@ -407,7 +409,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
               </span>
               <span className="flex items-center justify-center text-tertiary-text">
-                {expanded ? <FolderOpen size={13.5} strokeWidth={1.6} aria-hidden /> : <Folder size={13.5} strokeWidth={1.6} aria-hidden />}
+                {expanded ? <FolderOpen size={14} strokeWidth={1.6} aria-hidden /> : <Folder size={14} strokeWidth={1.6} aria-hidden />}
               </span>
               <span className="truncate font-normal text-primary-text/90">{node.name}</span>
               <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
@@ -438,7 +440,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             {branch.isCurrent ? (
               <Tag size={13} strokeWidth={1.8} className="text-warning-amber" aria-hidden />
             ) : isDefault ? (
-              <Star size={12.5} strokeWidth={1.7} className="fill-warning-amber/80 text-warning-amber" aria-hidden />
+              <Star size={12} strokeWidth={1.7} className="fill-warning-amber/80 text-warning-amber" aria-hidden />
             ) : (
               <GitBranch size={13} strokeWidth={1.6} className="text-tertiary-text" aria-hidden />
             )}
@@ -531,7 +533,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
               </span>
               <span className="flex items-center justify-center text-tertiary-text">
-                {expanded ? <FolderOpen size={13.5} strokeWidth={1.6} aria-hidden /> : <Folder size={13.5} strokeWidth={1.6} aria-hidden />}
+                {expanded ? <FolderOpen size={14} strokeWidth={1.6} aria-hidden /> : <Folder size={14} strokeWidth={1.6} aria-hidden />}
               </span>
               <span className="truncate text-primary-text/90">{node.name}</span>
               <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
@@ -563,7 +565,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             <span aria-hidden />
             <span className="flex items-center justify-center">
               {isDefault ? (
-                <Star size={12.5} strokeWidth={1.7} className="fill-warning-amber/75 text-warning-amber" aria-hidden />
+                <Star size={12} strokeWidth={1.7} className="fill-warning-amber/75 text-warning-amber" aria-hidden />
               ) : (
                 <GitBranch size={13} strokeWidth={1.6} className="text-tertiary-text" aria-hidden />
               )}
@@ -581,11 +583,11 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const effectiveRemoteOpen = query ? true : remoteOpen
 
   return (
-    <div className={rail ? 'relative flex min-h-0 flex-1 flex-col' : 'relative shrink-0'} ref={ref}>
+    <div className={rail ? 'relative flex min-h-0 flex-1 flex-col' : compact ? COMPACT_STATUS_CARD : 'relative shrink-0'} ref={ref}>
       {rail ? (
         <>
           {/* Persistent slim search + new branch header (matches IDEA branch tree) */}
-          <div className="mb-1.5 flex items-center gap-1 px-1">
+          <div className="branch-search mb-1.5 flex shrink-0 items-center gap-1 px-1">
             <label className="field flex h-[26px] min-w-0 flex-1 items-center gap-1.5 px-2 py-0">
               <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
               <input
@@ -608,7 +610,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
               <Plus size={13} aria-hidden />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+          <div className="branch-list min-h-0 flex-1 overflow-y-auto pr-0.5">
             {visibleLocal.length === 0 && visibleRemote.length === 0 ? (
               <p className="px-2 py-3 text-caption text-tertiary-text">{t.noBranchFound}</p>
             ) : (
@@ -686,7 +688,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                   className={MENU_ITEM}
                   onClick={() => requestRename(rowMenu.branch.name)}
                 >
-                  <Pencil size={12.5} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <Pencil size={12} className="shrink-0 text-tertiary-text" aria-hidden />
                   <span className="truncate">{t.renameConfirm}</span>
                 </button>
                 {!rowMenu.branch.isCurrent && (
@@ -697,7 +699,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                       className={MENU_ITEM}
                       onClick={() => requestMerge(rowMenu.branch.name)}
                     >
-                      <GitMerge size={12.5} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <GitMerge size={12} className="shrink-0 text-tertiary-text" aria-hidden />
                       <span className="truncate">{t.mergeConfirm}</span>
                     </button>
                     {!rowMenu.branch.worktreePath && (
@@ -707,7 +709,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                         className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
                         onClick={() => requestDelete(rowMenu.branch.name)}
                       >
-                        <Trash2 size={12.5} className="shrink-0" aria-hidden />
+                        <Trash2 size={12} className="shrink-0" aria-hidden />
                         <span className="truncate">{t.deleteConfirm}</span>
                       </button>
                     )}
@@ -721,7 +723,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       <button
         ref={triggerRef}
         type="button"
-        className={compact ? `${COMPACT_STATUS_TRIGGER} max-w-[168px]` : STATUS_TRIGGER}
+        className={compact ? COMPACT_STATUS_TRIGGER : STATUS_TRIGGER}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={compact ? t.currentBranchAria(currentBranch) : undefined}
@@ -1402,10 +1404,10 @@ function TopBar(): JSX.Element {
     return (
       <>
         <header
-          className="flex h-[38px] shrink-0 items-center gap-2 border-b border-default-border bg-obsidian-panel px-2 select-none"
+          className="wb-top flex h-[42px] shrink-0 items-center gap-2 px-1.5 select-none"
           aria-label={t.repoBranchSync}
         >
-          <div className="flex h-[30px] shrink-0 items-stretch overflow-hidden rounded-sm border border-default-border bg-coal-raised/70">
+          <div className="wb-switchers flex h-[30px] min-w-0 items-stretch [&>button]:shrink-0">
             <button
               type="button"
               className="flex w-7 shrink-0 items-center justify-center text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
@@ -1415,39 +1417,33 @@ function TopBar(): JSX.Element {
             >
               <ArrowLeft size={13} />
             </button>
-            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
             <RepoCard compact />
-            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
             <BranchCard compact />
-            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
             <SyncCard compact />
             <UpstreamSyncCard compact />
           </div>
 
           <span className="min-w-2 flex-1" />
 
-          {/* Quick Standard ⇄ IDE Workbench switcher */}
-          <div className="clone-segmented" role="radiogroup" aria-label={t.layoutWorkbench}>
+          <div className="clone-segmented shrink-0" role="radiogroup" aria-label={t.layoutWorkbench}>
+            <SegmentThumb activeKey={layoutMode} />
             <button
               type="button"
               role="radio"
               aria-checked={false}
               onClick={() => setLayoutMode('standard')}
               title={t.switchToStandard}
-              className="flex h-[22px] items-center gap-1 rounded-[5px] px-2 text-meta font-medium text-secondary-text transition-colors hover:text-primary-text"
+              className="clone-segment"
             >
-              <PanelLeft size={11.5} aria-hidden />
-              {t.layoutStandard}
+              <PanelLeft size={14} aria-hidden />
+              <span>{t.layoutStandard}</span>
             </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={true}
-              onClick={() => setLayoutMode('workbench')}
-              className="flex h-[22px] items-center gap-1 rounded-[5px] bg-active-overlay px-2 text-meta font-medium text-primary-text shadow-[var(--shadow-raised)]"
-            >
-              <LayoutPanelTop size={11.5} aria-hidden />
-              {t.layoutWorkbench}
+            <button type="button" role="radio" aria-checked={true} className="clone-segment">
+              <LayoutPanelTop size={14} aria-hidden />
+              <span>{t.layoutWorkbench}</span>
             </button>
           </div>
 
@@ -1608,7 +1604,7 @@ function TopBar(): JSX.Element {
     <>
       <header className="flex items-center gap-2 overflow-x-auto border-b border-default-border bg-obsidian-panel px-2.5 py-1.5">
         <div
-          className="flex h-[38px] shrink-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)]"
+          className="flex h-[38px] min-w-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)] [&>button]:shrink-0"
           aria-label={t.repoBranchSync}
         >
           <button
@@ -1620,11 +1616,11 @@ function TopBar(): JSX.Element {
           >
             <ArrowLeft size={15} />
           </button>
-          <span className="w-px self-stretch bg-default-border" aria-hidden />
+          <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
           <RepoCard compact={narrow} />
-          <span className="w-px self-stretch bg-default-border" aria-hidden />
+          <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
           <BranchCard compact={narrow} />
-          <span className="w-px self-stretch bg-default-border" aria-hidden />
+          <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
           <SyncCard compact={narrow} />
           <UpstreamSyncCard compact={narrow} />
         </div>
@@ -1680,10 +1676,25 @@ function TopBar(): JSX.Element {
   )
 }
 
+function RailBadge({ count = 0, attention = false }: { count?: number; attention?: boolean }): JSX.Element | null {
+  if (!count) return null
+  return (
+    <span
+      aria-hidden
+      className={`absolute -right-1 -top-1 flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums ring-2 ring-obsidian-panel ${
+        attention ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
+      }`}
+    >
+      {count > 99 ? '•' : count}
+    </span>
+  )
+}
+
 export function WorkbenchIconRail(): JSX.Element {
   const view = useRepoStore((s) => s.view)
   const setView = useRepoStore((s) => s.setView)
   const status = useRepoStore((s) => s.status)
+  const stashCount = useRepoStore((s) => s.stashes.length)
   const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
   const pendingMessages = useInboxStore(pendingMessageCount)
   const activeTool = useWorkbenchLayoutStore((s) => s.activeTool)
@@ -1696,16 +1707,20 @@ export function WorkbenchIconRail(): JSX.Element {
   const changeCount = status?.entries.length ?? 0
   const hasConflicts = (status?.entries ?? []).some(isConflicted)
   const isCoreWorkbench = view === 'changes' || view === 'history' || view === 'stash'
-  const projectActive = isCoreWorkbench && !commitCollapsed && activeTool === 'project'
-  const changesActive = isCoreWorkbench && !commitCollapsed && (activeTool === 'changes' || activeTool === 'stash')
+  const tools = [
+    { id: 'project', label: t.projectFiles, icon: Folder, count: 0 },
+    { id: 'changes', label: t.tabs.changes, icon: FileDiff, count: changeCount },
+    { id: 'stash', label: t.tabs.stash, icon: Archive, count: stashCount }
+  ] as const
 
-  function activateTool(tool: 'project' | 'changes'): void {
-    if (!isCoreWorkbench) {
-      setView('changes')
+  function activateTool(tool: (typeof tools)[number]['id']): void {
+    if (isCoreWorkbench) {
+      toggleLeftTool(tool)
+      if (activeTool === tool && !commitCollapsed) return
+    } else {
       setActiveTool(tool)
-      return
     }
-    toggleLeftTool(tool)
+    setView(tool === 'stash' ? 'stash' : 'changes')
   }
 
   const secondaryItems: { id: typeof view; label: string; icon: typeof Inbox; active: boolean; count?: number; attention?: boolean }[] = [
@@ -1717,7 +1732,7 @@ export function WorkbenchIconRail(): JSX.Element {
   ]
 
   const railBtn = (active: boolean): string =>
-    `relative flex size-8 items-center justify-center rounded-sm border transition-colors ${
+    `relative flex size-[30px] shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
       active
         ? 'border-primary-text/15 bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]'
         : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
@@ -1725,40 +1740,28 @@ export function WorkbenchIconRail(): JSX.Element {
 
   return (
     <aside
-      className="nl-sidebar flex h-full w-[42px] shrink-0 flex-col items-center gap-1 border-r border-default-border py-2 select-none"
+      className="wb-rail flex h-full w-[41px] shrink-0 flex-col items-center gap-1 overflow-y-auto pt-[5px] pb-2 select-none"
       aria-label={t.repoViews}
     >
-      {/* Top-left tool windows: Project (Alt+1) above Commit/Changes, matching IDEA */}
-      <nav className="flex flex-col items-center gap-1" aria-label={t.repoViews}>
-        <button
-          type="button"
-          onClick={() => activateTool('project')}
-          title={`${t.projectFiles} (Alt+1)`}
-          aria-label={t.projectFiles}
-          aria-pressed={projectActive}
-          className={railBtn(projectActive)}
-        >
-          <Folder size={15} strokeWidth={1.65} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={() => activateTool('changes')}
-          title={changeCount ? `${t.tabs.changes} (${changeCount})` : t.tabs.changes}
-          aria-label={changeCount ? `${t.tabs.changes} (${changeCount})` : t.tabs.changes}
-          aria-pressed={changesActive}
-          className={railBtn(changesActive)}
-        >
-          <FileDiff size={15} strokeWidth={1.65} aria-hidden />
-          {changeCount > 0 && (
-            <span
-              className={`absolute -right-1 -top-1 flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-none tabular-nums ring-2 ring-obsidian-panel ${
-                hasConflicts ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
-              }`}
+      <nav className="flex shrink-0 flex-col items-center gap-2.5" aria-label={t.repoViews}>
+        {tools.map(({ id, label, icon: Icon, count }) => {
+          const active = isCoreWorkbench && !commitCollapsed && activeTool === id
+          const name = count ? `${label} (${count})` : label
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => activateTool(id)}
+              title={id === 'project' ? name + ' (Alt+1)' : name}
+              aria-label={name}
+              aria-pressed={active}
+              className={railBtn(active)}
             >
-              {changeCount > 99 ? '•' : changeCount}
-            </span>
-          )}
-        </button>
+              <Icon size={18} strokeWidth={1.65} aria-hidden />
+              <RailBadge count={count} attention={id === 'changes' && hasConflicts} />
+            </button>
+          )
+        })}
 
         <span className="my-1 h-px w-5 bg-default-border" aria-hidden />
 
@@ -1774,16 +1777,8 @@ export function WorkbenchIconRail(): JSX.Element {
               aria-current={item.active ? 'page' : undefined}
               className={railBtn(item.active)}
             >
-              <Icon size={15} strokeWidth={1.65} aria-hidden />
-              {Boolean(item.count) && (
-                <span
-                  className={`absolute -right-1 -top-1 flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-none tabular-nums ring-2 ring-obsidian-panel ${
-                    item.attention ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
-                  }`}
-                >
-                  {item.count! > 99 ? '•' : item.count}
-                </span>
-              )}
+              <Icon size={18} strokeWidth={1.65} aria-hidden />
+              <RailBadge count={item.count} attention={item.attention} />
             </button>
           )
         })}
@@ -1797,7 +1792,7 @@ export function WorkbenchIconRail(): JSX.Element {
           aria-current={view === 'settings' ? 'page' : undefined}
           className={railBtn(view === 'settings')}
         >
-          <Settings2 size={15} strokeWidth={1.65} aria-hidden />
+          <Settings2 size={18} strokeWidth={1.65} aria-hidden />
         </button>
       </div>
     </aside>

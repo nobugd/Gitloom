@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "A janela principal: só ela, e só com a interface do próprio app. Ela fala com o backend pelo comando ipc (src-tauri/src/ipc.rs) e só escuta os eventos dele; arquivos, processos, rede, diálogos e atualizações ficam do lado Rust.",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-set-theme"]
 }

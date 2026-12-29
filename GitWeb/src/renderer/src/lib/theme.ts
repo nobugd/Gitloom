@@ -1,3 +1,5 @@
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect } from 'react'
 import type { ColorSchemePreference } from '../../../shared/settings'
 
@@ -19,7 +21,13 @@ export function applyTheme(theme: ResolvedTheme): void {
   } else {
     root.dataset.theme = theme
   }
-  root.style.colorScheme = theme.startsWith('light') ? 'light' : 'dark'
+  const scheme = theme.startsWith('light') ? 'light' : 'dark'
+  root.style.colorScheme = scheme
+  if (isTauri()) {
+    void getCurrentWindow().setTheme(scheme).catch((error) => {
+      console.warn('Failed to sync window theme', error)
+    })
+  }
 }
 
 /**

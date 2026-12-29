@@ -173,6 +173,8 @@ const createApi = (invoke: Invoke) => ({
     diffUnstagedAll: (cwd: string): Promise<string> => invoke('git:diffUnstagedAll', cwd),
     branchDiff: (cwd: string, base: string, head: string): Promise<string> =>
       invoke('git:branchDiff', cwd, base, head),
+    revisionDiff: (cwd: string, from: string, to?: string): Promise<string> =>
+      invoke('git:revisionDiff', cwd, from, to ?? null),
     commit: (summary: string, description: string, cwd: string, expected?: CommitTarget): Promise<void> =>
       invoke('git:commit', summary, description, cwd, expected),
     commitTarget: (cwd: string, paths: string[]): Promise<CommitTarget> => invoke('git:commitTarget', cwd, paths),
@@ -323,7 +325,8 @@ const createApi = (invoke: Invoke) => ({
       invoke('shell:openPath', cwd, relativePath)
   },
   dialogs: {
-    openDirectory: (): Promise<string | null> => invoke('dialog:openDirectory')
+    openDirectory: (): Promise<string | null> => invoke('dialog:openDirectory'),
+    savePatch: (defaultName: string, content: string): Promise<string | null> => invoke('dialog:savePatch', defaultName, content)
   },
   // Only AI provider keys are reachable from here; main rejects any other key.
   // GitHub tokens are deliberately absent — see the `github` namespace below.

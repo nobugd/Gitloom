@@ -224,6 +224,24 @@ async fn pick_folder(ctx: &Ctx) -> AppResult<Option<String>> {
     Ok(picked.and_then(|path| path.into_path().ok()).map(|path| path.to_string_lossy().into_owned()))
 }
 
+/// Saves a unified diff patch to a user-chosen path, or None when cancelled.
+async fn save_patch(ctx: &Ctx, default_name: &str, content: &str) -> AppResult<Option<String>> {
+    let Some(app) = ctx.app() else { return Ok(None) };
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let mut picker = app.dialog().file().set_file_name(default_name).add_filter("Patch", &["patch"]);
+    if let Some(window) = app.get_webview_window("main") {
+        picker = picker.set_parent(&window);
+    }
+    picker.save_file(move |picked| {
+        let _ = sender.send(picked);
+    });
+    let Some(path) = receiver.await.ok().flatten().and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    std::fs::write(&path, content).map_err(|err| AppError::raw(err.to_string()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Option<Value>> {
     let value = match channel {
         "app:getVersion" => json(ctx.app().map(|app| app.package_info().version.to_string()))?,
@@ -241,6 +259,10 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         // No page capture in the webview: callers (the chat's dust effect) skip it.
         "app:capturePage" => return Err(AppError::raw("Captura de página indisponível.")),
         "dialog:openDirectory" => json(pick_folder(ctx).await?)?,
+        "dialog:savePatch" => {
+            let (default_name, content): (String, String) = (args.get(0)?, args.get(1)?);
+            json(save_patch(ctx, &default_name, &content).await?)?
+        }
         _ => return Ok(None),
     };
     Ok(Some(value))

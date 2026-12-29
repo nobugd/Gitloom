@@ -47,9 +47,9 @@ function RefChips({
                   : 'ref-chip-local'
         const Icon = chip.kind === 'tag' ? Tag : chip.kind === 'remote' ? Cloud : GitBranch
         return (
-          <span key={`${chip.kind}:${chip.name}`} className={`ref-chip ${kindClass}`} title={chip.name}>
+          <span key={`${chip.kind}:${chip.name}`} className={`ref-chip ${kindClass}${max <= 3 ? ' wb-ref-hist' : ''}`} title={chip.name}>
             <Icon size={10} className="shrink-0" aria-hidden />
-            <span>{chip.name}</span>
+            <span title={max <= 3 ? chip.name : undefined}>{chip.name}</span>
             {chip.kind === 'local' && hasRemoteTwin(chip.name) && <Cloud size={10} className="shrink-0 opacity-70" aria-hidden />}
             {chip.current && ahead > 0 && (
               <span className="flex shrink-0 items-center" title={t.aheadTitle(ahead)}>
@@ -67,7 +67,7 @@ function RefChips({
         )
       })}
       {hidden.length > 0 && (
-        <span className="ref-chip ref-chip-remote" title={hidden.map((r) => r.name).join(', ')}>
+        <span className="ref-chip ref-chip-remote ref-chip-more" title={hidden.map((r) => r.name).join(', ')}>
           <span>+{hidden.length}</span>
         </span>
       )}

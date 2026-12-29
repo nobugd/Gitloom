@@ -17,7 +17,7 @@ interface StashPreview {
   error: string | null
 }
 
-function StashesView(): JSX.Element {
+function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element {
   const stashes = useRepoStore((s) => s.stashes)
   const status = useRepoStore((s) => s.status)
   const isBusy = useRepoStore((s) => s.isBusy)
@@ -67,29 +67,39 @@ function StashesView(): JSX.Element {
     await askAsTeacher(topic)
   }
 
+  const title = useT().topBar.tabs.stash
+  const help = (
+    <button
+      type="button"
+      onClick={() => void askAiAboutStash()}
+      disabled={!aiReady || isAiBusy}
+      title={aiReady ? t.askAiTitle : t.aiNotConfigured}
+      aria-label={t.askAiAria}
+      className="btn-ghost size-7 shrink-0 px-0"
+    >
+      <CircleHelp size={15} aria-hidden />
+    </button>
+  )
+
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-6 py-5">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-headline font-semibold text-primary-text">
-          <Archive size={18} aria-hidden />
-          Stash
-          {stashes.length > 0 && <span className="count-badge">{stashes.length}</span>}
-        </h1>
-        <button
-          type="button"
-          onClick={() => void askAiAboutStash()}
-          disabled={!aiReady || isAiBusy}
-          title={aiReady ? t.askAiTitle : t.aiNotConfigured}
-          aria-label={t.askAiAria}
-          className="btn-ghost size-7 shrink-0 px-0"
-        >
-          <CircleHelp size={15} aria-hidden />
-        </button>
-      </header>
+      <div className={`mx-auto flex w-full max-w-4xl flex-col ${embedded ? 'gap-2 p-2' : 'gap-4 px-6 py-5'}`}>
+      {!embedded && (
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 text-headline font-semibold text-primary-text">
+            <Archive size={18} aria-hidden />
+            {title}
+            {stashes.length > 0 && <span className="count-badge">{stashes.length}</span>}
+          </h1>
+          {help}
+        </header>
+      )}
 
       <section className="settings-group settings-row flex flex-col gap-2">
-        <h2 className="text-caption font-semibold text-secondary-text">{t.newStash}</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-caption font-semibold text-secondary-text">{t.newStash}</h2>
+          {embedded && help}
+        </div>
         <div className="flex flex-wrap gap-2">
           <input
             type="text"
@@ -98,7 +108,7 @@ function StashesView(): JSX.Element {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             disabled={!hasChanges || isBusy}
-            className="field min-w-[220px] flex-1"
+            className={`field ${embedded ? 'min-w-0 basis-full' : 'min-w-[220px] flex-1'}`}
           />
           <button type="button" onClick={handlePush} disabled={!hasChanges || isBusy} className="btn-primary h-[32px] shrink-0">
             <Archive size={13} aria-hidden />
@@ -114,7 +124,7 @@ function StashesView(): JSX.Element {
       <ul className="settings-group">
         {stashes.map((stash) => (
           <li key={stash.hash} className="settings-row flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className={`flex gap-3 ${embedded ? 'flex-col' : 'items-center justify-between'}`}>
             <button
               type="button"
               onClick={() => void togglePreview(stash)}
@@ -132,7 +142,7 @@ function StashesView(): JSX.Element {
                 <span className="font-mono text-meta text-tertiary-text">{stash.ref}</span>
               </span>
             </button>
-            <div className="flex shrink-0 gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => void askAiAboutStash(t.aiTopicStash(stash.ref, stash.message))}

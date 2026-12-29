@@ -22,6 +22,9 @@ const ptBR = {
   mergeConflicts: 'Merge com conflitos. Resolva os arquivos marcados em Alterações antes de continuar.',
   revertConflicts: 'A reversão gerou conflitos. Resolva os arquivos em Alterações e conclua com o commit.',
   revertFailed: 'git revert falhou.',
+  cherryPickFailed: 'git cherry-pick falhou.',
+  resetFailed: 'Não foi possível redefinir a rama.',
+  resetRejected: 'Não foi possível aplicar esta redefinição.',
   noBranchToPublish: 'Nenhuma branch atual para publicar.',
   pullConflicts: 'Pull com conflitos. Resolva os arquivos marcados em Alterações antes de continuar.',
   leaseRejected:
@@ -103,6 +106,9 @@ const en: M = {
   mergeConflicts: 'Merge has conflicts. Resolve the marked files in Changes before continuing.',
   revertConflicts: 'The revert produced conflicts. Resolve the files in Changes and finish with a commit.',
   revertFailed: 'git revert failed.',
+  cherryPickFailed: 'git cherry-pick failed.',
+  resetFailed: 'Resetting the branch failed.',
+  resetRejected: 'The reset could not be applied.',
   noBranchToPublish: 'No current branch to publish.',
   pullConflicts: 'Pull has conflicts. Resolve the marked files in Changes before continuing.',
   leaseRejected:
@@ -181,6 +187,9 @@ const es: M = {
   mergeConflicts: 'Merge con conflictos. Resuelve los archivos marcados en Cambios antes de continuar.',
   revertConflicts: 'La reversión generó conflictos. Resuelve los archivos en Cambios y termina con el commit.',
   revertFailed: 'git revert falló.',
+  cherryPickFailed: 'git cherry-pick falló.',
+  resetFailed: 'No se pudo restablecer la rama.',
+  resetRejected: 'No se pudo aplicar este restablecimiento.',
   noBranchToPublish: 'No hay una rama actual para publicar.',
   pullConflicts: 'Pull con conflictos. Resuelve los archivos marcados en Cambios antes de continuar.',
   leaseRejected:
@@ -260,6 +269,9 @@ const zhCN: M = {
   mergeConflicts: '合并时发生冲突。请先在“更改”中解决标记文件的冲突。',
   revertConflicts: '还原提交时发生冲突。请在“更改”中解决文件冲突，然后提交以完成还原。',
   revertFailed: 'git revert 失败。',
+  cherryPickFailed: 'git cherry-pick 失败。',
+  resetFailed: '重置分支失败。',
+  resetRejected: '无法应用此重置。',
   noBranchToPublish: '当前没有可发布的分支。',
   pullConflicts: '拉取时发生冲突。请先在“更改”中解决标记文件的冲突。',
   leaseRejected:

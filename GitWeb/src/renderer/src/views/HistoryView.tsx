@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowLeft,
@@ -6,6 +7,7 @@ import {
   Check,
   Copy,
   FileClock,
+  FileDiff,
   GitBranch,
   GitBranchPlus,
   GitFork,
@@ -13,6 +15,7 @@ import {
   History,
   ListOrdered,
   Loader2,
+  Search,
   Tag,
   Undo2,
   Upload,
@@ -31,7 +34,8 @@ import CommitGraphCell, { graphColumnWidth } from '../components/CommitGraphCell
 import RefChips from '../components/RefChips'
 import EmptyState from '../components/EmptyState'
 import { computeGraphLayout, type GraphRow } from '../lib/commitGraph'
-import { relativeTime } from '../lib/relativeTime'
+import { useElementWidth } from '../lib/useElementWidth'
+import { commitTimestamp } from '../lib/commitTimestamp'
 import { useFormatters, useLocale, useT } from '../lib/i18n'
 import type { Formatters } from '../../../shared/i18n'
 import type { CommitRef, GraphCommit } from '../../../shared/git'
@@ -39,8 +43,8 @@ import type { CommitRef, GraphCommit } from '../../../shared/git'
 const MIN_FILES_WIDTH = 172
 const MAX_FILES_WIDTH = 560
 const DEFAULT_FILES_WIDTH = 236
-const COMMIT_ROW_ESTIMATE = 44
-const GRAPH_ROW_HEIGHT = 38
+const LOG_ROW_HEIGHT = 26
+const STACKED_ROW_HEIGHT = 42
 const HISTORY_PAGE_SIZE = 18
 const MAX_GRAPH_LANES_SHOWN = 10
 
@@ -82,32 +86,51 @@ function isHeadCommit(commit: GraphCommit): boolean {
 function CommitList({
   commits,
   graph,
-  onSelect
+  onSelect,
+  onMenu
 }: {
   commits: GraphCommit[]
   graph: { rows: Map<string, GraphRow>; width: number; localOnly: Set<string> } | null
   onSelect: (hash: string) => void
+  onMenu: (event: React.MouseEvent, commit: GraphCommit) => void
 }): JSX.Element {
   const selectedCommit = useRepoStore((s) => s.selectedCommit)
   const historyFocus = useRepoStore((s) => s.historyFocus)
   const status = useRepoStore((s) => s.status)
-  const parentRef = useRef<HTMLDivElement>(null)
+  const [parentRef, width] = useElementWidth<HTMLDivElement>()
+  const textWidth = width - Math.min(graph?.width ?? 0, graphColumnWidth(3))
+  const authorColumn = Math.min(148, Math.max(76, Math.round(width * 0.15)))
+  const dateColumn = 106
+  const stacked = textWidth < 520
+  const rowHeight = stacked ? STACKED_ROW_HEIGHT : LOG_ROW_HEIGHT
   const t = useT().history
   const g = useT().graph
   const fmt = useFormatters()
+  const days = useT().inbox.buckets
   const locale = useLocale()
+  const calendar = useMemo(() => new Intl.DateTimeFormat(locale, {
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }), [locale])
+  const now = new Date()
   const [flashHash, setFlashHash] = useState<string | null>(null)
 
   const virtualizer = useVirtualizer({
     count: commits.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => (graph ? GRAPH_ROW_HEIGHT : COMMIT_ROW_ESTIMATE),
-    // Measured heights are cached per key. By index (the default), a new
-    // commit at the top shifted every row onto its neighbour's height — rows
-    // with a two-line summary then overlapped the next one.
+    estimateSize: () => rowHeight,
     getItemKey: (index) => commits[index]?.hash ?? index,
     overscan: 12
   })
+
+  // Preserve the top commit when a pane resize changes the row density.
+  const previousHeight = useRef(rowHeight)
+  useLayoutEffect(() => {
+    if (previousHeight.current === rowHeight) return
+    const top = (parentRef.current?.scrollTop ?? 0) / previousHeight.current
+    previousHeight.current = rowHeight
+    virtualizer.measure()
+    virtualizer.scrollToOffset(top * rowHeight)
+  }, [parentRef, rowHeight, virtualizer])
 
   // The agent (show_in_history) or a card asked to see a commit: bring it to
   // the middle of the list and let it glow for a moment.
@@ -129,12 +152,9 @@ function CommitList({
     return () => window.clearTimeout(timer)
   }, [flashHash])
 
-  if (commits.length === 0) {
-    return <div className="min-h-0 flex-1 px-3 py-4 text-center text-caption text-tertiary-text">{t.noCommits}</div>
-  }
-
   return (
-    <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto">
+    <div ref={parentRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      {commits.length === 0 && <div className="px-3 py-4 text-center text-caption text-tertiary-text">{t.noCommits}</div>}
       <ul className="relative m-0 list-none p-0" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => {
           const commit = commits[row.index]
@@ -147,73 +167,60 @@ function CommitList({
             <li
               key={commit.hash}
               data-index={row.index}
-              ref={graph ? undefined : virtualizer.measureElement}
-              className={`absolute top-0 left-0 w-full ${graph ? '' : 'border-b border-default-border'}`}
-              style={{ transform: `translateY(${row.start}px)`, height: graph ? GRAPH_ROW_HEIGHT : undefined }}
+              className="absolute top-0 left-0 w-full"
+              style={{ transform: `translateY(${row.start}px)`, height: rowHeight }}
             >
               <button
                 type="button"
                 onClick={() => onSelect(commit.hash)}
                 aria-current={selected ? 'true' : undefined}
-                className={
-                  graph
-                    ? `group/row flex h-full w-full items-stretch gap-0 pr-2 text-left transition-colors duration-100 hover:bg-hover-overlay ${
-                        selected ? 'bg-active-overlay' : ''
-                      } ${flashing ? 'graph-focus' : ''}`
-                    : `list-row w-full flex-col items-stretch gap-0.5 py-1.5 text-left ${selected ? 'is-selected' : ''} ${flashing ? 'graph-focus' : ''}`
-                }
+                title={`${commit.summary} · ${commit.shortHash}`}
+                onContextMenu={(event) => onMenu(event, commit)}
+                className={`history-row flex h-full w-full items-center pr-3 text-left transition-colors duration-100 ${
+                  selected ? 'bg-active-overlay' : 'hover:bg-hover-overlay'
+                } ${flashing ? 'graph-focus' : ''}`}
               >
                 {graph && graphRow ? (
-                  <>
-                    <CommitGraphCell
-                      row={graphRow}
-                      width={graph.width}
-                      height={GRAPH_ROW_HEIGHT}
-                      isHead={head}
-                      localOnly={localOnly}
-                      focused={flashing}
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col justify-center gap-px">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <RefChips
-                          refs={commit.refs}
-                          ahead={status?.ahead ?? 0}
-                          behind={status?.behind ?? 0}
-                          max={2}
-                        />
-                        <span
-                          className={`min-w-0 flex-1 truncate text-caption ${head ? 'font-semibold' : 'font-medium'} ${
-                            graphRow.isMerge ? 'text-secondary-text' : 'text-primary-text'
-                          }`}
-                          title={commit.summary}
-                        >
-                          {commit.summary}
-                        </span>
-                      </span>
-                      <span className="flex min-w-0 items-center gap-1.5 text-meta text-tertiary-text">
-                        <span className="min-w-0 truncate">{commit.authorName}</span>
-                        <span aria-hidden>·</span>
-                        <span className="shrink-0 tabular-nums" title={formatDate(fmt, commit.date)}>
-                          {relativeTime(locale, commit.date)}
-                        </span>
-                        <span aria-hidden>·</span>
-                        <span className="shrink-0 font-mono text-meta">{commit.shortHash}</span>
-                        {localOnly && (
-                          <span className="shrink-0 text-warning-amber" title={g.localOnly}>
-                            ●
-                          </span>
-                        )}
-                      </span>
+                  <CommitGraphCell
+                    row={graphRow}
+                    width={graphColumnWidth(Math.min(graphRow.width, MAX_GRAPH_LANES_SHOWN))}
+                    height={rowHeight}
+                    isHead={head}
+                    localOnly={localOnly}
+                    focused={flashing}
+                  />
+                ) : <span className="w-2 shrink-0" />}
+                <span className={`flex min-w-0 flex-1 pl-1 ${stacked ? 'flex-col gap-px' : 'items-center gap-3'}`}>
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className={`min-w-0 flex-1 truncate text-[12px] leading-[18px] text-primary-text ${head ? 'font-medium' : ''}`}>
+                      {commit.summary}
                     </span>
-                  </>
-                ) : (
-                  <>
-                    <div className="whitespace-normal text-body font-medium text-primary-text [overflow-wrap:anywhere]">{commit.summary}</div>
-                    <div className="whitespace-normal text-caption text-tertiary-text [overflow-wrap:anywhere]">
-                      {commit.authorName} · {formatDate(fmt, commit.date)} · {commit.shortHash}
-                    </div>
-                  </>
-                )}
+                    {localOnly && <span title={g.localOnly} className="shrink-0 text-meta text-warning-amber">●</span>}
+                    {commit.refs.length > 0 && (
+                      <span className="history-refs" title={commit.refs.map((ref) => ref.name).join(', ')}>
+                        <RefChips refs={commit.refs} ahead={status?.ahead ?? 0} behind={status?.behind ?? 0} max={textWidth >= 850 ? 2 : 1} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={`flex items-center gap-3 text-caption leading-5 ${stacked ? 'min-w-0 text-secondary-text' : 'shrink-0 text-primary-text'}`}>
+                    <span
+                      className={`truncate ${stacked ? 'min-w-0 flex-1' : 'font-semibold'}`}
+                      style={stacked ? undefined : { width: authorColumn }}
+                      title={commit.authorName}
+                    >
+                      {commit.authorName}
+                    </span>
+                    {stacked && textWidth >= 300 && <span className="font-mono text-meta text-tertiary-text">{commit.shortHash}</span>}
+                    <time
+                      className={`truncate tabular-nums text-secondary-text ${stacked ? 'max-w-[58%]' : ''}`}
+                      style={stacked ? undefined : { width: dateColumn }}
+                      dateTime={commit.date}
+                      title={formatDate(fmt, commit.date)}
+                    >
+                      {commitTimestamp(commit.date, now, days, calendar)}
+                    </time>
+                  </span>
+                </span>
               </button>
             </li>
           )
@@ -257,12 +264,6 @@ function ContainedIn({ hash }: { hash: string }): JSX.Element {
       )}
     </div>
   )
-}
-
-/** Long names like dependabot/npm_and_yarn/x/y keep their identifying tail. */
-function shortBranchName(name: string): string {
-  if (name.length <= 22) return name
-  return `…/${name.split('/').pop() ?? name}`
 }
 
 export interface HistoryWorkbenchProps {
@@ -315,6 +316,79 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const [tagTarget, setTagTarget] = useState<{ hash: string; shortHash: string } | null>(null)
   const [pushTagTarget, setPushTagTarget] = useState<string | null>(null)
   const [copiedHash, setCopiedHash] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
+  const [diffWithWorking, setDiffWithWorking] = useState<GraphCommit | null>(null)
+  const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareLoading, setCompareLoading] = useState(false)
+  const [compareText, setCompareText] = useState('')
+  const [compareError, setCompareError] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!diffWithWorking || !currentRepoPath) return
+    let active = true
+    window.api.git
+      .revisionDiff(currentRepoPath, diffWithWorking.hash)
+      .then((diff) => {
+        if (!active) return
+        setCompareText(diff)
+        setCompareLoading(false)
+      })
+      .catch((err) => {
+        if (!active) return
+        setCompareError(err instanceof Error ? err.message : String(err))
+        setCompareLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [diffWithWorking, currentRepoPath])
+
+  useEffect(() => {
+    if (!compareOpen) return
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        setCompareOpen(false)
+        setDiffWithWorking(null)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [compareOpen])
+
+  useEffect(() => {
+    if (!menu) return
+    function close(event: PointerEvent): void {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null)
+    }
+    function keydown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setMenu(null)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', keydown)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', keydown)
+    }
+  }, [menu])
+
+  function openCommitMenu(event: React.MouseEvent, commit: GraphCommit): void {
+    event.preventDefault()
+    event.stopPropagation()
+    setMenu({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - 264)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 340)), commit })
+  }
+
+  async function createPatch(commit: GraphCommit): Promise<void> {
+    if (!currentRepoPath) return
+    try {
+      const patch = await window.api.git.commitPatch(currentRepoPath, commit.hash)
+      const name = `${commit.shortHash || commit.hash.slice(0, 7)}.patch`
+      await window.api.dialogs.savePatch(name, patch)
+    } catch (err) {
+      useRepoStore.getState().setError(err instanceof Error ? err.message : String(err))
+    }
+  }
 
   async function copyHash(hash: string): Promise<void> {
     try {
@@ -471,15 +545,16 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       className={`${workbench ? 'min-w-[240px] flex-1' : narrow ? 'w-full' : 'shrink-0 border-r border-default-border'} flex flex-col`}
       style={listWidth ? { width: listWidth } : undefined}
     >
-      <div className={`flex shrink-0 ${workbench ? 'flex-wrap items-center gap-1.5 border-b border-default-border px-2 py-1.5' : 'flex-col gap-1.5 p-2'}`}>
-        <div className={`flex items-center gap-1.5 ${workbench ? 'min-w-[160px] flex-1' : ''}`}>
+      <div className={`flex shrink-0 ${workbench ? 'wb-log-filter items-center gap-1 border-b border-default-border px-1' : 'flex-col gap-1.5 p-2'}`}>
+        <div className={`flex items-center gap-1.5 ${workbench ? 'relative min-w-0 max-w-[268px] flex-1' : ''}`}>
+          {workbench && <Search size={14} className="pointer-events-none absolute left-2 text-tertiary-text" aria-hidden />}
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={t.search}
-            className={`field min-w-0 flex-1 py-0 ${workbench ? 'h-[26px] text-caption' : 'h-[34px]'}`}
+            className={`field min-w-0 flex-1 py-0 ${workbench ? 'h-[30px] pl-7 text-caption' : 'h-[34px]'}`}
           />
           <button
             type="button"
@@ -496,7 +571,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </button>
         </div>
         {!logPath && (
-          <div role="radiogroup" aria-label={g.scopeLabel} className={`flex rounded-md border border-default-border p-0.5 ${workbench ? 'shrink-0' : ''}`}>
+          <div role="radiogroup" aria-label={g.scopeLabel} className="flex min-w-0 max-w-full items-center rounded-md border border-default-border p-0.5">
             {(['branch', 'all'] as const).map((scope) => {
               const active = logScope === scope
               const branchName = status?.branch ?? 'HEAD'
@@ -509,17 +584,15 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                   onClick={() => void setLogScope(scope)}
                   title={scope === 'branch' ? g.scopeBranchTitle(branchName) : g.scopeAllTitle}
                   className={`flex min-w-0 items-center justify-center gap-1 rounded-[5px] px-2 transition-colors ${
-                    workbench ? 'py-0.5 text-meta' : 'flex-1 py-1 text-caption'
-                  } ${
+                    workbench ? 'h-5 text-caption' : 'flex-1 py-1 text-caption'
+                  } ${scope === 'all' ? 'shrink-0' : ''} ${
                     active
                       ? 'bg-selection font-medium text-primary-text'
                       : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
                   }`}
                 >
-                  {scope === 'branch' ? <GitBranch size={11} aria-hidden /> : <GitFork size={11} aria-hidden />}
-                  <span className="truncate">
-                    {scope === 'branch' ? (narrow ? g.scopeBranch : shortBranchName(branchName)) : g.scopeAll}
-                  </span>
+                  {scope === 'branch' ? <GitBranch size={12} className="shrink-0" aria-hidden /> : <GitFork size={12} className="shrink-0" aria-hidden />}
+                  <span className="truncate">{scope === 'branch' ? branchName : g.scopeAll}</span>
                 </button>
               )
             })}
@@ -529,7 +602,8 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           <button
             type="button"
             onClick={() => void setLogPath(null)}
-            className="flex items-center gap-1 rounded-md border border-default-border px-2 py-0.5 text-left text-meta text-secondary-text hover:bg-hover-overlay"
+            title={logPath}
+            className="flex min-w-0 items-center gap-1 rounded-md border border-default-border px-2 py-0.5 text-left text-caption text-secondary-text hover:bg-hover-overlay"
           >
             <History size={11} aria-hidden />
             <span className="min-w-0 flex-1 truncate">{logPath}</span>
@@ -538,7 +612,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         )}
         {!graphMode && log.length > 0 && !workbench && <p className="px-1 text-caption text-tertiary-text">{g.filteredNoGraph}</p>}
       </div>
-      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} />
+      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
       {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
     </div>
   )
@@ -790,6 +864,57 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           if (target) void revertCommit(target.hash)
         }}
       />
+      {menu && createPortal(
+        <div ref={menuRef} role="menu" aria-label={t.commitMenu} className="fixed z-50 min-w-[236px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating" style={{ left: menu.x, top: menu.y }}>
+          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyHash(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
+          <button
+            type="button"
+            role="menuitem"
+            className="wb-history-menu-item"
+            onClick={() => {
+              const commit = menu.commit
+              setCompareText('')
+              setCompareError(null)
+              setCompareLoading(true)
+              setCompareOpen(true)
+              setDiffWithWorking(commit)
+              setMenu(null)
+            }}
+          >
+            <FileDiff size={13} aria-hidden />{t.compareWithWorking}
+          </button>
+          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void createPatch(menu.commit); setMenu(null) }}><FileDiff size={13} aria-hidden />{t.createPatch}</button>
+          <hr className="my-1 h-px border-0 bg-default-border" />
+          <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setBranchFrom({ hash: commit.hash, shortHash: commit.shortHash }) }}><GitBranchPlus size={13} aria-hidden />{t.branchHere}</button>
+          <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setTagTarget({ hash: commit.hash, shortHash: commit.shortHash }) }}><Tag size={13} aria-hidden />{t.createTagMenu}</button>
+          <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { setRevertTarget(menu.commit); setMenu(null) }}><Undo2 size={13} aria-hidden />{t.revert}</button>
+        </div>, document.body)}
+        {compareOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setCompareOpen(false); setDiffWithWorking(null) } }}>
+          <div role="dialog" aria-modal="true" aria-label={t.compareWithLocal} className="flex h-[74vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-default-border bg-obsidian-panel shadow-floating">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-default-border px-4 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="text-caption font-semibold text-primary-text">{t.compareWithLocal}</h2>
+                {diffWithWorking && (
+                  <span className="truncate font-mono text-meta text-tertiary-text" title={diffWithWorking.summary}>
+                    {diffWithWorking.shortHash} · {diffWithWorking.summary}
+                  </span>
+                )}
+              </div>
+              <button type="button" className="btn-ghost size-7 shrink-0 px-0" aria-label="Close" onClick={() => { setCompareOpen(false); setDiffWithWorking(null) }}><X size={14} aria-hidden /></button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto">
+              {compareError ? (
+                <p className="p-4 text-caption text-danger-red">{compareError}</p>
+              ) : compareLoading ? (
+                <p className="flex items-center gap-2 p-4 text-caption text-tertiary-text">
+                  <Loader2 size={13} className="animate-spin" aria-hidden />{t.comparing}
+                </p>
+              ) : (
+                <DiffViewer diffText={compareText} />
+              )}
+            </div>
+          </div>
+        </div>}
       <ConfirmDialog
         open={pendingExplore !== null}
         title={t.stopWorkTitle}
@@ -831,10 +956,10 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                   workbench.onDetailWidthChange(Math.max(210, workbench.detailWidth - 16))
                 }
               }}
-              className="touch-none w-1 shrink-0 cursor-col-resize border-l border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+              className="wb-detail-grip touch-none w-1 shrink-0 cursor-col-resize border-l border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
             />
             <div
-              className="flex h-full shrink-0 flex-col overflow-hidden bg-obsidian-panel/60"
+              className="wb-details flex h-full shrink-0 flex-col overflow-hidden bg-obsidian-panel/60"
               style={{ width: workbench.detailWidth }}
             >
               {selectedCommit && selectedCommitInfo ? (

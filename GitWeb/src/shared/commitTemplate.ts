@@ -13,6 +13,18 @@ export type TemplateError = 'missingSummary' | 'invalidPlaceholder' | 'tooLong' 
 
 const placeholder = /\{\{(summary|description|branch|date|files|count)\}\}/g
 
+/**
+ * Starter template every commit language begins with: the model already writes
+ * the summary and bullet body in the chosen language, so the scaffold itself
+ * adds no type prefix the summary does not carry.
+ */
+export const DEFAULT_COMMIT_TEMPLATE = '{{summary}}\n\n{{description}}'
+
+/** The template actually applied: an explicit saved one wins over the starter. */
+export function effectiveCommitTemplate(template: string): string {
+  return template.trim() ? template : DEFAULT_COMMIT_TEMPLATE
+}
+
 function normalize(text: string): string {
   return text.replace(/\r\n?/g, '\n').trim()
 }
@@ -52,10 +64,19 @@ export function renderCommitTemplate(template: string, input: CommitTemplateInpu
     count: String(input.files.length)
   }
   const expand = (line: string) => line.replace(placeholder, (_, key: string) => values[key]).trim()
-  const [first, ...body] = text.split('\n')
-  const rendered = expand(body.join('\n'))
+  const [first, ...rest] = text.split('\n')
+  // The model now writes its own conventional header ("feat(scope): …"); a
+  // saved template's literal type prefix would duplicate it ("feat: feat(scope): …").
+  const summaryAt = first.indexOf('{{summary}}')
+  const hasOwnHeader = /^[a-z]+(\([^)]*\))?:\s+\S/.test(summary)
+  const firstLine = hasOwnHeader && /\w+(\([^)]*\))?:\s*$/.test(first.slice(0, summaryAt))
+    ? first.slice(summaryAt)
+    : first
+  // A "- {{description}}" line would double the bullet the body already starts with.
+  const bodyText = rest.join('\n').replace(/^([ \t]*)-\s+(?=\{\{description\}\})/m, '$1')
+  const rendered = expand(description.startsWith('- ') ? bodyText : rest.join('\n'))
   return {
-    summary: expand(first),
+    summary: expand(firstLine),
     description: text.includes('{{description}}') ? rendered : [rendered, description].filter(Boolean).join('\n\n')
   }
 }

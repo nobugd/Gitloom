@@ -1,10 +1,26 @@
 import type { LanguagePreference } from './i18n/locales'
 import type { SensitiveCheckMode } from './sensitiveFiles'
 import type { IdentityProfile } from './identity'
-import { DEFAULT_APP_SETTINGS, GITIN_LOOKS, MAX_CLONE_BASE_FOLDERS, MAX_PROTECTED_BRANCHES } from './generated/constants'
+import {
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_COMMIT_MAX_LENGTH,
+  GITIN_LOOKS,
+  MAX_CLONE_BASE_FOLDERS,
+  MAX_COMMIT_MAX_LENGTH,
+  MAX_PROTECTED_BRANCHES,
+  MIN_COMMIT_MAX_LENGTH
+} from './generated/constants'
 
 // Defined by the Rust backend (src-tauri/src/settings.rs), which applies them too.
-export { DEFAULT_APP_SETTINGS, GITIN_LOOKS, MAX_CLONE_BASE_FOLDERS, MAX_PROTECTED_BRANCHES }
+export {
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_COMMIT_MAX_LENGTH,
+  GITIN_LOOKS,
+  MAX_CLONE_BASE_FOLDERS,
+  MAX_COMMIT_MAX_LENGTH,
+  MAX_PROTECTED_BRANCHES,
+  MIN_COMMIT_MAX_LENGTH
+}
 
 /** Manual color-scheme override. `system` follows OS prefers-color-scheme;
  *  high-contrast variants are derived from prefers-contrast at apply time. */
@@ -27,6 +43,8 @@ export interface AppSettings {
   // Empty keeps the original message and follows the interface language, respectively.
   commitTemplate: string
   commitLanguage: string
+  // Maximum characters for an AI-generated commit message (summary + body).
+  commitMaxLength: number
   // When true, commits made through the app carry a Co-authored-by trailer
   // crediting OpenGitDesktop — the way users can support the project.
   coAuthorProject: boolean

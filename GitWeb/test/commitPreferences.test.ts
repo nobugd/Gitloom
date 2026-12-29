@@ -7,10 +7,10 @@ import { SUPPORTED_LOCALES, type Locale } from '../src/shared/i18n/locales'
 import { commitLanguageName } from '../src/shared/commitTemplate'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
 
-function render(locale: Locale, commitTemplate = '', commitLanguage = ''): string {
+function render(locale: Locale, commitTemplate = '', commitLanguage = '', commitMaxLength = DEFAULT_APP_SETTINGS.commitMaxLength): string {
   const onSave = vi.fn(async () => {})
   const html = renderToStaticMarkup(createElement(CommitPreferences, {
-    locale, settings: { commitLanguage, commitTemplate }, onSave
+    locale, settings: { commitLanguage, commitTemplate, commitMaxLength }, onSave
   }))
   expect(onSave).not.toHaveBeenCalled()
   return html
@@ -20,11 +20,25 @@ describe('commit preferences', () => {
   it.each(SUPPORTED_LOCALES)('renders localized defaults and a local preview in %s', (locale) => {
     const t = messages[locale]
     const html = render(locale)
-    for (const label of [t.language, t.template, t.follow, t.reset, t.preview, t.summary, t.description]) {
+    for (const label of [t.language, t.maxLength, t.template, t.follow, t.reset, t.preview, t.summary, t.description]) {
       expect(html).toContain(label)
     }
     expect(html).toContain(`disabled="">${t.save}</button>`)
-    expect(DEFAULT_APP_SETTINGS).toMatchObject({ commitLanguage: '', commitTemplate: '' })
+    expect(html).toContain(`value="${DEFAULT_APP_SETTINGS.commitMaxLength}"`)
+    expect(html).toContain('{{summary}}\n\n{{description}}')
+    expect(DEFAULT_APP_SETTINGS).toMatchObject({ commitLanguage: '', commitTemplate: '', commitMaxLength: 100 })
+  })
+
+  it('rejects out-of-range commit length limits', () => {
+    const html = render('en', '', '', 10)
+    expect(html).toContain(messages.en.invalidMaxLength(50, 2000))
+    expect(html).toContain(`disabled="">${messages.en.save}</button>`)
+  })
+
+  it('previews the Japanese sample when Japanese is selected', () => {
+    const html = render('en', '', 'ja')
+    expect(html).toContain(messages.ja.summary)
+    expect(html).toContain(messages.ja.description)
   })
 
   it('previews the stored template with the selected sample and appended body', () => {

@@ -4,7 +4,7 @@ import { usePullRequestStore } from '../../store/pullRequestStore'
 import { useWorkflowDraftStore, type WorkflowDraft } from '../../store/workflowDraftStore'
 import { chatToolAiConfig, getActiveAiConfig } from '../../store/aiStore'
 import { generateCommitMessage } from './commitMessage'
-import { renderCommitTemplate } from '../../../../shared/commitTemplate'
+import { effectiveCommitTemplate, renderCommitTemplate } from '../../../../shared/commitTemplate'
 import { collectLocalCommitContext } from './commitContextStore'
 import { decisionsToChoices, generateConflictResolution } from './conflictResolution'
 import { formatPullRequestStatus } from './prStatus'
@@ -1043,13 +1043,16 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       const diff = autoStage ? await window.assistantApi.git.diffUnstagedAll(repoPath) : await window.assistantApi.git.diffStagedAll(repoPath)
       const branch = status.branch ?? '?'
       const context = await collectLocalCommitContext(repoPath, diff)
-      const draft = await generateCommitMessage(settings, apiKey, context, appSettings.commitLanguage)
+      const draft = await generateCommitMessage(settings, apiKey, context, appSettings.commitLanguage, appSettings.commitMaxLength)
       if (!draft.summary) throw new Error(t.aiNoCommitMessage)
-      const suggestion = renderCommitTemplate(appSettings.commitTemplate ?? '', {
-        ...draft,
-        branch,
-        files: filesToShow.map((file) => file.path)
-      })
+      const suggestion = renderCommitTemplate(
+        effectiveCommitTemplate(appSettings.commitTemplate ?? ''),
+        {
+          ...draft,
+          branch,
+          files: filesToShow.map((file) => file.path)
+        }
+      )
 
       const filesLabel = autoStage ? t.filesToStage(filesToShow.length) : t.stagedFiles(filesToShow.length)
 

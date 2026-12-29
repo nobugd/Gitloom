@@ -1,10 +1,15 @@
 import { useId, useRef, useState } from 'react'
-import { renderCommitTemplate, validateCommitTemplate } from '../../../../shared/commitTemplate'
+import { DEFAULT_COMMIT_TEMPLATE, renderCommitTemplate, validateCommitTemplate } from '../../../../shared/commitTemplate'
 import { LOCALE_NATIVE_NAMES, type Locale } from '../../../../shared/i18n/locales'
-import type { AppSettings } from '../../../../shared/settings'
+import {
+  DEFAULT_COMMIT_MAX_LENGTH,
+  MAX_COMMIT_MAX_LENGTH,
+  MIN_COMMIT_MAX_LENGTH,
+  type AppSettings
+} from '../../../../shared/settings'
 import { messages } from './commitPreferencesMessages'
 
-type Preferences = Pick<AppSettings, 'commitTemplate' | 'commitLanguage'>
+type Preferences = Pick<AppSettings, 'commitTemplate' | 'commitLanguage' | 'commitMaxLength'>
 type Props = { settings: Preferences; locale: Locale; onSave: (patch: Preferences) => Promise<void> }
 
 const languages = { ...LOCALE_NATIVE_NAMES, ja: '日本語' }
@@ -26,13 +31,25 @@ export default function CommitPreferences({ settings, locale, onSave }: Props): 
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
   const [draft, setDraft] = useState<Partial<Preferences>>({})
+  const [maxLengthDraft, setMaxLengthDraft] = useState<string | null>(null)
   const [status, setStatus] = useState<'saving' | 'saved' | 'failed' | null>(null)
   const language = draft.commitLanguage ?? settings.commitLanguage
-  const template = draft.commitTemplate ?? settings.commitTemplate
+  const savedTemplate = settings.commitTemplate || DEFAULT_COMMIT_TEMPLATE
+  const template = draft.commitTemplate ?? savedTemplate
+  const maxLengthText = maxLengthDraft ?? String(settings.commitMaxLength)
+  const maxLengthValue = Number(maxLengthText)
+  const maxLengthValid =
+    maxLengthText.trim() !== '' &&
+    Number.isInteger(maxLengthValue) &&
+    maxLengthValue >= MIN_COMMIT_MAX_LENGTH &&
+    maxLengthValue <= MAX_COMMIT_MAX_LENGTH
   const languageError = !validCommitLanguage(language)
   const error = validateCommitTemplate(template)
-  const dirty = template !== settings.commitTemplate || language !== settings.commitLanguage
-  const sample = Object.hasOwn(messages, language.trim()) ? messages[language.trim() as Locale] : t
+  const dirty =
+    template !== savedTemplate ||
+    language !== settings.commitLanguage ||
+    maxLengthText.trim() !== String(settings.commitMaxLength)
+  const sample = Object.hasOwn(messages, language.trim()) ? messages[language.trim() as keyof typeof messages] : t
   const preview = error ? null : renderCommitTemplate(template, {
     summary: sample.summary, description: sample.description, branch: 'feature/branches', files: ['src/branch.ts', 'test/branch.test.ts']
   })
@@ -40,6 +57,12 @@ export default function CommitPreferences({ settings, locale, onSave }: Props): 
   function edit(change: Partial<Preferences>): void {
     setDraft((current) => ({ ...current, ...change }))
     setStatus(null)
+  }
+
+  // Switching language fills the starter template unless the user customized it.
+  function chooseLanguage(next: string): void {
+    const untouched = template === '' || template === DEFAULT_COMMIT_TEMPLATE
+    edit({ commitLanguage: next, ...(untouched ? { commitTemplate: DEFAULT_COMMIT_TEMPLATE } : {}) })
   }
 
   function insert(token: string): void {
@@ -51,10 +74,16 @@ export default function CommitPreferences({ settings, locale, onSave }: Props): 
   }
 
   async function save(): Promise<void> {
+    if (!maxLengthValid) return
     setStatus('saving')
     try {
-      await onSave({ commitLanguage: language.trim(), commitTemplate: template })
+      await onSave({
+        commitLanguage: language.trim(),
+        commitTemplate: template === DEFAULT_COMMIT_TEMPLATE ? '' : template,
+        commitMaxLength: maxLengthValue
+      })
       setDraft({})
+      setMaxLengthDraft(null)
       setStatus('saved')
     } catch {
       setStatus('failed')
@@ -67,15 +96,36 @@ export default function CommitPreferences({ settings, locale, onSave }: Props): 
       <div className="flex flex-wrap items-center gap-1.5">
         <textarea id={`${id}-language`} rows={1} wrap="off" spellCheck={false} placeholder={t.follow}
           className="field min-w-0 flex-1 basis-40 resize-none" value={language} aria-invalid={languageError}
-          aria-describedby={`${id}-hint`} onChange={(e) => edit({ commitLanguage: e.target.value })} />
-        <button type="button" className={chip} onClick={() => edit({ commitLanguage: '' })}>{t.follow}</button>
+          aria-describedby={`${id}-hint`} onChange={(e) => chooseLanguage(e.target.value)} />
+        <button type="button" className={chip} onClick={() => chooseLanguage('')}>{t.follow}</button>
         {Object.entries(languages).map(([tag, name]) => (
           <button key={tag} type="button" className={chip} title={name} aria-label={name} aria-pressed={language === tag}
-            onClick={() => edit({ commitLanguage: tag })}>{tag}</button>
+            onClick={() => chooseLanguage(tag)}>{tag}</button>
         ))}
       </div>
       <p id={`${id}-hint`} aria-live="polite" className={languageError ? 'text-danger-red' : 'text-tertiary-text'}>
         {languageError ? t.invalidLanguage : t.languageHint}
+      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <label className="mr-auto font-semibold text-primary-text" htmlFor={`${id}-max-length`}>{t.maxLength}</label>
+        <input
+          id={`${id}-max-length`}
+          type="number"
+          min={MIN_COMMIT_MAX_LENGTH}
+          max={MAX_COMMIT_MAX_LENGTH}
+          step={10}
+          value={maxLengthText}
+          aria-invalid={!maxLengthValid}
+          aria-describedby={`${id}-max-hint`}
+          onChange={(event) => {
+            setMaxLengthDraft(event.target.value)
+            setStatus(null)
+          }}
+          className="field w-24 text-right tabular-nums"
+        />
+      </div>
+      <p id={`${id}-max-hint`} aria-live="polite" className={maxLengthValid ? 'text-tertiary-text' : 'text-danger-red'}>
+        {maxLengthValid ? t.maxLengthHint : t.invalidMaxLength(MIN_COMMIT_MAX_LENGTH, MAX_COMMIT_MAX_LENGTH)}
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <label className="mr-auto font-semibold text-primary-text" htmlFor={`${id}-template`}>{t.template}</label>
@@ -101,11 +151,18 @@ export default function CommitPreferences({ settings, locale, onSave }: Props): 
         </figure>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-secondary" onClick={() => edit({ commitTemplate: '', commitLanguage: '' })}>{t.reset}</button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            edit({ commitLanguage: '', commitTemplate: DEFAULT_COMMIT_TEMPLATE })
+            setMaxLengthDraft(String(DEFAULT_COMMIT_MAX_LENGTH))
+          }}
+        >{t.reset}</button>
         <span role="status" className={`ml-auto ${status === 'failed' ? 'text-danger-red' : 'text-tertiary-text'}`}>
           {status ? t[status] : dirty && t.dirty}
         </span>
-        <button type="button" className="btn-primary" disabled={!dirty || !!error || languageError} onClick={save}>{t.save}</button>
+        <button type="button" className="btn-primary" disabled={!dirty || !!error || languageError || !maxLengthValid} onClick={save}>{t.save}</button>
       </div>
     </fieldset>
   )

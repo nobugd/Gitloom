@@ -3,7 +3,10 @@ import type { Locale } from '../../../../shared/i18n/locales'
 const en = {
   language: 'Commit language', follow: 'Follow interface', languageHint: 'Choose a language or type a name such as Korean for generated messages.',
   invalidLanguage: 'Use a language name or tag on one line (up to 48 characters). Clear the field to follow the interface.',
-  template: 'Commit template', empty: 'Leave blank to keep the original message',
+  maxLength: 'Commit length limit',
+  maxLengthHint: 'Maximum characters for an AI-generated commit message, summary and description included.',
+  invalidMaxLength: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
+  template: 'Commit template', empty: 'Leave blank to use the default template for the language',
   branch: 'Branch prefix', files: 'File list', insert: 'Insert', preview: 'Example preview',
   hint: 'Use {{summary}} once on the first line. Omitted descriptions are appended automatically.',
   missingSummary: 'Include {{summary}} on the first line.', invalidPlaceholder: 'Check the braces and use only the placeholders above.',
@@ -12,12 +15,30 @@ const en = {
   save: 'Save', reset: 'Restore defaults', saved: 'Saved', saving: 'Saving…', failed: 'Could not save. Try again.', dirty: 'Unsaved changes'
 }
 
-export const messages: Record<Locale, typeof en> = {
+const ja = {
+  language: 'コミット言語', follow: 'インターフェースに合わせる', languageHint: '生成されるコミットメッセージの言語を選択します。「韓国語」のような名前も入力できます。',
+  invalidLanguage: '言語名またはタグを1行で入力してください（48文字まで）。空にするとインターフェースに合わせます。',
+  maxLength: 'コミットの長さ上限',
+  maxLengthHint: 'AI が生成するコミットメッセージの最大文字数（要約と本文を含む）。',
+  invalidMaxLength: (min: number, max: number) => `${min}〜${max} の整数を入力してください。`,
+  template: 'コミットテンプレート', empty: '空欄の場合はその言語の既定テンプレートを使用',
+  branch: 'ブランチ接頭辞', files: 'ファイル一覧', insert: '挿入', preview: 'プレビュー例',
+  hint: '{{summary}} は1行目に1回だけ記述します。説明を省略した場合は自動的に追加されます。',
+  missingSummary: '1行目に {{summary}} を含めてください。', invalidPlaceholder: '波括弧を確認し、上記のプレースホルダーのみを使用してください。',
+  invalidLayout: '{{summary}} は1回のみです。{{files}} と {{description}} は本文に配置し、{{description}} は最大1回です。',
+  tooLong: 'テンプレートは4000文字までです。', summary: '前回のブランチを記憶', description: 'リポジトリを開き直したときに選択を復元。',
+  save: '保存', reset: '既定に戻す', saved: '保存しました', saving: '保存中…', failed: '保存できませんでした。もう一度お試しください。', dirty: '未保存の変更'
+}
+
+export const messages: Record<Locale, typeof en> & { ja: typeof en } = {
   en,
   'zh-CN': {
     language: '提交语言', follow: '跟随界面', languageHint: '选择生成提交信息时使用的语言，也可直接输入名称，如「韩语」。',
     invalidLanguage: '请输入单行语言名或地区标签，最多 48 个字符。清空即可跟随界面。',
-    template: '提交模板', empty: '留空保留原始提交信息',
+    maxLength: '提交长度限制',
+    maxLengthHint: 'AI 生成的提交信息最大字符数，包含摘要和描述。',
+    invalidMaxLength: (min: number, max: number) => `请输入 ${min} 到 ${max} 之间的整数。`,
+    template: '提交模板', empty: '留空使用该语言的默认模板',
     branch: '分支前缀', files: '文件清单', insert: '插入', preview: '示例预览',
     hint: '首行必须包含且仅包含一个 {{summary}}。省略 {{description}} 时会自动追加已有正文。',
     missingSummary: '请在首行加入 {{summary}}。', invalidPlaceholder: '请检查双花括号，并仅使用上方列出的占位符。',
@@ -28,7 +49,10 @@ export const messages: Record<Locale, typeof en> = {
   'pt-BR': {
     language: 'Idioma do commit', follow: 'Usar idioma da interface', languageHint: 'Escolha o idioma das mensagens geradas ou digite um nome, como coreano.',
     invalidLanguage: 'Use um nome ou código de idioma em uma linha (até 48 caracteres). Deixe em branco para seguir a interface.',
-    template: 'Modelo de commit', empty: 'Deixe em branco para manter a mensagem original',
+    maxLength: 'Limite de tamanho do commit',
+    maxLengthHint: 'Máximo de caracteres para uma mensagem de commit gerada pela IA, incluindo resumo e descrição.',
+    invalidMaxLength: (min: number, max: number) => `Digite um número inteiro entre ${min} e ${max}.`,
+    template: 'Modelo de commit', empty: 'Deixe em branco para usar o modelo padrão do idioma',
     branch: 'Prefixo da branch', files: 'Lista de arquivos', insert: 'Inserir', preview: 'Prévia de exemplo',
     hint: 'Use {{summary}} uma vez na primeira linha. Se omitida, a descrição será adicionada ao final.',
     missingSummary: 'Inclua {{summary}} na primeira linha.', invalidPlaceholder: 'Confira as chaves e use apenas os campos acima.',
@@ -39,12 +63,16 @@ export const messages: Record<Locale, typeof en> = {
   es: {
     language: 'Idioma del commit', follow: 'Usar idioma de la interfaz', languageHint: 'Elige el idioma de los mensajes generados o escribe un nombre, como coreano.',
     invalidLanguage: 'Usa un nombre o código de idioma de una sola línea (hasta 48 caracteres). Déjalo vacío para seguir la interfaz.',
-    template: 'Plantilla de commit', empty: 'Deja el campo vacío para conservar el mensaje original',
+    maxLength: 'Límite de longitud del commit',
+    maxLengthHint: 'Máximo de caracteres para un mensaje de commit generado por IA, incluidos el resumen y la descripción.',
+    invalidMaxLength: (min: number, max: number) => `Escribe un número entero entre ${min} y ${max}.`,
+    template: 'Plantilla de commit', empty: 'Déjalo vacío para usar la plantilla predeterminada del idioma',
     branch: 'Prefijo de rama', files: 'Lista de archivos', insert: 'Insertar', preview: 'Vista previa de ejemplo',
     hint: 'Usa {{summary}} una vez en la primera línea. Si omites la descripción, se añadirá al final.',
     missingSummary: 'Incluye {{summary}} en la primera línea.', invalidPlaceholder: 'Revisa las llaves y usa solo los campos mostrados arriba.',
     invalidLayout: 'Usa {{summary}} una vez. Coloca {{files}} y {{description}} en el cuerpo sin repetir {{description}}.',
     tooLong: 'La plantilla admite hasta 4000 caracteres.', summary: 'Recordar la última rama', description: 'Restaurar la selección al volver a abrir el repositorio.',
     save: 'Guardar', reset: 'Restaurar valores predeterminados', saved: 'Guardado', saving: 'Guardando…', failed: 'No se pudo guardar. Inténtalo de nuevo.', dirty: 'Cambios sin guardar'
-  }
+  },
+  ja
 }

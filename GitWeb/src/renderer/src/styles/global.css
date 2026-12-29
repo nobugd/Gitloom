@@ -1402,7 +1402,7 @@
   }
 
   .count-badge {
-    @apply inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-hover-overlay px-1 text-[10px] font-semibold tabular-nums text-secondary-text;
+    @apply inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-hover-overlay px-1 text-[10px] font-semibold leading-none tabular-nums text-secondary-text;
     letter-spacing: 0;
   }
   .count-badge.is-attention {
@@ -6114,9 +6114,9 @@
 .wb-group-icon:hover:not(:disabled) { background: var(--color-hover-overlay); color: var(--color-primary-text); }
 .wb-group-icon:disabled { opacity: .35; }
 .wb-group-pill {
-  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0;
   height: 20px; padding: 0 6px; border-radius: 99px;
-  font-size: 11px; font-weight: 500;
+  font-size: 11px; font-weight: 500; line-height: 1;
   color: var(--color-command-blue);
   background: color-mix(in srgb, var(--color-command-blue) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-command-blue) 36%, transparent);
@@ -6127,6 +6127,8 @@
   border-color: color-mix(in srgb, var(--color-command-blue) 55%, transparent);
 }
 .wb-group-pill:disabled { opacity: .4; }
+.wb-group-pill > svg { display: block; flex-shrink: 0; }
+.wb-group-pill > span { line-height: 1; }
 .wb-file-row {
   height: 27px; margin-block: 1px; padding: 0 6px 0 38px;
   border-radius: 5px; box-shadow: none; user-select: none;
@@ -6147,7 +6149,7 @@
 .wb-commit-panel { padding: 8px 10px 10px; gap: 8px; border: 0; }
 .wb-commit-info { min-height: 18px; padding-inline: 2px; font-size: 11px; color: var(--color-tertiary-text); }
 .wb-commit-panel > .field {
-  position: relative; flex: 1 1 0; min-height: 66px; overflow: hidden; border-radius: 8px;
+  position: relative; flex: 1 1 0; min-height: 98px; overflow: hidden; border-radius: 8px;
   border: 1px solid var(--color-default-border);
   background: color-mix(in srgb, var(--color-midnight-base) 86%, var(--color-obsidian-panel));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-primary-text) 3%, transparent);
@@ -6158,17 +6160,17 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-command-blue) 14%, transparent);
 }
 .wb-commit-panel .field textarea { display: block; font-size: 12px; line-height: 18px; }
-.wb-commit-panel .field > div > textarea {
+.wb-commit-panel .commit-summary {
   height: auto; min-height: 31px; padding: 6px 52px 6px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-default-border) 82%, transparent);
   font-weight: 500;
 }
 .wb-commit-panel .field > div > span { top: 7px; right: 10px; font-size: 11px; }
-.wb-commit-panel .field > textarea {
-  flex: 1 1 0; min-height: 33px; padding: 7px 36px 8px 10px;
+.wb-commit-panel .commit-description {
+  flex: 1 1 0; min-height: 63px; padding: 7px 40px 40px 10px;
   color: var(--color-secondary-text);
 }
-.wb-commit-panel .field > div:last-child { position: absolute; bottom: 6px; right: 6px; padding: 0; }
+.wb-commit-panel .field > div:last-child { padding: 0 6px 6px; }
 .wb-commit-panel .btn-agent-icon {
   width: 24px; height: 24px; border-radius: 6px; box-shadow: none;
   border: 1px solid var(--color-default-border);
@@ -6181,42 +6183,32 @@
   background: color-mix(in srgb, var(--color-command-blue) 10%, var(--color-coal-raised));
 }
 .wb-commit-panel .btn-agent-icon:disabled { opacity: .45; }
-.wb-commit-panel > div:last-child { gap: 6px; }
-.wb-commit-panel > div:last-child > button { flex: 0 1 auto; }
-.wb-commit-panel > div:last-child > div { margin-left: auto; }
+.wb-commit-panel .wb-commit-actions { gap: 6px; }
+.wb-commit-panel .wb-commit-actions > button { flex: 0 1 auto; }
 .wb-commit-panel :is(.btn-primary,.btn-secondary) {
   height: 28px; border-radius: 6px; font-size: 12px; font-weight: 500;
-  padding-inline: 11px; box-shadow: none;
+  padding-inline: 11px;
 }
-.wb-commit-panel .btn-primary:disabled {
-  background: color-mix(in srgb, var(--color-primary-text) 7%, transparent);
-  color: var(--color-tertiary-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-default-border) 85%, transparent);
-  opacity: 1;
-}
-.wb-commit-panel .btn-secondary {
-  border: 1px solid var(--color-default-border);
-  background: color-mix(in srgb, var(--color-primary-text) 4%, transparent);
-  color: var(--color-primary-text);
-}
-.wb-commit-panel .btn-secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-text) 8%, transparent);
-}
-.wb-commit-panel > div:last-child .btn-secondary:disabled {
-  opacity: .55; color: var(--color-tertiary-text);
-  background: transparent;
-}
-.wb-commit-panel > div:last-child button[aria-haspopup] {
+.wb-commit-panel .wb-commit-actions button[aria-haspopup] {
   width: 28px; padding-inline: 0; justify-content: center;
   border-radius: 6px;
-  border: 1px solid var(--color-default-border);
-  background: transparent;
-  color: var(--color-secondary-text);
-  box-shadow: none;
 }
-.wb-commit-panel > div:last-child button[aria-haspopup]:hover:not(:disabled) {
-  background: var(--color-hover-overlay);
+/* Floating ghost actions: no resting background, only a hover wash. */
+.field .wb-commit-actions :is(.btn-primary,.btn-secondary) {
+  background: transparent; border-color: transparent; box-shadow: none;
   color: var(--color-primary-text);
+}
+.field .wb-commit-actions :is(.btn-primary,.btn-secondary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary-text) 8%, transparent);
+  border-color: transparent; color: var(--color-primary-text); filter: none;
+}
+.field .wb-commit-actions :is(.btn-primary,.btn-secondary):active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary-text) 14%, transparent); filter: none;
+}
+.field .wb-commit-actions :is(.btn-primary,.btn-secondary):disabled,
+.field .wb-commit-actions .btn-primary.is-muted {
+  background: transparent; border-color: transparent; box-shadow: none;
+  color: var(--color-tertiary-text); opacity: .55;
 }
 
 .wb-branches .branch-search, .wb-log-filter {

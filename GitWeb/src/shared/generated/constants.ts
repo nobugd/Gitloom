@@ -7,6 +7,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "commitAndPush": false,
   "commitTemplate": "",
   "commitLanguage": "",
+  "commitMaxLength": 100,
   "coAuthorProject": false,
   "sensitiveCheck": true,
   "sensitiveCheckMode": "block",
@@ -33,6 +34,12 @@ export const GITIN_LOOKS = [
 export const MAX_CLONE_BASE_FOLDERS = 10
 
 export const MAX_PROTECTED_BRANCHES = 30
+
+export const DEFAULT_COMMIT_MAX_LENGTH = 100
+
+export const MIN_COMMIT_MAX_LENGTH = 50
+
+export const MAX_COMMIT_MAX_LENGTH = 2000
 
 export const HARNESS_IDS: readonly HarnessId[] = [
   "claude-code",

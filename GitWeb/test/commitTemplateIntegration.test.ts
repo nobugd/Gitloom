@@ -66,6 +66,18 @@ it.each(['M', '?'])('approves and executes the same locally rendered message for
   expect(send).toHaveBeenCalledTimes(1)
 })
 
+it('honors the configured generated commit length limit', async () => {
+  send.mockResolvedValueOnce(JSON.stringify({
+    summary: 'feat: 长标题',
+    description: '- 第一条描述\n- 第二条描述很长很长'
+  }))
+  const result = await generateCommitMessage(settings, 'mock', localContext, '', 24)
+  expect(send.mock.calls[0][2][1].content).toContain('within 24 characters')
+  expect(result.summary).toBe('feat: 长标题')
+  expect(Array.from(`${result.summary}\n\n${result.description}`).length).toBeLessThanOrEqual(24)
+  expect(result.description).not.toContain('第二条')
+})
+
 it('leaves an empty merge conclusion to Git without generating a message', async () => {
   git.status.mockResolvedValue({ branch: 'feature', entries: [], mergeInProgress: true })
   git.operationInProgress.mockResolvedValue('merge')

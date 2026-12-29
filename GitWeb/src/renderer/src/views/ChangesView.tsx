@@ -36,7 +36,7 @@ import { getActiveAiConfig, isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
 import { generateCommitMessage } from '../lib/ai/commitMessage'
 import { collectLocalCommitContext } from '../lib/ai/commitContextStore'
-import { renderCommitTemplate } from '../../../shared/commitTemplate'
+import { effectiveCommitTemplate, renderCommitTemplate } from '../../../shared/commitTemplate'
 import { captureDust, prefersReducedMotion, type Dust } from '../lib/disintegrate'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
@@ -49,7 +49,7 @@ import SensitiveFilesDialog from '../components/SensitiveFilesDialog'
 import CaseCollisionDialog from '../components/CaseCollisionDialog'
 import { openSettings } from '../lib/openAiSettings'
 import type { SensitiveFinding } from '../../../shared/sensitiveFiles'
-import { DEFAULT_APP_SETTINGS } from '../../../shared/settings'
+import { DEFAULT_APP_SETTINGS, DEFAULT_COMMIT_MAX_LENGTH } from '../../../shared/settings'
 import { directPushBlock } from '../lib/branchProtection'
 import type { BranchRules } from '../../../shared/github'
 import FileContextMenu, { type FileContextMenuTarget } from '../components/FileContextMenu'
@@ -86,7 +86,7 @@ const MIN_COMMIT_PANEL_HEIGHT = 136
 const MAX_COMMIT_PANEL_HEIGHT = 480
 const DEFAULT_COMMIT_PANEL_HEIGHT = 228
 const WB_HEIGHT_KEY = 'workbench.commitPanelHeight'
-const WB_MIN_COMMIT_HEIGHT = 152
+const WB_MIN_COMMIT_HEIGHT = 168
 const WB_DEFAULT_COMMIT_HEIGHT = 176
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
@@ -537,6 +537,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const [generating, setGenerating] = useState(false)
   const commitTemplate = useAppSettingsStore((s) => s.settings?.commitTemplate ?? '')
   const commitLanguage = useAppSettingsStore((s) => s.settings?.commitLanguage ?? '')
+  const commitMaxLength = useAppSettingsStore((s) => s.settings?.commitMaxLength ?? DEFAULT_COMMIT_MAX_LENGTH)
+  const activeTemplate = effectiveCommitTemplate(commitTemplate)
   const [applyTemplate, setApplyTemplate] = useState(true)
   const generationRef = useRef({ revision: 0 })
   useLayoutEffect(() => {
@@ -772,20 +774,19 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const totalCount = staged.length + unstaged.length + conflicted.length
   const canConcludeMerge = Boolean(status?.mergeInProgress) && conflicted.length === 0
   const finalMessage = useMemo(() => {
-    if (!applyTemplate || !commitTemplate.trim() || !summary.trim()) {
+    if (!applyTemplate || !summary.trim()) {
       return { summary: summary.trim(), description: description.trim() }
     }
-    return renderCommitTemplate(commitTemplate, {
+    return renderCommitTemplate(activeTemplate, {
       summary, description, branch: currentBranch, files: staged.map((entry) => entry.path)
     })
-  }, [applyTemplate, commitTemplate, summary, description, currentBranch, staged])
-  const templateLabels = {
-    en: ['Apply template to this commit', 'Commit preview'],
-    'pt-BR': ['Aplicar modelo a este commit', 'Prévia do commit'],
-    es: ['Aplicar plantilla a este commit', 'Vista previa del commit'],
-    'zh-CN': ['本次提交使用模板', '提交预览']
+  }, [applyTemplate, activeTemplate, summary, description, currentBranch, staged])
+  const templateLabel = {
+    en: 'Apply template to this commit',
+    'pt-BR': 'Aplicar modelo a este commit',
+    es: 'Aplicar plantilla a este commit',
+    'zh-CN': '本次提交使用模板'
   }[aiLanguage]
-  const mergeMessage = useT().tools.gitMergeMessage
   // A rebase, cherry-pick or revert ends with --continue, not with a commit of its own.
   const sequenceOperation = status?.operation && status.operation !== 'merge' ? status.operation : null
 
@@ -1010,7 +1011,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       if (request !== generation.revision) return
       const context = await collectLocalCommitContext(currentRepoPath, diff)
       if (request !== generation.revision) return
-      const generated = await generateCommitMessage(settings, apiKey, context, commitLanguage)
+      const generated = await generateCommitMessage(settings, apiKey, context, commitLanguage, commitMaxLength)
       if (request !== generation.revision) return
       setCommitDraft(generated)
       setLiveMessage(t.aiSummaryGenerated)
@@ -1869,7 +1870,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
           {/* Summary, description and the AI action share one bordered composer. */}
           <div
-            className={`field flex shrink-0 grow basis-auto flex-col p-0 ${
+            className={`field relative flex shrink-0 grow basis-auto flex-col p-0 ${
               generating ? 'border-command-blue ring-[3px] ring-command-blue-soft' : ''
             }`}
           >
@@ -1895,7 +1896,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 if (e.key === 'Enter') e.preventDefault()
               }}
               rows={1}
-              className="max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+              className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
             />
             {summary.length > 0 && (
               <span
@@ -1908,16 +1909,15 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             )}
             </div>
 
-            <textarea
-              placeholder={t.descriptionPlaceholder}
-              aria-label={t.commitDescription}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="h-10 w-full shrink-0 grow basis-auto resize-none border-0 bg-transparent px-3 py-2.5 text-body text-primary-text outline-none placeholder:text-tertiary-text disabled:opacity-60"
-            />
-
-            {/* Icon-only, so aria-label carries the name (or why it's unavailable). */}
-            <div className="flex shrink-0 items-center justify-end px-1.5 pb-1.5">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <textarea
+                placeholder={t.descriptionPlaceholder}
+                aria-label={t.commitDescription}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                className="commit-description max-h-32 min-h-10 w-full shrink-0 resize-none overflow-y-auto border-0 bg-transparent pt-2.5 pb-11 pr-12 pl-3 text-body text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -1930,91 +1930,85 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                   !aiConfigured ? aiNotConfigured : generating ? ui.generatingCommit : ui.generateCommit
                 }
                 aria-busy={generating}
-                className={`btn-agent btn-agent-icon${generating ? ' is-generating' : ''}`}
+                className={`btn-agent btn-agent-icon absolute top-1 right-1.5${generating ? ' is-generating' : ''}`}
               >
                 <WandSparkles size={15} className="shrink-0" aria-hidden />
               </button>
             </div>
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-end px-1.5 pb-1.5">
+              <div className="wb-commit-actions pointer-events-auto flex min-w-0 items-center gap-px">
+                {inWorkbench ? (
+                  [false, true].map((push) => (
+                    <button key={String(push)} type="button"
+                      className={push ? 'btn-secondary min-w-0' : 'btn-primary min-w-0'}
+                      title={push ? t.commitAndPushTo(currentBranch) : t.commitTo(currentBranch)}
+                      disabled={commitButtonDisabled || (push && !status?.branch)}
+                      onClick={() => void handleCommit({ push })}>
+                      <span className="truncate">{(committing || justCommitted) && push === pushRequested ? commitLabel
+                        : canConcludeMerge ? (push ? t.concludeMergeAndPush : t.concludeMerge)
+                        : push ? t.protectedPhasePush : t.commitHeading}</span>
+                    </button>
+                  ))
+                ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleCommit()}
+                  disabled={commitButtonDisabled}
+                  aria-describedby={commitDisabledReason ? `${summaryId}-commit-hint` : undefined}
+                  aria-busy={committing || undefined}
+                  className={`btn-primary min-w-0 overflow-hidden ${log.length > 0 ? 'rounded-r-none active:scale-100' : ''} ${
+                    committing ? 'btn-commit-working' : justCommitted ? 'btn-commit-done' : ''
+                  }`}
+                >
+                  {committing ? (
+                    <>
+                      <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden />
+                      <span className="truncate">{commitLabel}</span>
+                    </>
+                  ) : justCommitted ? (
+                    <>
+                      <span className="commit-done-check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                      <span className="truncate">{commitLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <GitCommitHorizontal size={14} className="shrink-0" aria-hidden />
+                      <span className="truncate">{commitLabel}</span>
+                    </>
+                  )}
+                </button>
+                )}
+                {log.length > 0 && (
+                  <LastCommitMenu
+                    disabled={isBusy || committing}
+                    muted={commitButtonDisabled}
+                    onUndo={() => setConfirm({ type: 'undo' })}
+                    onAmend={() => setConfirm({ type: 'amend' })}
+                  />
+                )}
+              </div>
+            </div>
           </div>
 
           {commitTemplate.trim() && (
-            <section className="shrink-0 space-y-1 text-caption" aria-label={templateLabels[1]}>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={applyTemplate}
-                  disabled={committing}
-                  onChange={(event) => setApplyTemplate(event.target.checked)}
-                />
-                {templateLabels[0]}
-              </label>
-              <div className="text-tertiary-text">{templateLabels[1]}</div>
-              <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words font-sans select-text">
-                {canConcludeMerge && !finalMessage.summary
-                  ? mergeMessage
-                  : [finalMessage.summary, finalMessage.description].filter(Boolean).join('\n\n')}
-              </pre>
-            </section>
+            <label className="flex shrink-0 items-center gap-2 px-1 text-caption text-secondary-text">
+              <input
+                type="checkbox"
+                checked={applyTemplate}
+                disabled={committing}
+                onChange={(event) => setApplyTemplate(event.target.checked)}
+              />
+              {templateLabel}
+            </label>
           )}
           {commitDisabledReason && (
             <p id={`${summaryId}-commit-hint`} className={inWorkbench ? 'sr-only' : 'shrink-0 text-caption text-tertiary-text'}>
               {commitDisabledReason}
             </p>
           )}
-
-          <div className="flex shrink-0 items-center gap-px">
-            {inWorkbench ? (
-              [false, true].map((push) => (
-                <button key={String(push)} type="button"
-                  className={push ? 'btn-secondary min-w-0' : 'btn-primary min-w-0'}
-                  title={push ? t.commitAndPushTo(currentBranch) : t.commitTo(currentBranch)}
-                  disabled={commitButtonDisabled || (push && !status?.branch)}
-                  onClick={() => void handleCommit({ push })}>
-                  <span className="truncate">{(committing || justCommitted) && push === pushRequested ? commitLabel
-                    : canConcludeMerge ? (push ? t.concludeMergeAndPush : t.concludeMerge)
-                    : push ? t.protectedPhasePush : t.commitHeading}</span>
-                </button>
-              ))
-            ) : (
-            <button
-              type="button"
-              onClick={() => void handleCommit()}
-              disabled={commitButtonDisabled}
-              aria-describedby={commitDisabledReason ? `${summaryId}-commit-hint` : undefined}
-              aria-busy={committing || undefined}
-              className={`btn-primary min-w-0 flex-1 justify-center overflow-hidden ${log.length > 0 ? 'rounded-r-none active:scale-100' : ''} ${
-                committing ? 'btn-commit-working' : justCommitted ? 'btn-commit-done' : ''
-              }`}
-            >
-              {committing ? (
-                <>
-                  <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden />
-                  <span className="truncate">{commitLabel}</span>
-                </>
-              ) : justCommitted ? (
-                <>
-                  <span className="commit-done-check" aria-hidden>
-                    <Check size={12} strokeWidth={3} />
-                  </span>
-                  <span className="truncate">{commitLabel}</span>
-                </>
-              ) : (
-                <>
-                  <GitCommitHorizontal size={14} className="shrink-0" aria-hidden />
-                  <span className="truncate">{commitLabel}</span>
-                </>
-              )}
-            </button>
-            )}
-            {log.length > 0 && (
-              <LastCommitMenu
-                disabled={isBusy || committing}
-                muted={commitButtonDisabled}
-                onUndo={() => setConfirm({ type: 'undo' })}
-                onAmend={() => setConfirm({ type: 'amend' })}
-              />
-            )}
-          </div>
         </div>
         </div>
         )}

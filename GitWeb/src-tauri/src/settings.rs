@@ -21,6 +21,9 @@ const AI_FILE_NAME: &str = "ai-settings.json";
 pub const GITIN_LOOKS: [&str; 3] = ["glass", "pearl", "white"];
 pub const MAX_CLONE_BASE_FOLDERS: usize = 10;
 pub const MAX_PROTECTED_BRANCHES: usize = 30;
+pub const DEFAULT_COMMIT_MAX_LENGTH: i64 = 100;
+pub const MIN_COMMIT_MAX_LENGTH: i64 = 50;
+pub const MAX_COMMIT_MAX_LENGTH: i64 = 2000;
 
 /// Every setting and its value on a fresh install. The UI reads the same
 /// object (src/shared/generated/constants.ts).
@@ -30,6 +33,7 @@ pub fn default_app_settings() -> Value {
         "commitAndPush": false,
         "commitTemplate": "",
         "commitLanguage": "",
+        "commitMaxLength": DEFAULT_COMMIT_MAX_LENGTH,
         "coAuthorProject": false,
         "sensitiveCheck": true,
         "sensitiveCheckMode": "block",
@@ -163,6 +167,12 @@ fn normalize_commit_preferences(settings: &mut Map<String, Value>) {
         .filter(|s| *s != "system" && LANGUAGE.is_match(s))
         .unwrap_or_default();
     settings.insert("commitLanguage".into(), json!(language));
+    let max_length = settings
+        .get("commitMaxLength")
+        .and_then(Value::as_f64)
+        .filter(|n| n.is_finite())
+        .map_or(DEFAULT_COMMIT_MAX_LENGTH, |n| (n.round() as i64).clamp(MIN_COMMIT_MAX_LENGTH, MAX_COMMIT_MAX_LENGTH));
+    settings.insert("commitMaxLength".into(), json!(max_length));
 }
 
 pub fn get_settings(dir: &Path) -> Map<String, Value> {
@@ -470,15 +480,27 @@ mod tests {
         let old = get_settings(&dir.0);
         assert_eq!(old["commitTemplate"], "");
         assert_eq!(old["commitLanguage"], "");
+        assert_eq!(old["commitMaxLength"], json!(DEFAULT_COMMIT_MAX_LENGTH));
         let template = "{{summary}}\n\n  {{description}}\n";
-        set_app_settings(&dir.0, object(json!({"commitTemplate":template}))).unwrap();
+        set_app_settings(&dir.0, object(json!({"commitTemplate":template, "commitMaxLength":500}))).unwrap();
         for language in ["zh-CN", "en", "pt-BR", "es", "ja", " \u{97E9}\u{8BED} ", ""] {
             set_app_settings(&dir.0, object(json!({"commitLanguage":language}))).unwrap();
             let saved = get_settings(&dir.0);
             assert_eq!(saved["commitTemplate"], template);
             assert_eq!(saved["commitLanguage"], language.trim());
+            assert_eq!(saved["commitMaxLength"], json!(500));
             assert_eq!(saved["language"], "zh-CN");
             assert_eq!(saved["future"], json!({"a":1}));
+        }
+        for (input, expected) in [(5, MIN_COMMIT_MAX_LENGTH), (99999, MAX_COMMIT_MAX_LENGTH)] {
+            let saved = set_app_settings(&dir.0, object(json!({"commitMaxLength": input}))).unwrap();
+            assert_eq!(saved["commitMaxLength"], json!(expected));
+        }
+        let rounded = set_app_settings(&dir.0, object(json!({"commitMaxLength": 420.4}))).unwrap();
+        assert_eq!(rounded["commitMaxLength"], json!(420));
+        for bad in [json!("300"), json!(true), json!(null)] {
+            let read = normalize_settings(json!({"commitMaxLength": bad}));
+            assert_eq!(read["commitMaxLength"], json!(DEFAULT_COMMIT_MAX_LENGTH));
         }
     }
 

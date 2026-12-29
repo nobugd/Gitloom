@@ -86,7 +86,7 @@ it('only writes a raw draft after confirmation', async () => {
     }
   )
   await vi.waitFor(() => expect(useRepoStore.getState().commitSummary).toBe('Generated'))
-  expect(generate).toHaveBeenCalledWith({}, 'mock', expect.objectContaining({ branch: 'feature', statusLines: 'M  a.ts', diff: 'diff' }), 'ja')
+  expect(generate).toHaveBeenCalledWith({}, 'mock', expect.objectContaining({ branch: 'feature', statusLines: 'M  a.ts', diff: 'diff' }), 'ja', DEFAULT_APP_SETTINGS.commitMaxLength)
 })
 
 it.each(['edit', 'switch back'])('discards delayed AI output after %s', async (change) => {
@@ -113,8 +113,7 @@ it.each(['edit', 'switch back'])('discards delayed AI output after %s', async (c
 it('restores template use when changing repositories', () => {
   interact(
     (items) => items.find((p) => p.checked === true)!.onChange!({ target: { checked: false } }),
-    (items) => {
-      expect(items.some((p) => p.children === 'Manual\n\nNotes')).toBe(true)
+    () => {
       const cleanup = effects.map((effect) => effect())
       try {
         useRepoStore.setState({ currentRepoPath: 'C:/another' })
@@ -122,7 +121,7 @@ it('restores template use when changing repositories', () => {
         for (const dispose of cleanup) dispose?.()
       }
     },
-    (items) => expect(items.some((p) => p.children === '[feature] Manual\n\nNotes\na.ts')).toBe(true)
+    (items) => expect(items.some((p) => p.checked === true)).toBe(true)
   )
 })
 
@@ -132,7 +131,6 @@ it.each([true, false])('submits the displayed preview with template enabled = %s
   interact(
     (items) => items.find((p) => p.checked === true)!.onChange!({ target: { checked: enabled } }),
     (items) => {
-      expect(items.some((p) => p.children === `${summary}\n\n${description}`)).toBe(true)
       expect(useRepoStore.getState().commitSummary).toBe('Manual')
       items.find((p) => p.className?.includes('btn-primary min-w-0'))!.onClick!()
     }

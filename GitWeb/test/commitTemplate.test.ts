@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { commitLanguageName, renderCommitTemplate, validateCommitTemplate } from '../src/shared/commitTemplate'
+import {
+  commitLanguageName,
+  DEFAULT_COMMIT_TEMPLATE,
+  effectiveCommitTemplate,
+  renderCommitTemplate,
+  validateCommitTemplate
+} from '../src/shared/commitTemplate'
 
 const draft = {
   summary: '修复列表排序', description: '保留用户选择', branch: 'fix/sort',
@@ -26,6 +32,30 @@ describe('commit templates', () => {
     for (const template of ['', '  ', 'missing', '{{summary}} {{oops}}']) {
       expect(renderCommitTemplate(template, draft)).toEqual({ summary: draft.summary, description: draft.description })
     }
+  })
+
+  it('does not duplicate a conventional header or a bullet from a saved template', () => {
+    const input = {
+      ...draft,
+      summary: 'feat(commit): 完善提交模板默认值与语言联动',
+      description: '- 将空提交模板统一回退到默认模板\n- 切换提交语言时自动填充默认模板'
+    }
+    expect(renderCommitTemplate('feat: {{summary}}\n\n- {{description}}', input)).toEqual({
+      summary: 'feat(commit): 完善提交模板默认值与语言联动',
+      description: '- 将空提交模板统一回退到默认模板\n- 切换提交语言时自动填充默认模板'
+    })
+    // A plain summary still gets the template's own prefix.
+    expect(renderCommitTemplate('feat: {{summary}}', { ...draft, summary: '完善模板' }).summary).toBe('feat: 完善模板')
+  })
+
+  it('falls back to the neutral starter template without altering the generated summary', () => {
+    expect(validateCommitTemplate(DEFAULT_COMMIT_TEMPLATE)).toBeNull()
+    expect(effectiveCommitTemplate('')).toBe(DEFAULT_COMMIT_TEMPLATE)
+    expect(effectiveCommitTemplate('   ')).toBe(DEFAULT_COMMIT_TEMPLATE)
+    expect(effectiveCommitTemplate('custom {{summary}}')).toBe('custom {{summary}}')
+    expect(renderCommitTemplate(effectiveCommitTemplate(''), draft)).toEqual({
+      summary: draft.summary, description: draft.description
+    })
   })
 
   it.each([

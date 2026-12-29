@@ -94,27 +94,34 @@ function extractJson(text: string): GeneratedCommitMessage {
   return { summary: replaceBackticks(result.summary), description: replaceBackticks(result.description) }
 }
 
-// Ported verbatim (translated from C#) from AiCommitMessageService.BuildPrompt
-// in the original WinUI app — this exact structure (short summary + blank
-// line + 3-8 concrete bullets + optional impact sentence) is what produces
-// commit messages worth reading, as opposed to a generic one-liner.
-function buildPrompt(context: CommitContext, commitLanguage: string, maxDiffChars: number): string {
+// A conventional header plus a bullet-only body: close enough to human-written
+// commits to review at a glance, instead of a generic one-liner.
+function buildPrompt(
+  context: CommitContext,
+  commitLanguage: string,
+  maxDiffChars: number,
+  maxLength: number | null
+): string {
   const locale = getLocale()
   const languageInstruction = commitLanguage.trim()
     ? `Write summary and description in ${commitLanguageName(commitLanguage, locale)}.`
     : commitMessageLanguageInstruction(locale)
+  const lengthRule = maxLength == null
+    ? ''
+    : `\n- Keep the entire commit message (summary, blank line, and description together) within ${maxLength} characters, counting letters, punctuation, spaces, and bullet markers.`
 
   return `Analyze the local Git changes below and generate a commit message for this repository.
 
 Requirements:
 - Return only valid JSON.
 - JSON shape: {"summary":"...","description":"..."}
-- summary must be a polished sentence, concise, specific, and at most 72 characters.
-- If the selected language is pt-BR, start the summary with a past participle verb form such as "Adicionado", "Atualizado", or "Removido", not an infinitive like "Adicionar". If it is Spanish, likewise use "Añadido", "Actualizado", or "Eliminado", not "Añadir".
-- description must be useful for a real commit review, not a terse changelog.
-- Start description with one short sentence that expands the summary.
-- Then add a blank line and 3 to 8 bullet lines with concrete changes.
-- Add one final short impact sentence when the diff shows user-facing behavior, safety, configuration, or workflow changes.
+- summary must be one Conventional Commits header line: <type>(<scope>): <sentence>, or <type>: <sentence> when no scope fits.
+- Choose the type from feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, matching the dominant change.
+- Pick a short lowercase scope naming the affected module, directory, or component; omit the scope when nothing specific fits.
+- The sentence after the prefix must be in the selected language, concise, specific, and keep the whole header at most 72 characters.
+- If the selected language is pt-BR, write the sentence part with a past participle verb form such as "Adicionado", "Atualizado", or "Removido", not an infinitive like "Adicionar". If it is Spanish, likewise use "Añadido", "Actualizado", or "Eliminado", not "Añadir".
+- description must be concise "- " bullet lines (at most 8), useful for a real commit review rather than a terse changelog.${lengthRule}
+- Fold user-facing impact (behavior, safety, configuration, workflow) into the relevant bullet instead of a separate closing sentence.
 - Mention important files/classes/settings only when they clarify what changed.
 - Cover all meaningful changes in the diff; avoid generic wording.
 - Prefer behavior and user/developer impact over low-level implementation trivia.
@@ -127,18 +134,42 @@ Requirements:
 ${formatLocalCommitContext(context, maxDiffChars)}`
 }
 
+/** Keep a generated message within the configured total character budget. */
+export function limitCommitMessage(
+  message: GeneratedCommitMessage,
+  maxLength: number | null | undefined
+): GeneratedCommitMessage {
+  if (maxLength == null || !Number.isFinite(maxLength) || maxLength <= 0) return message
+  const limit = Math.floor(maxLength)
+  const summary = Array.from(message.summary)
+  if (summary.length >= limit) {
+    return { summary: summary.slice(0, limit).join('').trimEnd(), description: '' }
+  }
+  if (!message.description || summary.length + 2 >= limit) {
+    return { summary: message.summary, description: '' }
+  }
+  const remaining = limit - summary.length - 2
+  const description = Array.from(message.description)
+  if (description.length <= remaining) return message
+  let clipped = description.slice(0, remaining).join('').trimEnd()
+  const lastNewline = clipped.lastIndexOf('\n')
+  if (lastNewline > 0) clipped = clipped.slice(0, lastNewline).trimEnd()
+  return { summary: message.summary, description: clipped }
+}
+
 export async function generateCommitMessage(
   settings: AiSettings,
   apiKey: string,
   context: CommitContext,
-  commitLanguage = ''
+  commitLanguage = '',
+  maxLength: number | null = null
 ): Promise<GeneratedCommitMessage> {
-  const prompt = buildPrompt(context, commitLanguage, settings.maxDiffChars)
+  const prompt = buildPrompt(context, commitLanguage, settings.maxDiffChars, maxLength)
 
   const response = await sendChatRequest(resolveActiveConfig(settings), apiKey, [
     { role: 'system', content: 'You write accurate Git commit messages.' },
     { role: 'user', content: prompt }
   ])
 
-  return extractJson(wholeContent(response))
+  return limitCommitMessage(extractJson(wholeContent(response)), maxLength)
 }

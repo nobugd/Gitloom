@@ -295,6 +295,7 @@ function SettingsView(): JSX.Element {
   const setTab = useSettingsTabStore((s) => s.setTab)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
   const baseId = useId()
+  const scrollRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({})
   const t = useT().settings
 
@@ -314,6 +315,12 @@ function SettingsView(): JSX.Element {
   useEffect(() => {
     loadSettings()
   }, [loadSettings])
+
+  // Each settings tab starts at the top; never carry a previous tab's scroll
+  // offset into a shorter page and make the sidebar appear to jump.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [tab])
 
   // Arrow keys move between tabs and select them (automatic activation);
   // Home/End jump to the ends.
@@ -337,7 +344,7 @@ function SettingsView(): JSX.Element {
   const panelId = `${baseId}-panel`
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div ref={scrollRef} className="settings-scroll h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-5">
         <h1 className="flex items-center gap-2 text-headline font-semibold text-primary-text">
           {!currentRepoPath && (

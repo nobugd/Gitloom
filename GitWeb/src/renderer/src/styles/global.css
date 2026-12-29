@@ -704,6 +704,13 @@
     background-color: var(--color-scrollbar-thumb-hover);
   }
 
+  /* Settings pages vary in height; always reserving the scrollbar gutter keeps
+     the centred sidebar and switches from shifting left/right on tab change. */
+  .settings-scroll {
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+
   /* Reduced motion: keep brief color/opacity feedback so state changes stay
      readable, but collapse decorative motion (scale, keyframed pop, layout
      easing). Spinners stay animated — their motion *is* the busy signal. */

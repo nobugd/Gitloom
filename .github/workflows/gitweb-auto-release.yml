@@ -1,4 +1,4 @@
-name: OpenGitDesktop Auto Release
+name: Gitloom Auto Release
 
 # Patch release on pushes to main/master that touch GitWeb — only after lint,
 # typecheck and the UI and Rust tests pass, since the tag is pushed before packaging
@@ -158,7 +158,7 @@ jobs:
           # create response: listing the releases right after can miss the new
           # draft, and v0.1.96 built with an empty id and uploaded nothing.
           ID="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
-            -f tag_name="$TAG" -f name="OpenGitDesktop $TAG" -f body="Empacotando…" -F draft=true --jq .id)"
+            -f tag_name="$TAG" -f name="Gitloom $TAG" -f body="Packaging..." -F draft=true --jq .id)"
           test -n "$ID"
           echo "release_id=${ID}" >> "$GITHUB_OUTPUT"
 
@@ -206,45 +206,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Builds, signs the update with TAURI_SIGNING_PRIVATE_KEY and uploads the
-      # installers and their signatures straight into the draft `prepare`
-      # created.
-      # Routing them through Actions artifacts instead once ran out the
-      # storage quota and published a release with no assets at all.
-      - name: Build, sign and upload
+      - name: Build and upload installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: GitWeb
           tauriScript: npx tauri
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          # latest.json comes from the release job, once every platform is in.
           uploadUpdaterJson: false
           args: ${{ matrix.args }}
-
-      # Users still on the Electron build (0.1.95 and earlier) update through
-      # latest.yml / latest-linux.yml: point those at this release's installers
-      # so they move to Tauri on their own. See scripts/electron-update-feed.mjs.
-      - name: Update feed for Electron installs
-        if: runner.os != 'macOS'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          BUNDLE=src-tauri/target/release/bundle
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            FEED=latest.yml
-            node scripts/electron-update-feed.mjs "$FEED" "$BUNDLE"/nsis/*-setup.exe
-          else
-            FEED=latest-linux.yml
-            node scripts/electron-update-feed.mjs "$FEED" "$BUNDLE"/appimage/*.AppImage "$BUNDLE"/deb/*.deb
-          fi
-          gh release upload "$TAG" "$FEED" --clobber --repo "${{ github.repository }}"
 
   release:
     needs: [prepare, build]
@@ -284,33 +255,14 @@ jobs:
             echo "---"
             echo ""
             if [[ -n "${PREV_TAG}" ]]; then
-              echo "**Changelog completo:** [OpenGitDesktop Release](https://github.com/${REPO}/compare/${PREV_TAG}...${TAG})"
+              echo "**Changelog completo:** [Gitloom Release](https://github.com/${REPO}/compare/${PREV_TAG}...${TAG})"
             else
-              echo "**Tag:** [OpenGitDesktop Release](https://github.com/${REPO}/releases/tag/${TAG})"
+              echo "**Tag:** [Gitloom Release](https://github.com/${REPO}/releases/tag/${TAG})"
             fi
           } > release-notes.md
           echo "----- release-notes.md -----"
           cat release-notes.md
 
-      # latest.json, the Tauri updater's feed, built once from every platform's
-      # signature. The platform jobs don't merge it themselves: two finishing
-      # together would each upload their own copy, and one platform would drop out.
-      - name: Updater feed (latest.json)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          mkdir -p signatures
-          gh release download "$TAG" --pattern '*.sig' --dir signatures --clobber
-          node GitWeb/scripts/updater-manifest.mjs latest.json "$TAG" release-notes.md signatures/*.sig
-          gh release upload "$TAG" latest.json --clobber
-
-      # The platform jobs already uploaded the assets to the draft; this only
-      # writes the notes and flips it to published. This job runs on always(),
-      # so refuse to publish an empty release — that is exactly how v0.1.17
-      # shipped with no installers. Leaving it as a draft keeps the tag
-      # recoverable via the manual re-run in gitweb-release.yml.
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -319,11 +271,11 @@ jobs:
           set -euo pipefail
           COUNT="$(gh release view "$TAG" --json assets -q '.assets | length')"
           if [[ "$COUNT" -eq 0 ]]; then
-            echo "Nenhum asset em $TAG — mantendo como draft em vez de publicar vazia." >&2
+            echo "No assets in $TAG — keeping as draft." >&2
             exit 1
           fi
-          echo "$COUNT assets em $TAG; publicando."
+          echo "$COUNT assets in $TAG; publishing."
           gh release edit "$TAG" \
-            --title "OpenGitDesktop $TAG" \
+            --title "Gitloom $TAG" \
             --notes-file release-notes.md \
             --draft=false

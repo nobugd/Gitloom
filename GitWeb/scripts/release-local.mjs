@@ -10,19 +10,13 @@
 //   npm run release:local -- 0.2.0   -> versão explícita
 //   npm run release:local -- --dry-run
 //
-// Os três arquivos enviados são obrigatórios: sem o latest.json (e a
-// assinatura .sig que ele carrega) o atualizador não enxerga a versão nova e o
-// auto-update para de funcionar silenciosamente. A assinatura sai da chave em
-// TAURI_SIGNING_PRIVATE_KEY (ou ~/.tauri/opengitdesktop.key, se a variável
-// não estiver definida); sem ela o build falha.
+// Gitloom publishes installers only: auto-updates are disabled.
+// No signing key or latest.json is required.
 
 import { execFileSync, execSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { electronUpdateFeed } from './electron-update-feed.mjs'
-import { updaterManifest } from './updater-manifest.mjs'
 
 const projectDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 const pkgPath = join(projectDir, 'package.json')
@@ -72,10 +66,8 @@ if (git('rev-parse', 'origin/main') !== sha) {
   fail('HEAD não é igual a origin/main. Faça push (ou pull) antes de publicar.')
 }
 
-const keyFile = join(homedir(), '.tauri', 'opengitdesktop.key')
-if (!process.env.TAURI_SIGNING_PRIVATE_KEY && !existsSync(keyFile)) {
-  fail(`Chave de assinatura das atualizações não encontrada: defina TAURI_SIGNING_PRIVATE_KEY ou crie ${keyFile}.`)
-}
+// Gitloom ships with updater artifacts disabled, so a signing key is optional.
+// Set TAURI_SIGNING_PRIVATE_KEY only if you enable auto-updates later.
 
 // --- Versão --------------------------------------------------------------
 
@@ -123,9 +115,7 @@ try {
   run('npm test')
 
   console.log('→ build e empacotamento do Windows')
-  const signingEnv = process.env.TAURI_SIGNING_PRIVATE_KEY
-    ? {}
-    : { TAURI_SIGNING_PRIVATE_KEY: readFileSync(keyFile, 'utf8'), TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? '' }
+  const signingEnv = {}
   run('npx tauri build --bundles nsis', { env: { ...process.env, ...signingEnv } })
 
   // O nome que o bundler NSIS do Tauri dá ao instalador.
@@ -150,7 +140,7 @@ try {
     .join('\n')
 
   const compare = latestTag
-    ? `**Changelog completo:** [${latestTag}...${tag}](https://github.com/CariSoftwareBR/OpenGitDesktop/compare/${latestTag}...${tag})`
+    ? `**Changelog completo:** [${latestTag}...${tag}](https://github.com/nobugd/OpenGitDesktop/compare/${latestTag}...${tag})`
     : ''
 
   const notes = `## O que mudou
@@ -167,21 +157,15 @@ ${compare}
   const notesPath = join(projectDir, bundleDir, 'release-notes.md')
   writeFileSync(notesPath, notes)
 
-  // Os feeds dos atualizadores: só o Windows, que é o que esta release leva.
-  // latest.yml é o do app Electron (até a 0.1.95), para ele chegar nesta.
-  const latestPath = join(bundleDir, 'latest.json')
-  const manifest = updaterManifest({ version, tag, notes: commits, signatures: [join(projectDir, `${exe}.sig`)] })
-  writeFileSync(join(projectDir, latestPath), JSON.stringify(manifest, null, 2))
-  const electronFeedPath = join(bundleDir, 'latest.yml')
-  writeFileSync(join(projectDir, electronFeedPath), electronUpdateFeed({ version, installers: [join(projectDir, exe)] }))
-  const files = [exe, `${exe}.sig`, latestPath, electronFeedPath]
+  // Auto-updates are disabled: publish the installer only.
+  const files = [exe]
 
   console.log(`→ publicando ${tag}`)
   execFileSync(
     'gh',
     [
       'release', 'create', tag,
-      '--repo', 'CariSoftwareBR/OpenGitDesktop',
+      '--repo', 'nobugd/OpenGitDesktop',
       '--target', sha,
       '--title', `${productName} ${tag}`,
       '--notes-file', notesPath,

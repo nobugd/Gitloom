@@ -8,7 +8,7 @@ rem (Actions fora do ar, cota esgotada).
 rem
 rem O npm no Windows e um .cmd: chamar sem "call" encerraria este .bat no meio.
 
-title Publicar Release do OpenGitDesktop (Windows)
+title Publicar Release do Gitloom (Windows)
 
 cd /d "%~dp0GitWeb"
 if errorlevel 1 (
@@ -20,7 +20,7 @@ if errorlevel 1 (
 
 echo.
 echo ================================================
-echo   OpenGitDesktop - publicar release do Windows
+echo   Gitloom - publicar release do Windows
 echo ================================================
 echo.
 echo Verificando o que seria publicado...

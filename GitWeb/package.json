@@ -1,9 +1,9 @@
 {
-  "name": "opengitdesktop",
+  "name": "gitloom",
   "version": "0.1.50",
-  "description": "Cliente Git multiplataforma (Windows/macOS/Linux), inspirado no GitHub Desktop",
-  "author": "CariSoftwareBR <63272749+paulocarinhena@users.noreply.github.com>",
-  "homepage": "https://github.com/CariSoftwareBR/OpenGitDesktop",
+  "description": "Gitloom — cross-platform desktop Git client (Windows/macOS/Linux)",
+  "author": "nobugd",
+  "homepage": "https://github.com/nobugd/OpenGitDesktop",
   "license": "GPL-2.0-only",
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"

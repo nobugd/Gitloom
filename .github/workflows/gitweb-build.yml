@@ -1,4 +1,4 @@
-name: OpenGitDesktop Build
+name: Gitloom Build
 
 # Deliberately not on push to main: gitweb-auto-release already compiles and
 # packages the very same commit there, so keeping a push trigger here ran the

@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const REPO = 'CariSoftwareBR/OpenGitDesktop'
+const REPO = 'nobugd/OpenGitDesktop'
 
 // Pacote de atualização -> chaves do latest.json: `{os}-{arch}`, que versões
 // antigas do plugin leem, e `{os}-{arch}-{pacote}`, que as novas preferem.

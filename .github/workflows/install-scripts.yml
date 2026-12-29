@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  OPENGITDESKTOP_NO_LAUNCH: '1'
+  GITLOOM_NO_LAUNCH: '1'
 
 jobs:
   windows:
@@ -30,8 +30,8 @@ jobs:
       - name: Check
         shell: pwsh
         run: |
-          $app = Get-ChildItem "$env:LOCALAPPDATA\OpenGitDesktop" -Filter 'OpenGitDesktop.exe' | Select-Object -First 1
-          if (-not $app) { throw 'OpenGitDesktop.exe not installed' }
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Gitloom" -Filter 'Gitloom.exe' | Select-Object -First 1
+          if (-not $app) { throw 'Gitloom.exe not installed' }
           $app.FullName
 
   debian:
@@ -43,7 +43,7 @@ jobs:
       - name: Check
         run: |
           dpkg -s open-git-desktop | grep -E '^(Status|Version):'
-          command -v opengitdesktop
+          command -v gitloom
 
   appimage:
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
       - name: Install (curl | bash, AppImage)
         run: cat install.sh | bash
       - name: Check
-        run: test -x "$HOME/.local/bin/OpenGitDesktop.AppImage" && ls -l "$HOME/.local/bin/OpenGitDesktop.AppImage"
+        run: test -x "$HOME/.local/bin/Gitloom.AppImage" && ls -l "$HOME/.local/bin/Gitloom.AppImage"
 
   macos:
     runs-on: macos-latest
@@ -63,6 +63,6 @@ jobs:
         run: cat install.sh | bash
       - name: Check
         run: |
-          test -d /Applications/OpenGitDesktop.app
-          defaults read /Applications/OpenGitDesktop.app/Contents/Info.plist CFBundleShortVersionString
-          ! xattr -p com.apple.quarantine /Applications/OpenGitDesktop.app 2>/dev/null
+          test -d /Applications/Gitloom.app
+          defaults read /Applications/Gitloom.app/Contents/Info.plist CFBundleShortVersionString
+          ! xattr -p com.apple.quarantine /Applications/Gitloom.app 2>/dev/null

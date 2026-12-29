@@ -1,20 +1,20 @@
-# OpenGitDesktop installer for Windows 10 / 11 (x64).
+# Gitloom installer for Windows 10 / 11 (x64).
 #
-#   irm https://raw.githubusercontent.com/CariSoftwareBR/OpenGitDesktop/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
 #
 # Installs Git if it is missing (winget), downloads the latest release installer,
 # runs it silently per user (no admin prompt) and opens the app.
-# Set OPENGITDESKTOP_NO_LAUNCH=1 to install without opening the app.
+# Set GITLOOM_NO_LAUNCH=1 to install without opening the app.
 
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far slower with the progress bar
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $repo = 'CariSoftwareBR/OpenGitDesktop'
+  $repo = 'nobugd/OpenGitDesktop'
 
   if ([Environment]::Is64BitOperatingSystem -eq $false) {
-    Write-Host 'OpenGitDesktop needs 64-bit Windows.' -ForegroundColor Red
+    Write-Host 'Gitloom needs 64-bit Windows.' -ForegroundColor Red
     return
   }
 
@@ -30,8 +30,8 @@
 
   # 2. Download the latest installer.
   Write-Host '==> Finding the latest release...'
-  $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'opengitdesktop-install' }
-  $asset = $rel.assets | Where-Object { $_.name -like 'OpenGitDesktop_*_x64-setup.exe' } | Select-Object -First 1
+  $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'gitloom-install' }
+  $asset = $rel.assets | Where-Object { $_.name -like 'Gitloom_*_x64-setup.exe' } | Select-Object -First 1
   if (-not $asset) { throw "Release $($rel.tag_name) has no Windows installer." }
 
   $exe = Join-Path $env:TEMP $asset.name
@@ -44,11 +44,11 @@
   Start-Process $exe -ArgumentList '/S' -Wait
   Remove-Item $exe -ErrorAction SilentlyContinue
 
-  # The per-user installer puts the app in %LOCALAPPDATA%\OpenGitDesktop.
-  $app = Get-ChildItem "$env:LOCALAPPDATA\OpenGitDesktop" -Filter 'OpenGitDesktop.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $app) { throw 'The installer finished, but OpenGitDesktop.exe was not found.' }
-  Write-Host "==> OpenGitDesktop $($rel.tag_name) installed: $($app.FullName)" -ForegroundColor Green
+  # The per-user installer puts the app in %LOCALAPPDATA%\Gitloom.
+  $app = Get-ChildItem "$env:LOCALAPPDATA\Gitloom" -Filter 'Gitloom.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $app) { throw 'The installer finished, but Gitloom.exe was not found.' }
+  Write-Host "==> Gitloom $($rel.tag_name) installed: $($app.FullName)" -ForegroundColor Green
 
   # 4. Open the app.
-  if ($env:OPENGITDESKTOP_NO_LAUNCH -ne '1') { Start-Process $app.FullName }
+  if ($env:GITLOOM_NO_LAUNCH -ne '1') { Start-Process $app.FullName }
 }

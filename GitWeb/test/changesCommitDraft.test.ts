@@ -71,25 +71,14 @@ function interact(...steps: ((items: Props[]) => void)[]): void {
   expect(steps).toHaveLength(0)
 }
 
-it.each([['Manual', 'Notes'], ['Manual', ''], ['', 'Notes']])('requires confirmation before replacing %s / %s', (summary, description) => {
+it.each([['Manual', 'Notes'], ['Manual', ''], ['', 'Notes']])('generates and overwrites existing draft %s / %s without prompting', async (summary, description) => {
   useRepoStore.getState().setCommitDraft({ summary, description })
-  interact(
-    (items) => items.find((p) => p.className?.includes('btn-agent-icon'))!.onClick!(),
-    (items) => items.find((p) => p.open && p.onConfirm)!.onCancel!()
-  )
-  expect(config).not.toHaveBeenCalled()
-  expect(useRepoStore.getState()).toMatchObject({ commitSummary: summary, commitDescription: description })
-})
-
-it('only writes a raw draft after confirmation', async () => {
-  interact(
-    (items) => items.find((p) => p.className?.includes('btn-agent-icon'))!.onClick!(),
-    (items) => {
-      expect(config).not.toHaveBeenCalled()
-      items.find((p) => p.open && p.onConfirm)!.onConfirm!()
-    }
-  )
+  interact((items) => {
+    items.find((p) => p.className?.includes('btn-agent-icon'))!.onClick!()
+    expect(items.find((p) => p.open && p.onConfirm)).toBeUndefined()
+  })
   await vi.waitFor(() => expect(useRepoStore.getState().commitSummary).toBe('Generated'))
+  expect(useRepoStore.getState()).toMatchObject({ commitSummary: 'Generated', commitDescription: 'Body' })
   expect(generate).toHaveBeenCalledWith({}, 'mock', expect.objectContaining({ branch: 'feature', statusLines: 'M  a.ts', diff: 'diff' }), 'ja', DEFAULT_APP_SETTINGS.commitMaxLength)
 })
 

@@ -16,6 +16,13 @@ export default function CommitIdentityNotice({ repoPath }: { repoPath: string })
   const profiles = useAppSettingsStore((s) => s.settings?.identityProfiles)
   const [repo, setRepo] = useState<RepoIdentity | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    const onChanged = (): void => setRefreshTick((n) => n + 1)
+    window.addEventListener('gitloom:identity-changed', onChanged)
+    return () => window.removeEventListener('gitloom:identity-changed', onChanged)
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -26,10 +33,10 @@ export default function CommitIdentityNotice({ repoPath }: { repoPath: string })
     return () => {
       alive = false
     }
-    // `profiles` is the trigger, not an input: saving profiles in Settings can
-    // change which identity this repository resolves to.
+    // `profiles` and `refreshTick` are triggers, not inputs: saving profiles or
+    // repo/global identity in Settings can change what this repository resolves to.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [repoPath, profiles])
+  }, [repoPath, profiles, refreshTick])
 
   const problem = identityProblem(repo, profiles ?? [])
   if (!problem) return null

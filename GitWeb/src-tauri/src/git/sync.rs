@@ -1747,10 +1747,10 @@ fn source_of(ctx: &Ctx, scope: &str, origin: &str) -> (&'static str, Option<Stri
     }
 }
 
-/// user.email with where it came from; falls back step by step on older Git.
-async fn read_email_with_origin(cwd: &Path) -> AppResult<Option<OriginRecord>> {
+/// Reads a git config key along with where it came from; falls back step by step on older Git.
+async fn read_config_with_origin(cwd: &Path, key: &str) -> AppResult<Option<OriginRecord>> {
     let env = || GitOptions::env(config_env());
-    let scoped = read_with(&["config", "--show-scope", "--show-origin", "-z", "--get", "user.email"], cwd, env()).await?;
+    let scoped = read_with(&["config", "--show-scope", "--show-origin", "-z", "--get", key], cwd, env()).await?;
     if scoped.ok() {
         return Ok(parse_origin_record(&scoped.stdout, true));
     }
@@ -1758,14 +1758,14 @@ async fn read_email_with_origin(cwd: &Path) -> AppResult<Option<OriginRecord>> {
     if scoped.exit_code == Some(1) {
         return Ok(None);
     }
-    let origin = read_with(&["config", "--show-origin", "-z", "--get", "user.email"], cwd, env()).await?;
+    let origin = read_with(&["config", "--show-origin", "-z", "--get", key], cwd, env()).await?;
     if origin.ok() {
         return Ok(parse_origin_record(&origin.stdout, false));
     }
     if origin.exit_code == Some(1) {
         return Ok(None);
     }
-    let plain = read_with(&["config", "--get", "user.email"], cwd, env()).await?;
+    let plain = read_with(&["config", "--get", key], cwd, env()).await?;
     Ok(plain.ok().then(|| OriginRecord { scope: String::new(), origin: String::new(), value: plain.stdout.trim().to_string() }))
 }
 
@@ -1786,18 +1786,38 @@ pub struct RepoIdentity {
 
 /// The identity a commit in this repository would carry, and where it comes from.
 pub async fn get_repo_identity(ctx: &Ctx, cwd: &Path) -> AppResult<RepoIdentity> {
-    let (parsed, name, remote_url) = tokio::try_join!(
-        read_email_with_origin(cwd),
-        read_with(&["config", "--get", "user.name"], cwd, GitOptions::env(config_env())),
+    let (parsed_email, parsed_name, remote_url) = tokio::try_join!(
+        read_config_with_origin(cwd, "user.email"),
+        read_config_with_origin(cwd, "user.name"),
         async { Ok(get_remote_url(cwd, "origin", false).await.unwrap_or(None)) }
     )?;
-    let email = parsed.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
-    let (source, profile_id) = match (&parsed, &email) {
-        (Some(parsed), Some(_)) => source_of(ctx, &parsed.scope, &parsed.origin),
-        _ => ("none", None),
+    let email = parsed_email.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
+    let name = parsed_name.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
+    let email_src = match (&parsed_email, &email) {
+        (Some(parsed), Some(_)) => Some(source_of(ctx, &parsed.scope, &parsed.origin)),
+        _ => None,
+    };
+    let name_src = match (&parsed_name, &name) {
+        (Some(parsed), Some(_)) => Some(source_of(ctx, &parsed.scope, &parsed.origin)),
+        _ => None,
+    };
+    // If either user.name or user.email is overridden in `.git/config`, this
+    // repository is not purely using the global identity — report "local".
+    let (source, profile_id) = if matches!(email_src, Some(("local", _))) || matches!(name_src, Some(("local", _))) {
+        ("local", None)
+    } else if let Some(("profile", id)) = email_src.clone() {
+        ("profile", id)
+    } else if let Some(("profile", id)) = name_src.clone() {
+        ("profile", id)
+    } else if matches!(email_src, Some(("global", _))) || matches!(name_src, Some(("global", _))) {
+        ("global", None)
+    } else if email_src.is_some() || name_src.is_some() {
+        ("other", None)
+    } else {
+        ("none", None)
     };
     Ok(RepoIdentity {
-        name: if name.ok() { Some(name.stdout.trim().to_string()).filter(|n| !n.is_empty()) } else { None },
+        name,
         email,
         source,
         profile_id,
@@ -1869,6 +1889,27 @@ pub async fn set_global_identity(ctx: &Ctx, values: &NewIdentity) -> AppResult<I
     assert_identity(&name, &email)?;
     set_identity_keeping_profiles(ctx, &home(), "global", &GitIdentity { name: Some(name), email: Some(email) }).await?;
     get_identity_overview(ctx, None).await
+}
+
+/// Writes name & email directly into this repository's `.git/config` (`--local`).
+pub async fn set_repo_identity(ctx: &Ctx, cwd: &Path, values: &NewIdentity) -> AppResult<RepoIdentity> {
+    let (name, email) = (values.name.trim().to_string(), values.email.trim().to_string());
+    assert_identity(&name, &email)?;
+    set_git_identity(cwd, "local", &GitIdentity { name: Some(name), email: Some(email) }).await?;
+    get_repo_identity(ctx, cwd).await
+}
+
+/// Removes local `user.name` and `user.email` overrides from `.git/config` so the
+/// repository inherits its folder profile or global default identity again.
+pub async fn clear_repo_identity(ctx: &Ctx, cwd: &Path) -> AppResult<RepoIdentity> {
+    for key in ["user.name", "user.email"] {
+        let res = run(&["config", "--local", "--unset-all", key], cwd, GitOptions::env(config_env())).await?;
+        // Exit code 5 means the key was not present in the local config.
+        if !res.ok() && res.exit_code != Some(5) {
+            check(res, &["config"])?;
+        }
+    }
+    get_repo_identity(ctx, cwd).await
 }
 
 /// Writes the profile's values into this one repository (`git config --local`).
@@ -2176,6 +2217,8 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             json(get_identity_overview(ctx, cwd.as_deref().filter(|c| !c.is_empty()).map(Path::new)).await?)?
         }
         "identity:setGlobal" => json(set_global_identity(ctx, &args.get::<NewIdentity>(0)?).await?)?,
+        "identity:setRepo" => json(set_repo_identity(ctx, &cwd_arg(args, 0)?, &args.get::<NewIdentity>(1)?).await?)?,
+        "identity:clearRepo" => json(clear_repo_identity(ctx, &cwd_arg(args, 0)?).await?)?,
         "identity:saveProfiles" => json(save_identity_profiles(ctx, &args.get::<Value>(0)?).await?)?,
         "identity:applyProfile" => json(apply_profile_to_repo(ctx, &cwd_arg(args, 0)?, &args.get::<String>(1)?).await?)?,
         _ => return Ok(None),

@@ -15,6 +15,8 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitMerge,
+  Lock,
+  LockOpen,
   Minus,
   Plus,
   Loader2,
@@ -67,11 +69,13 @@ type FlatEntry =
   | { kind: 'conflict'; entry: StatusEntry }
   | { kind: 'staged'; entry: StatusEntry }
   | { kind: 'unstaged'; entry: StatusEntry }
+  | { kind: 'locked'; entry: StatusEntry }
 
 type VirtualRow =
   | { key: string; type: 'staged-header'; count: number }
   | { key: string; type: 'unstaged-header'; count: number }
-  | { key: string; type: 'file'; kind: 'staged' | 'unstaged'; entry: StatusEntry; flatIdx: number }
+  | { key: string; type: 'locked-header'; count: number }
+  | { key: string; type: 'file'; kind: 'staged' | 'unstaged' | 'locked'; entry: StatusEntry; flatIdx: number }
   | { key: string; type: 'empty-unstaged' }
 
 const FILE_ROW_ESTIMATE = 28
@@ -213,7 +217,7 @@ function LastCommitMenu({
   )
 }
 
-function labelIdFor(kind: 'staged' | 'unstaged', path: string): string {
+function labelIdFor(kind: 'staged' | 'unstaged' | 'locked', path: string): string {
   return `${kind}-label-${encodeURIComponent(path)}`
 }
 
@@ -310,31 +314,36 @@ function FileRow({
   entry,
   kind,
   rowChecked,
+  locked = false,
   selected,
   focused,
   stat,
   onToggle,
   onSelect,
   onStageAction,
+  onUnlock,
   onDiscard,
   onContextMenu,
   dense = false
 }: {
   entry: StatusEntry
-  kind: 'staged' | 'unstaged'
+  kind: 'staged' | 'unstaged' | 'locked'
   rowChecked?: boolean
+  locked?: boolean
   selected: boolean
   focused: boolean
   stat?: FileLineStat
   onToggle: (shiftKey?: boolean) => void
   onSelect: (shiftKey?: boolean) => void
   onStageAction?: () => void
+  onUnlock?: () => void
   onDiscard?: () => void
   onContextMenu: (e: React.MouseEvent) => void
   dense?: boolean
 }): JSX.Element {
   const t = useT().changes
   const staged = kind === 'staged'
+  const isLockedRow = kind === 'locked'
   const isChecked = rowChecked ?? staged
   const labelId = labelIdFor(kind, entry.path)
   const { name, dir } = splitPath(entry.path)
@@ -349,32 +358,52 @@ function FileRow({
       className={`list-row file-row group py-1 pr-1 ${dense ? 'wb-file-row' : ''} ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
     >
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
-        <input
-          type="checkbox"
-          checked={isChecked}
-          aria-labelledby={labelId}
-          onClick={(e) => {
-            e.stopPropagation()
-            shiftClickRef.current = e.shiftKey
-          }}
-          onChange={() => {
-            const shift = shiftClickRef.current
-            shiftClickRef.current = false
-            onToggle(shift)
-          }}
-          className="file-check"
-        />
+        {isLockedRow ? (
+          <span className="flex size-3.5 shrink-0 items-center justify-center text-warning-amber" title={t.locked}>
+            <Lock size={11} aria-hidden />
+          </span>
+        ) : (
+          <input
+            type="checkbox"
+            checked={isChecked}
+            aria-labelledby={labelId}
+            onClick={(e) => {
+              e.stopPropagation()
+              shiftClickRef.current = e.shiftKey
+            }}
+            onChange={() => {
+              const shift = shiftClickRef.current
+              shiftClickRef.current = false
+              onToggle(shift)
+            }}
+            className="file-check"
+          />
+        )}
         <button type="button" onClick={(e) => onSelect(e.shiftKey)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           {dense ? (isCodeFile(entry.path) ? <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden /> : <FileText size={13} className="shrink-0 text-tertiary-text" aria-hidden />) : <StatusBadge code={statusCode(entry, staged)} />}
           <span id={labelId} className="sr-only">
             {entry.path}
           </span>
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={entry.path} aria-hidden>
-            <span className="max-w-full shrink-0 truncate text-body text-primary-text">{name}</span>
+            <span className={`max-w-full shrink-0 truncate text-body ${isLockedRow ? 'text-secondary-text' : 'text-primary-text'}`}>{name}</span>
+            {locked && !isLockedRow && (
+              <Lock size={11} className="shrink-0 self-center text-warning-amber" aria-hidden />
+            )}
             {dir && <span className="min-w-0 truncate text-meta text-tertiary-text">{dir}</span>}
           </span>
         </button>
         {stat && <LineStat stat={stat} />}
+        {onUnlock && (
+          <button
+            type="button"
+            title={t.unlockFile}
+            aria-label={t.unlockFile}
+            onClick={(e) => { e.stopPropagation(); onUnlock() }}
+            className="shrink-0 rounded-sm p-1 text-warning-amber opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-95"
+          >
+            <LockOpen size={12} aria-hidden />
+          </button>
+        )}
         {onStageAction && (
           <button
             type="button"
@@ -480,6 +509,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const refreshSelectedFile = useRepoStore((s) => s.refreshSelectedFile)
   const stagePaths = useRepoStore((s) => s.stagePaths)
   const unstagePaths = useRepoStore((s) => s.unstagePaths)
+  const lockedFiles = useRepoStore((s) => s.lockedFiles)
+  const lockFiles = useRepoStore((s) => s.lockFiles)
+  const unlockFiles = useRepoStore((s) => s.unlockFiles)
   const discardPaths = useRepoStore((s) => s.discardPaths)
   const pushStash = useRepoStore((s) => s.pushStash)
   const ignorePatterns = useRepoStore((s) => s.ignorePatterns)
@@ -517,14 +549,16 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   // For an untracked file `diffText` holds the file's raw content, so a checked-in
   // .patch/.diff would look like a real diff and offer hunk actions that would then
   // apply unrelated content. Decide from the status entry, not from the text.
+  const lockedSet = useMemo(() => new Set(lockedFiles), [lockedFiles])
   const selectedEntry = selectedFile ? status?.entries.find((item) => item.path === selectedFile.path) : undefined
   const selectedIsUntracked = selectedEntry?.index === '?' && selectedEntry.worktree === '?'
   const hunkMode = useMemo<'stage' | 'unstage' | 'none'>(() => {
     if (!selectedFile || selectedFile.conflicted) return 'none'
     if (!selectedEntry || selectedIsUntracked) return 'none'
     if (!diffText.startsWith('diff ')) return 'none'
+    if (!selectedFile.staged && lockedSet.has(selectedFile.path)) return 'none'
     return selectedFile.staged ? 'unstage' : 'stage'
-  }, [selectedFile, selectedEntry, selectedIsUntracked, diffText])
+  }, [selectedFile, selectedEntry, selectedIsUntracked, diffText, lockedSet])
 
   const summary = useRepoStore((s) => s.commitSummary)
   const description = useRepoStore((s) => s.commitDescription)
@@ -537,6 +571,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const filterButtonRef = useRef<HTMLButtonElement>(null)
   const [stagedOpen, setStagedOpen] = useState(true)
   const [unstagedOpen, setUnstagedOpen] = useState(true)
+  const [lockedOpen, setLockedOpen] = useState(true)
   const [generating, setGenerating] = useState(false)
   const projectPreferences = useProjectCommitPreferences(currentRepoPath)
   const { commitTemplate, commitLanguage, commitMaxLength } = useAppSettingsStore(
@@ -553,7 +588,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       if (switched) setApplyTemplate(true)
       if (switched || next.commitSummary !== prev.commitSummary || next.commitDescription !== prev.commitDescription) {
         generation.revision++
-        setConfirm((action) => action?.type === 'generate' ? null : action)
         setGenerating(false)
       }
     })
@@ -577,7 +611,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     | { type: 'discard'; paths: string[] }
     | { type: 'undo' }
     | { type: 'amend' }
-    | { type: 'generate' }
     | null
   >(null)
   const [aiError, setAiError] = useState<string | null>(null)
@@ -750,13 +783,31 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     () => staged.filter((e) => e.path.toLowerCase().includes(filter.toLowerCase())),
     [staged, filter]
   )
+  const lockedStaged = useMemo(
+    () => staged.filter((e) => lockedSet.has(e.path)),
+    [staged, lockedSet]
+  )
   const filteredUnstaged = useMemo(
-    () => unstaged.filter((e) => currentOnly ? selectedFile?.path === e.path : e.path.toLowerCase().includes(filter.toLowerCase())),
-    [unstaged, filter, currentOnly, selectedFile]
+    () =>
+      unstaged.filter(
+        (e) =>
+          !lockedSet.has(e.path) &&
+          (currentOnly ? selectedFile?.path === e.path : e.path.toLowerCase().includes(filter.toLowerCase()))
+      ),
+    [unstaged, lockedSet, filter, currentOnly, selectedFile]
+  )
+  const filteredLocked = useMemo(
+    () =>
+      unstaged.filter(
+        (e) =>
+          lockedSet.has(e.path) &&
+          (currentOnly ? selectedFile?.path === e.path : e.path.toLowerCase().includes(filter.toLowerCase()))
+      ),
+    [unstaged, lockedSet, filter, currentOnly, selectedFile]
   )
   useEffect(() => {
-    if (currentOnly && (!selectedFile || filteredUnstaged.length === 0)) setCurrentOnly(false)
-  }, [currentOnly, selectedFile, filteredUnstaged.length])
+    if (currentOnly && (!selectedFile || (filteredUnstaged.length === 0 && filteredLocked.length === 0))) setCurrentOnly(false)
+  }, [currentOnly, selectedFile, filteredUnstaged.length, filteredLocked.length])
   const [checkedState, setCheckedState] = useState<{ repo: string | null; keys: ReadonlySet<string> }>({
     repo: null,
     keys: EMPTY_CHECKED_KEYS
@@ -798,9 +849,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     return [
       ...conflicted.map((entry) => ({ kind: 'conflict' as const, entry })),
       ...(stagedOpen ? filteredStaged : []).map((entry) => ({ kind: 'staged' as const, entry })),
-      ...(unstagedOpen ? filteredUnstaged : []).map((entry) => ({ kind: 'unstaged' as const, entry }))
+      ...(unstagedOpen ? filteredUnstaged : []).map((entry) => ({ kind: 'unstaged' as const, entry })),
+      ...(lockedOpen ? filteredLocked : []).map((entry) => ({ kind: 'locked' as const, entry }))
     ]
-  }, [conflicted, filteredStaged, filteredUnstaged, stagedOpen, unstagedOpen])
+  }, [conflicted, filteredStaged, filteredUnstaged, filteredLocked, stagedOpen, unstagedOpen, lockedOpen])
 
   const virtualRows = useMemo<VirtualRow[]>(() => {
     const indexByKey = new Map<string, number>()
@@ -830,11 +882,23 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         })
       }
     }
+    if (filteredLocked.length > 0) {
+      rows.push({ key: 'locked-header', type: 'locked-header', count: filteredLocked.length })
+      for (const entry of lockedOpen ? filteredLocked : []) {
+        rows.push({
+          key: `locked:${entry.path}`,
+          type: 'file',
+          kind: 'locked',
+          entry,
+          flatIdx: indexByKey.get(`locked:${entry.path}`) ?? -1
+        })
+      }
+    }
     if (!inWorkbench) return rows
     return rows.filter((row) => row.type === 'file' || (row.type !== 'empty-unstaged' && row.count > 0))
-  }, [filteredStaged, filteredUnstaged, flatEntries, inWorkbench, stagedOpen, unstagedOpen])
+  }, [filteredStaged, filteredUnstaged, filteredLocked, flatEntries, inWorkbench, stagedOpen, unstagedOpen, lockedOpen])
 
-  const shouldVirtualize = filteredStaged.length + filteredUnstaged.length >= VIRTUALIZE_FILE_THRESHOLD
+  const shouldVirtualize = filteredStaged.length + filteredUnstaged.length + filteredLocked.length >= VIRTUALIZE_FILE_THRESHOLD
 
   const fileVirtualizer = useVirtualizer({
     count: shouldVirtualize ? virtualRows.length : 0,
@@ -842,11 +906,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     estimateSize: (index) => {
       const row = virtualRows[index]
       if (inWorkbench) {
-        if (row && (row.type === 'staged-header' || row.type === 'unstaged-header')) return 34
+        if (row && (row.type === 'staged-header' || row.type === 'unstaged-header' || row.type === 'locked-header')) return 34
         return 29
       }
       if (!row) return FILE_ROW_ESTIMATE
-      if (row.type === 'staged-header' || row.type === 'unstaged-header') return SECTION_HEADER_ESTIMATE
+      if (row.type === 'staged-header' || row.type === 'unstaged-header' || row.type === 'locked-header') return SECTION_HEADER_ESTIMATE
       if (row.type === 'empty-unstaged') return EMPTY_ROW_ESTIMATE
       return FILE_ROW_ESTIMATE
     },
@@ -925,7 +989,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     // Ctrl+Enter reaches here too, so the in-flight generation guard lives
     // here and not only on the button.
     if (committingRef.current || generating) return
-    if (sequenceOperation) return
+    if (sequenceOperation || lockedStaged.length > 0) return
     if (!canConcludeMerge && (!summary.trim() || staged.length === 0)) return
     const push = options?.push ?? commitAndPush
     setPushRequested(push)
@@ -1136,7 +1200,13 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
   async function handleQuickStash(paths?: string[]): Promise<void> {
     if (isBusy || !!bulkAction) return
-    const targetPaths = paths && paths.length > 0 ? paths : undefined
+    let targetPaths = paths && paths.length > 0 ? paths : undefined
+    // When stashing "all" while local files are locked, keep locked files out of the stash.
+    if (!targetPaths && lockedSet.size > 0) {
+      const unlocked = [...new Set([...staged, ...unstaged].map((e) => e.path).filter((p) => !lockedSet.has(p)))]
+      if (unlocked.length === 0) return
+      targetPaths = unlocked
+    }
     const count = targetPaths ? targetPaths.length : totalCount
     if (count === 0) return
     const ok = await pushStash(summary.trim(), targetPaths)
@@ -1164,14 +1234,14 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   async function openFileContextMenu(
     e: React.MouseEvent,
     entry: StatusEntry,
-    kind?: 'staged' | 'unstaged'
+    kind?: 'staged' | 'unstaged' | 'locked'
   ): Promise<void> {
     e.preventDefault()
     e.stopPropagation()
     const untracked = entry.index === '?' && entry.worktree === '?'
     const conflicted = isConflicted(entry)
     let discardPaths: string[] | undefined
-    if (inWorkbench && kind && activeCheckedKeys.has(`${kind}:${entry.path}`)) {
+    if (inWorkbench && (kind === 'staged' || kind === 'unstaged') && activeCheckedKeys.has(`${kind}:${entry.path}`)) {
       const groupChecked = kind === 'unstaged' ? checkedUnstagedPaths : checkedStagedPaths
       if (groupChecked.length > 1) discardPaths = groupChecked
     }
@@ -1223,9 +1293,22 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     }
   }
 
+  async function handleToggleLock(paths: string[], lock: boolean): Promise<void> {
+    if (paths.length === 0) return
+    if (lock) {
+      await lockFiles(paths)
+      clearChecked('staged', paths)
+      clearChecked('unstaged', paths)
+      setLiveMessage(t.lockedCountMsg(paths.length))
+    } else {
+      unlockFiles(paths)
+      setLiveMessage(t.unlockedCountMsg(paths.length))
+    }
+  }
+
   function toggleStage(entry: StatusEntry): void {
     if (stagedPaths.has(entry.path)) unstagePaths([entry.path])
-    else stagePaths([entry.path])
+    else if (!lockedSet.has(entry.path)) stagePaths([entry.path])
   }
 
 
@@ -1251,7 +1334,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     if (!item) return
     setFocusIndex(index)
     workbench?.onSelectFile?.()
-    if (item.kind === 'conflict') {
+    if (item.kind === 'conflict' || item.kind === 'locked') {
       selectFile(item.entry.path, false)
       return
     }
@@ -1277,7 +1360,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     }
     if (e.key === ' ' || e.key === 'Enter') {
       const item = flatEntries[focusIndex]
-      if (!item || item.kind === 'conflict') return
+      if (!item || item.kind === 'conflict' || item.kind === 'locked') return
       e.preventDefault()
       if (inWorkbench) toggleChecked(item.kind, item.entry.path)
       else toggleStage(item.entry)
@@ -1333,7 +1416,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     if (!confirm) return
     const action = confirm
     setConfirm(null)
-    if (action.type === 'generate') return handleGenerateWithAi()
     if (action.type === 'abort') {
       clearError()
       await abortMerge()
@@ -1404,41 +1486,90 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     committing ||
     generating ||
     sequenceOperation !== null ||
+    lockedStaged.length > 0 ||
     (!canConcludeMerge && (!summary.trim() || staged.length === 0))
 
   const commitDisabledReason = sequenceOperation
     ? t.commitBlockedByOperation(sequenceOperation)
-    : canConcludeMerge
-    ? null
-    : totalCount === 0
+    : lockedStaged.length > 0
+      ? t.commitBlockedByLocked(lockedStaged.length)
+      : canConcludeMerge
       ? null
-      : generating
-        ? t.waitForAgent
-        : staged.length === 0
-        ? t.stageAtLeastOne
-        : !summary.trim()
-          ? t.writeSummary
-          : null
+      : totalCount === 0
+        ? null
+        : generating
+          ? t.waitForAgent
+          : staged.length === 0
+          ? t.stageAtLeastOne
+          : !summary.trim()
+            ? t.writeSummary
+            : null
 
   function renderChangeRow(row: VirtualRow): JSX.Element {
     if (row.type === 'file') {
       const { entry, kind, flatIdx } = row
       const stagedRow = kind === 'staged'
+      const lockedRow = kind === 'locked'
+      const statBucket = stagedRow ? 'staged' : 'unstaged'
       return (
         <ul role="presentation" className={`px-1.5 ${bulkAction ? 'pointer-events-none opacity-40' : ''}`}>
           <FileRow entry={entry} kind={kind} dense={inWorkbench}
-            rowChecked={inWorkbench ? activeCheckedKeys.has(`${kind}:${entry.path}`) : undefined}
+            locked={lockedSet.has(entry.path)}
+            rowChecked={inWorkbench && !lockedRow ? activeCheckedKeys.has(`${kind}:${entry.path}`) : undefined}
             selected={selectedFile?.path === entry.path && selectedFile.staged === stagedRow}
-            focused={isRowFocused(kind, entry.path)} stat={lineStats?.[kind].get(entry.path)}
-            onToggle={(shiftKey) => (inWorkbench ? toggleChecked(kind, entry.path, shiftKey) : toggleStage(entry))}
-            onStageAction={inWorkbench ? () => toggleStage(entry) : undefined}
+            focused={isRowFocused(kind, entry.path)} stat={lineStats?.[statBucket].get(entry.path)}
+            onToggle={(shiftKey) => {
+              if (lockedRow) return
+              if (inWorkbench) toggleChecked(kind, entry.path, shiftKey)
+              else toggleStage(entry)
+            }}
+            onStageAction={inWorkbench && !lockedRow ? () => toggleStage(entry) : undefined}
+            onUnlock={lockedRow ? () => void handleToggleLock([entry.path], false) : undefined}
             onSelect={(shiftKey) => selectFlat(flatIdx, shiftKey)}
-            onDiscard={inWorkbench ? undefined : () => requestDiscard(entry.path)}
+            onDiscard={inWorkbench || lockedRow ? undefined : () => requestDiscard(entry.path)}
             onContextMenu={(e) => void openFileContextMenu(e, entry, kind)} />
         </ul>
       )
     }
     if (row.type === 'empty-unstaged') return <div role="row"><div role="gridcell" className="px-3 py-2 text-caption text-tertiary-text">{t.noUnstaged}</div></div>
+    if (row.type === 'locked-header') {
+      return (
+        <div role="row" aria-label={t.lockedRow(row.count)} className={inWorkbench ? 'wb-group' : 'mt-1 px-2.5 py-1.5'}>
+          <div role="gridcell" className={inWorkbench ? 'wb-group-row' : 'flex items-center justify-between gap-1'}>
+            <button
+              type="button"
+              aria-expanded={lockedOpen}
+              aria-label={t.locked}
+              onClick={() => setLockedOpen((v) => !v)}
+              className={inWorkbench ? 'wb-group-chevron' : 'mr-1 flex size-4 items-center justify-center text-tertiary-text'}
+            >
+              <ChevronRight size={13} className={`transition-transform duration-150 ${lockedOpen ? 'rotate-90' : ''}`} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-expanded={lockedOpen}
+              className={inWorkbench ? 'wb-group-toggle' : 'flex min-w-0 flex-1 items-center gap-1.5 text-left'}
+              title={t.lockedHint}
+              onClick={() => setLockedOpen((v) => !v)}
+            >
+              <Lock size={12} className="shrink-0 text-warning-amber" aria-hidden />
+              <span className="truncate text-caption font-medium text-warning-amber">{t.locked}</span>
+              <span className={inWorkbench ? 'count tabular-nums' : 'count-badge'}>{row.count}</span>
+            </button>
+            <button
+              type="button"
+              className="wb-group-icon ml-auto shrink-0"
+              aria-label={t.unlockAll}
+              title={t.unlockAll}
+              disabled={row.count === 0 || isBusy}
+              onClick={() => void handleToggleLock(filteredLocked.map((e) => e.path), false)}
+            >
+              <LockOpen size={12} aria-hidden />
+            </button>
+          </div>
+        </div>
+      )
+    }
     const checked = row.type === 'staged-header'
     if (!inWorkbench && !checked) return <UnstagedSectionHeader count={row.count} bulkAction={bulkAction} onStageAll={handleStageAll} onDiscardAll={requestDiscardAll} />
     const groupKind = checked ? 'staged' : 'unstaged'
@@ -1863,6 +1994,22 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           </div>
           )}
           {currentRepoPath && <CommitIdentityNotice repoPath={currentRepoPath} />}
+          {lockedStaged.length > 0 && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-warning-amber/35 bg-warning-amber-soft px-2.5 py-1.5 text-caption" role="status">
+              <span className="flex min-w-0 items-center gap-1.5 text-primary-text">
+                <Lock size={12} className="shrink-0 text-warning-amber" aria-hidden />
+                <span className="truncate">{t.lockedStagedBanner(lockedStaged.length)}</span>
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void unstagePaths(lockedStaged.map((e) => e.path))}
+                className="btn-secondary h-6 shrink-0 px-2 text-[11px]"
+              >
+                {t.unstageLocked}
+              </button>
+            </div>
+          )}
           {aiError && (
             <div className="flex items-start gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-2.5 py-2 text-caption text-danger-red" role="alert">
               <span className="flex-1">{aiError}</span>
@@ -1920,79 +2067,75 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
-                className="commit-description max-h-32 min-h-10 w-full shrink-0 resize-none overflow-y-auto border-0 bg-transparent pt-2.5 pb-11 pr-12 pl-3 text-body text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+                className="commit-description max-h-32 min-h-10 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 pt-2 pb-11 text-body text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
               />
-              <button
-                type="button"
-                onClick={() => {
-                  if (summary.trim() || description.trim()) setConfirm({ type: 'generate' })
-                  else void handleGenerateWithAi()
-                }}
-                disabled={generating || staged.length === 0 || !commitAiAvailable}
-                title={commitAiAvailable ? ui.generateCommitTitle : aiNotConfigured}
-                aria-label={
-                  !commitAiAvailable ? aiNotConfigured : generating ? ui.generatingCommit : ui.generateCommit
-                }
-                aria-busy={generating}
-                className={`btn-agent btn-agent-icon absolute top-1 right-1.5${generating ? ' is-generating' : ''}`}
-              >
-                <WandSparkles size={15} className="shrink-0" aria-hidden />
-              </button>
-            </div>
-
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-end px-1.5 pb-1.5">
-              <div className="wb-commit-actions pointer-events-auto flex min-w-0 items-center gap-px">
-                {inWorkbench ? (
-                  [false, true].map((push) => (
-                    <button key={String(push)} type="button"
-                      className={push ? 'btn-secondary min-w-0' : 'btn-primary min-w-0'}
-                      title={push ? t.commitAndPushTo(currentBranch) : t.commitTo(currentBranch)}
-                      disabled={commitButtonDisabled || (push && !status?.branch)}
-                      onClick={() => void handleCommit({ push })}>
-                      <span className="truncate">{(committing || justCommitted) && push === pushRequested ? commitLabel
-                        : canConcludeMerge ? (push ? t.concludeMergeAndPush : t.concludeMerge)
-                        : push ? t.protectedPhasePush : t.commitHeading}</span>
-                    </button>
-                  ))
-                ) : (
+              <div className="wb-commit-footer pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 px-2.5 pb-[7px]">
                 <button
                   type="button"
-                  onClick={() => void handleCommit()}
-                  disabled={commitButtonDisabled}
-                  aria-describedby={commitDisabledReason ? `${summaryId}-commit-hint` : undefined}
-                  aria-busy={committing || undefined}
-                  className={`btn-primary min-w-0 overflow-hidden ${log.length > 0 ? 'rounded-r-none active:scale-100' : ''} ${
-                    committing ? 'btn-commit-working' : justCommitted ? 'btn-commit-done' : ''
-                  }`}
+                  onClick={() => void handleGenerateWithAi()}
+                  disabled={generating || staged.length === 0 || !commitAiAvailable}
+                  title={commitAiAvailable ? ui.generateCommitTitle : aiNotConfigured}
+                  aria-label={
+                    !commitAiAvailable ? aiNotConfigured : generating ? ui.generatingCommit : ui.generateCommit
+                  }
+                  aria-busy={generating}
+                  className={`btn-agent btn-agent-icon pointer-events-auto shrink-0${generating ? ' is-generating' : ''}`}
                 >
-                  {committing ? (
-                    <>
-                      <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden />
-                      <span className="truncate">{commitLabel}</span>
-                    </>
-                  ) : justCommitted ? (
-                    <>
-                      <span className="commit-done-check" aria-hidden>
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                      <span className="truncate">{commitLabel}</span>
-                    </>
-                  ) : (
-                    <>
-                      <GitCommitHorizontal size={14} className="shrink-0" aria-hidden />
-                      <span className="truncate">{commitLabel}</span>
-                    </>
-                  )}
+                  <WandSparkles size={14} className="shrink-0" aria-hidden />
                 </button>
-                )}
-                {log.length > 0 && (
-                  <LastCommitMenu
-                    disabled={isBusy || committing}
-                    muted={commitButtonDisabled}
-                    onUndo={() => setConfirm({ type: 'undo' })}
-                    onAmend={() => setConfirm({ type: 'amend' })}
-                  />
-                )}
+                <div className="wb-commit-actions pointer-events-auto flex min-w-0 items-center gap-px">
+                  {inWorkbench ? (
+                    [false, true].map((push) => (
+                      <button key={String(push)} type="button"
+                        className={push ? 'btn-secondary min-w-0' : 'btn-primary min-w-0'}
+                        title={push ? t.commitAndPushTo(currentBranch) : t.commitTo(currentBranch)}
+                        disabled={commitButtonDisabled || (push && !status?.branch)}
+                        onClick={() => void handleCommit({ push })}>
+                        <span className="truncate">{(committing || justCommitted) && push === pushRequested ? commitLabel
+                          : canConcludeMerge ? (push ? t.concludeMergeAndPush : t.concludeMerge)
+                          : push ? t.protectedPhasePush : t.commitHeading}</span>
+                      </button>
+                    ))
+                  ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleCommit()}
+                    disabled={commitButtonDisabled}
+                    aria-describedby={commitDisabledReason ? `${summaryId}-commit-hint` : undefined}
+                    aria-busy={committing || undefined}
+                    className={`btn-primary min-w-0 overflow-hidden ${log.length > 0 ? 'rounded-r-none active:scale-100' : ''} ${
+                      committing ? 'btn-commit-working' : justCommitted ? 'btn-commit-done' : ''
+                    }`}
+                  >
+                    {committing ? (
+                      <>
+                        <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden />
+                        <span className="truncate">{commitLabel}</span>
+                      </>
+                    ) : justCommitted ? (
+                      <>
+                        <span className="commit-done-check" aria-hidden>
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                        <span className="truncate">{commitLabel}</span>
+                      </>
+                    ) : (
+                      <>
+                        <GitCommitHorizontal size={14} className="shrink-0" aria-hidden />
+                        <span className="truncate">{commitLabel}</span>
+                      </>
+                    )}
+                  </button>
+                  )}
+                  {log.length > 0 && (
+                    <LastCommitMenu
+                      disabled={isBusy || committing}
+                      muted={commitButtonDisabled}
+                      onUndo={() => setConfirm({ type: 'undo' })}
+                      onAmend={() => setConfirm({ type: 'amend' })}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -2173,20 +2316,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         onConfirm={() => void runConfirmed()}
       />
       <ConfirmDialog
-        open={confirm?.type === 'generate'}
-        title={ui.generateCommitTitle}
-        message={{
-          en: 'Replace the current summary and description with an AI-generated message?',
-          'pt-BR': 'Substituir o resumo e a descrição atuais por uma mensagem gerada por IA?',
-          es: '¿Reemplazar el resumen y la descripción actuales por un mensaje generado por IA?',
-          'zh-CN': '用 AI 生成的提交信息替换当前摘要和说明吗？'
-        }[aiLanguage]}
-        confirmLabel={ui.generateCommit}
-        danger
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => void runConfirmed()}
-      />
-      <ConfirmDialog
         open={confirm?.type === 'amend'}
         title={t.amendTitle}
         message={status?.upstream && status.ahead === 0 ? t.amendPublishedMessage : t.amendMessage}
@@ -2213,9 +2342,18 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         discardPaths={contextMenu?.discardPaths}
         discardLabel={contextMenu?.discardPaths ? t.discardSelected(contextMenu.discardPaths.length) : undefined}
         stashLabel={contextMenu?.discardPaths ? t.stashSelected(contextMenu.discardPaths.length) : t.stashFile}
+        isLocked={contextMenu?.target ? lockedSet.has(contextMenu.target.path) : false}
+        lockLabel={
+          contextMenu?.target && lockedSet.has(contextMenu.target.path)
+            ? t.unlockFile
+            : contextMenu?.discardPaths
+              ? t.lockSelected(contextMenu.discardPaths.length)
+              : t.lockFile
+        }
         fullPath={contextMenu?.fullPath ?? null}
         fileExists={contextMenu?.fileExists ?? false}
         onClose={() => setContextMenu(null)}
+        onToggleLock={(paths, lock) => void handleToggleLock(paths, lock)}
         onStash={(paths) => void handleQuickStash(paths)}
         onDiscard={(paths) => requestDiscard(paths)}
         onIgnore={(patterns, paths, stopTracking) => void ignorePatterns(patterns, paths, stopTracking)}

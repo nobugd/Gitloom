@@ -522,6 +522,8 @@ const createApi = (invoke: Invoke) => ({
   identity: {
     getOverview: (cwd: string | null): Promise<IdentityOverview> => invoke('identity:getOverview', cwd),
     setGlobal: (values: { name: string; email: string }): Promise<IdentityOverview> => invoke('identity:setGlobal', values),
+    setRepo: (cwd: string, values: { name: string; email: string }): Promise<RepoIdentity> => invoke('identity:setRepo', cwd, values),
+    clearRepo: (cwd: string): Promise<RepoIdentity> => invoke('identity:clearRepo', cwd),
     saveProfiles: (profiles: IdentityProfile[]): Promise<IdentityOverview> => invoke('identity:saveProfiles', profiles),
     applyProfile: (cwd: string, profileId: string): Promise<RepoIdentity> => invoke('identity:applyProfile', cwd, profileId),
     githubSuggestion: (host: string): Promise<GithubIdentitySuggestion> => invoke('identity:githubSuggestion', host)

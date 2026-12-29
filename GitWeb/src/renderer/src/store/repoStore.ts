@@ -39,6 +39,7 @@ import { getT } from '../lib/i18n'
 import { directPushBlock } from '../lib/branchProtection'
 import { readConflictedFile } from '../lib/conflicts'
 import { displayFolder, isInsidePath, joinPath, pathKey } from '../lib/path'
+import { loadLockedFiles, saveLockedFiles } from '../lib/lockedFiles'
 import { extractHunkPatch, parseFileDiff } from '../../../shared/patch'
 
 export type ViewName = 'changes' | 'history' | 'stash' | 'pullRequests' | 'actions' | 'collaborators' | 'dashboard' | 'messages' | 'settings' | 'about'
@@ -157,6 +158,10 @@ interface RepoState {
   clearSelectedFile: () => void
   stagePaths: (paths: string[]) => Promise<void>
   unstagePaths: (paths: string[]) => Promise<void>
+  /** Paths locked locally in this repository to prevent accidental staging or committing. */
+  lockedFiles: string[]
+  lockFiles: (paths: string[]) => Promise<void>
+  unlockFiles: (paths: string[]) => void
   discardPaths: (paths: string[]) => Promise<void>
   ignorePatterns: (patterns: string[], paths: string[], stopTracking: boolean) => Promise<void>
   /** Keeps one path of a case collision (agents.md / AGENTS.md); `source` picks the content. */
@@ -369,6 +374,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   batchUpdateResults: {},
   isBatchUpdating: false,
   status: null,
+  lockedFiles: [],
   branches: [],
   remoteBranches: [],
   forcePushPrompt: null,
@@ -570,6 +576,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         recentRepos: recentData.repos,
         repoGroups: recentData.groups,
         view: 'changes',
+        lockedFiles: loadLockedFiles(path),
         selectedFile: null,
         diffText: '',
         conflictContent: null,
@@ -699,6 +706,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       isBusy: false,
       currentRepoPath: null,
       status: null,
+      lockedFiles: [],
       branches: [],
       remoteBranches: [],
       forcePushPrompt: null,
@@ -913,10 +921,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   stagePaths: async (paths: string[]) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath) return
+    const locked = new Set(lockedFiles)
+    const allowed = paths.filter((p) => !locked.has(p))
+    if (allowed.length === 0) return
     try {
-      await window.api.git.stage(paths, currentRepoPath)
+      await window.api.git.stage(allowed, currentRepoPath)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -932,6 +943,33 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     } catch (err) {
       set({ error: describeError(err) })
     }
+  },
+
+  lockFiles: async (paths: string[]) => {
+    const { currentRepoPath, lockedFiles, status } = get()
+    if (!currentRepoPath || paths.length === 0) return
+    const next = Array.from(new Set([...lockedFiles, ...paths]))
+    saveLockedFiles(currentRepoPath, next)
+    set({ lockedFiles: next })
+    const stagedSet = new Set(splitStatus(status).staged.map((e) => e.path))
+    const toUnstage = paths.filter((p) => stagedSet.has(p))
+    if (toUnstage.length > 0) {
+      try {
+        await window.api.git.unstage(toUnstage, currentRepoPath)
+        await get().refreshStatus()
+      } catch (err) {
+        set({ error: describeError(err) })
+      }
+    }
+  },
+
+  unlockFiles: (paths: string[]) => {
+    const { currentRepoPath, lockedFiles } = get()
+    if (!currentRepoPath || paths.length === 0) return
+    const removing = new Set(paths)
+    const next = lockedFiles.filter((p) => !removing.has(p))
+    saveLockedFiles(currentRepoPath, next)
+    set({ lockedFiles: next })
   },
 
   discardPaths: async (paths: string[]) => {
@@ -1010,7 +1048,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // would be stranded locally, ahead of a remote it can never reach.
       // An approved commit asks git for the branch: the store's copy can lag
       // a checkout made in a terminal while the card waited.
-      const block = await directPushBlock(expected ? await window.api.git.status(currentRepoPath) : get().status)
+      const liveStatus = expected ? await window.api.git.status(currentRepoPath) : get().status
+      const lockedSet = new Set(get().lockedFiles)
+      if (lockedSet.size > 0) {
+        const candidatePaths = expected?.paths ?? splitStatus(liveStatus).staged.map((e) => e.path)
+        const lockedInCommit = candidatePaths.filter((p) => lockedSet.has(p))
+        if (lockedInCommit.length > 0) {
+          set({ error: getT().stores.lockedFilesBlocked(lockedInCommit.join(', ')) })
+          return
+        }
+      }
+
+      const block = await directPushBlock(liveStatus)
       if (block) {
         const { branch, rules } = block
         set({ error: getT().stores.protectedBranchBlocked(branch, rules.requiresPullRequest, (rules.requiredChecks ?? []).join(', ')) })
@@ -1078,8 +1127,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   applyHunk: async (path, hunkIndex, action) => {
-    const { currentRepoPath, selectedFile, isHunkBusy } = get()
+    const { currentRepoPath, selectedFile, isHunkBusy, lockedFiles } = get()
     if (!currentRepoPath) return
+    if (action === 'stage' && lockedFiles.includes(path)) return
     // hunkIndex refers to the diff the user is looking at. While a previous apply
     // is still refreshing, that diff is about to change — a second click would
     // resolve the index against the new diff and stage the wrong hunk.

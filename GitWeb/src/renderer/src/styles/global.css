@@ -6166,49 +6166,123 @@
   font-weight: 500;
 }
 .wb-commit-panel .field > div > span { top: 7px; right: 10px; font-size: 11px; }
+.field .commit-description {
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 38px),
+    rgb(0 0 0 / 0.16) calc(100% - 10px),
+    transparent 100%
+  );
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.field:hover .commit-description,
+.field:focus-within .commit-description {
+  scrollbar-color: color-mix(in srgb, var(--color-primary-text) 20%, transparent) transparent;
+}
+.field .commit-description::-webkit-scrollbar { width: 6px; }
+.field .commit-description::-webkit-scrollbar-track { background: transparent; }
+.field .commit-description::-webkit-scrollbar-thumb {
+  background: transparent;
+  background-clip: content-box;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+}
+.field:hover .commit-description::-webkit-scrollbar-thumb,
+.field:focus-within .commit-description::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-primary-text) 18%, transparent);
+  background-clip: content-box;
+}
+.field .commit-description::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-primary-text) 34%, transparent);
+  background-clip: content-box;
+}
 .wb-commit-panel .commit-description {
-  flex: 1 1 0; min-height: 63px; padding: 7px 40px 40px 10px;
+  flex: 1 1 0; min-height: 60px; max-height: none; padding: 7px 12px 42px 10px;
   color: var(--color-secondary-text);
 }
-.wb-commit-panel .field > div:last-child { padding: 0 6px 6px; }
+.wb-commit-panel .wb-commit-footer { padding: 0 10px 7px; }
 .wb-commit-panel .btn-agent-icon {
-  width: 24px; height: 24px; border-radius: 6px; box-shadow: none;
-  border: 1px solid var(--color-default-border);
-  background: color-mix(in srgb, var(--color-coal-raised) 88%, transparent);
+  width: 26px; height: 26px; border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--color-default-border) 88%, transparent);
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
   color: var(--color-secondary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
 .wb-commit-panel .btn-agent-icon:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-command-blue) 50%, var(--color-default-border));
   color: var(--color-command-blue);
-  background: color-mix(in srgb, var(--color-command-blue) 10%, var(--color-coal-raised));
+  background: color-mix(in srgb, var(--color-command-blue) 12%, var(--color-obsidian-panel));
 }
-.wb-commit-panel .btn-agent-icon:disabled { opacity: .45; }
+.wb-commit-panel .btn-agent-icon:disabled:not(.is-generating) { opacity: .45; }
 .wb-commit-panel .wb-commit-actions { gap: 6px; }
 .wb-commit-panel .wb-commit-actions > button { flex: 0 1 auto; }
 .wb-commit-panel :is(.btn-primary,.btn-secondary) {
-  height: 28px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  height: 26px; border-radius: 7px; font-size: 12px; font-weight: 500;
   padding-inline: 11px;
 }
 .wb-commit-panel .wb-commit-actions button[aria-haspopup] {
-  width: 28px; padding-inline: 0; justify-content: center;
-  border-radius: 6px;
+  width: 26px; padding-inline: 0; justify-content: center;
+  border-radius: 7px;
 }
-/* Floating ghost actions: no resting background, only a hover wash. */
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary) {
-  background: transparent; border-color: transparent; box-shadow: none;
+/* Floating glassmorphic action pills inside the commit composer:
+   zero footer strip behind them; text feathers softly via mask-image while
+   each button floats cleanly with frosted depth & hairline border. */
+.field .wb-commit-actions .btn-primary {
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 16%, transparent),
+    0 1px 2px color-mix(in srgb, black 10%, transparent);
+}
+.field .wb-commit-actions .btn-primary:disabled,
+.field .wb-commit-actions .btn-primary.is-muted:not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-coal-raised) 84%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--color-tertiary-text);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-default-border) 88%, transparent),
+    0 2px 6px color-mix(in srgb, black 7%, transparent);
+}
+.field .wb-commit-actions .btn-secondary,
+.wb-commit-panel .wb-commit-actions button[aria-haspopup] {
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  border: 1px solid color-mix(in srgb, var(--color-default-border) 88%, transparent);
   color: var(--color-primary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-text) 8%, transparent);
-  border-color: transparent; color: var(--color-primary-text); filter: none;
+.field .wb-commit-actions .btn-secondary:hover:not(:disabled),
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-coal-raised) 92%, var(--color-obsidian-panel));
+  border-color: color-mix(in srgb, var(--color-primary-text) 20%, var(--color-default-border));
+  color: var(--color-primary-text);
+  filter: none;
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-text) 14%, transparent); filter: none;
+.field .wb-commit-actions .btn-secondary:active:not(:disabled),
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-coal-raised));
+  filter: none;
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):disabled,
-.field .wb-commit-actions .btn-primary.is-muted {
-  background: transparent; border-color: transparent; box-shadow: none;
-  color: var(--color-tertiary-text); opacity: .55;
+.field .wb-commit-actions .btn-secondary:disabled,
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:disabled {
+  background: color-mix(in srgb, var(--color-coal-raised) 82%, transparent);
+  border-color: color-mix(in srgb, var(--color-default-border) 85%, transparent);
+  color: var(--color-tertiary-text);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 6%, transparent);
+  opacity: .72;
+}
+.wb-commit-panel .wb-commit-actions button[aria-haspopup].is-muted:not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  color: var(--color-secondary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
 
 .wb-branches .branch-search, .wb-log-filter {

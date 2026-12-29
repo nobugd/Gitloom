@@ -409,6 +409,8 @@ export interface Api {
   identity: {
     getOverview: (cwd: string | null) => Promise<IdentityOverview>
     setGlobal: (values: { name: string; email: string }) => Promise<IdentityOverview>
+    setRepo: (cwd: string, values: { name: string; email: string }) => Promise<RepoIdentity>
+    clearRepo: (cwd: string) => Promise<RepoIdentity>
     saveProfiles: (profiles: IdentityProfile[]) => Promise<IdentityOverview>
     applyProfile: (cwd: string, profileId: string) => Promise<RepoIdentity>
     githubSuggestion: (host: string) => Promise<GithubIdentitySuggestion>

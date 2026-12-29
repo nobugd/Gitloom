@@ -10,6 +10,7 @@ export function graphColumnWidth(lanes: number): number {
 
 const laneX = (lane: number): number => GRAPH_PADDING + lane * GRAPH_LANE_WIDTH
 const color = (index: number): string => `var(--graph-${index})`
+const UNPUSHED_COLOR = 'var(--color-warning-amber)'
 
 /**
  * One row of the graph. Edges are drawn in two bands around the node (see
@@ -49,12 +50,20 @@ function CommitGraphCell({
           : `M ${x1} ${mid} C ${x1} ${mid + mid * 0.75} ${x2} ${mid + mid * 0.25} ${x2} ${height}`
     }
     paths.push(
-      <path key={i} d={d} fill="none" stroke={color(edge.color)} strokeWidth={2} strokeLinecap="round" opacity={edge.part === 'full' ? 0.85 : 1} />
+      <path
+        key={i}
+        d={d}
+        fill="none"
+        stroke={edge.local ? UNPUSHED_COLOR : color(edge.color)}
+        strokeWidth={2}
+        strokeLinecap="round"
+        opacity={edge.part === 'full' ? 0.85 : 1}
+      />
     )
   })
 
   const cx = laneX(row.lane)
-  const nodeColor = color(row.color)
+  const nodeColor = localOnly ? UNPUSHED_COLOR : color(row.color)
 
   return (
     <svg width={width} height={height} className="block shrink-0 overflow-hidden" aria-hidden>

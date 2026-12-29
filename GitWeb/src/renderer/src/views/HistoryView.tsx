@@ -508,11 +508,12 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const graphMode = !query.trim() && !authorFilter && dateFilter.kind === 'all' && !logPath
   const graph = useMemo(() => {
     if (!graphMode) return null
-    const layout = computeGraphLayout(log)
+    const localOnly = computeLocalOnly(log)
+    const layout = computeGraphLayout(log, localOnly)
     return {
       rows: new Map(layout.rows.map((row) => [row.hash, row])),
       width: graphColumnWidth(Math.min(layout.maxLanes, MAX_GRAPH_LANES_SHOWN)),
-      localOnly: computeLocalOnly(log)
+      localOnly
     }
   }, [graphMode, log])
 

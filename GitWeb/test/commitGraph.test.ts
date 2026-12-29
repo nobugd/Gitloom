@@ -29,4 +29,19 @@ describe('computeGraphLayout', () => {
     expect(layout.rows.map((r) => r.lane)).toEqual([0, 1, 0, 1, 0])
     expect(layout.maxLanes).toBe(2)
   })
+
+  it('marks edges leaving unpushed commits as local until they meet a pushed parent', () => {
+    const layout = computeGraphLayout([c('u2', 'u1'), c('u1', 'p1'), c('p1', 'p0'), c('p0')], new Set(['u2', 'u1']))
+    const [u2, u1, p1, p0] = layout.rows
+    expect(u2.edges).toEqual([expect.objectContaining({ part: 'bottom', local: true })])
+    expect(u1.edges).toEqual([
+      expect.objectContaining({ part: 'top', local: true }),
+      expect.objectContaining({ part: 'bottom', local: true })
+    ])
+    expect(p1.edges).toEqual([
+      expect.objectContaining({ part: 'top', local: true }),
+      expect.objectContaining({ part: 'bottom', local: undefined })
+    ])
+    expect(p0.edges).toEqual([expect.objectContaining({ part: 'top', local: undefined })])
+  })
 })

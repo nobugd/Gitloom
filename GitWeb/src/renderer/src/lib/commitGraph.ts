@@ -17,6 +17,8 @@ export interface GraphEdge {
   to: number
   color: number
   part: 'top' | 'bottom' | 'full'
+  /** Connects an unpushed (local-only) commit to its parent. */
+  local?: boolean
 }
 
 export interface GraphRow {
@@ -37,9 +39,13 @@ export interface GraphLayout {
 
 export const GRAPH_COLORS = 8
 
-export function computeGraphLayout(commits: { hash: string; parents: string[] }[]): GraphLayout {
+export function computeGraphLayout(
+  commits: { hash: string; parents: string[] }[],
+  localOnly?: ReadonlySet<string>
+): GraphLayout {
   const lanes: (string | null)[] = []
   const laneColors: number[] = []
+  const laneLocal: boolean[] = []
   let nextColor = 0
   const rows: GraphRow[] = []
   let maxLanes = 0
@@ -52,6 +58,8 @@ export function computeGraphLayout(commits: { hash: string; parents: string[] }[
   for (const commit of commits) {
     const before = [...lanes]
     const beforeColors = [...laneColors]
+    const beforeLocal = [...laneLocal]
+    const isLocal = Boolean(localOnly?.has(commit.hash))
 
     let lane = lanes.indexOf(commit.hash)
     if (lane === -1) {
@@ -59,24 +67,30 @@ export function computeGraphLayout(commits: { hash: string; parents: string[] }[
       lane = freeLane()
       lanes[lane] = commit.hash
       laneColors[lane] = nextColor++ % GRAPH_COLORS
+      laneLocal[lane] = isLocal
     }
     const color = laneColors[lane]
 
     const edges: GraphEdge[] = []
     for (let j = 0; j < before.length; j++) {
       if (before[j] === null || before[j] === undefined) continue
-      if (before[j] === commit.hash) edges.push({ from: j, to: lane, color: beforeColors[j], part: 'top' })
-      else edges.push({ from: j, to: j, color: beforeColors[j], part: 'full' })
+      const edgeLocal = beforeLocal[j] || undefined
+      if (before[j] === commit.hash) edges.push({ from: j, to: lane, color: beforeColors[j], part: 'top', local: edgeLocal })
+      else edges.push({ from: j, to: j, color: beforeColors[j], part: 'full', local: edgeLocal })
     }
 
     // Every lane that waited for this commit ends here.
     for (let j = 0; j < lanes.length; j++) {
-      if (j !== lane && lanes[j] === commit.hash) lanes[j] = null
+      if (j !== lane && lanes[j] === commit.hash) {
+        lanes[j] = null
+        laneLocal[j] = false
+      }
     }
 
     const [first, ...others] = commit.parents
     lanes[lane] = first ?? null
-    if (first) edges.push({ from: lane, to: lane, color, part: 'bottom' })
+    laneLocal[lane] = first ? isLocal : false
+    if (first) edges.push({ from: lane, to: lane, color, part: 'bottom', local: isLocal || undefined })
 
     for (const parent of others) {
       let target = lanes.indexOf(parent)
@@ -84,13 +98,17 @@ export function computeGraphLayout(commits: { hash: string; parents: string[] }[
         target = freeLane()
         lanes[target] = parent
         laneColors[target] = nextColor++ % GRAPH_COLORS
+        laneLocal[target] = isLocal
+      } else if (isLocal) {
+        laneLocal[target] = true
       }
-      edges.push({ from: lane, to: target, color: laneColors[target], part: 'bottom' })
+      edges.push({ from: lane, to: target, color: laneColors[target], part: 'bottom', local: isLocal || undefined })
     }
 
     while (lanes.length > 0 && lanes[lanes.length - 1] === null) {
       lanes.pop()
       laneColors.pop()
+      laneLocal.pop()
     }
 
     const width = Math.max(lane + 1, ...edges.map((e) => Math.max(e.from, e.to) + 1))

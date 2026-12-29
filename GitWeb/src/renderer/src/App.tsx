@@ -17,6 +17,7 @@ import ChangesView from './views/ChangesView'
 import HistoryView from './views/HistoryView'
 import FileInsightPanel from './components/FileInsightPanel'
 import RebasePlannerDialog from './components/RebasePlannerDialog'
+import PushReviewSheet from './components/PushReviewSheet'
 import StashesView from './views/StashesView'
 import PullRequestsView from './views/PullRequestsView'
 import CollaboratorsView from './views/CollaboratorsView'
@@ -504,6 +505,7 @@ function App(): JSX.Element {
       </div>
 
       <RebasePlannerDialog />
+      <PushReviewSheet />
     </div>
   )
 }

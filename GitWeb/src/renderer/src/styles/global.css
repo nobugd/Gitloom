@@ -6332,3 +6332,68 @@
 }
 .wb-history-menu-item svg { color: var(--color-tertiary-text); flex-shrink: 0; }
 .wb-history-menu-item:disabled { opacity: .4; }
+
+/* Push Departure Sheet: top-anchored slide with luminous local->remote trajectory beam. */
+.push-sheet-backdrop {
+  animation: push-backdrop-in 180ms ease-out both;
+}
+.push-sheet {
+  animation: push-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.push-track-line {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-default-border) 95%, var(--color-primary-text)) 0 4px,
+    transparent 4px 8px
+  );
+  transition: background-color 240ms ease;
+}
+.push-sheet[data-phase='done'] .push-track-line {
+  background: color-mix(in srgb, var(--color-success-green) 65%, transparent);
+}
+.push-track-beam {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 38%;
+  height: 2px;
+  border-radius: 99px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, var(--color-command-blue), transparent);
+  animation: push-beam-glide 950ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.push-land-pop {
+  animation: push-land-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes push-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes push-sheet-in {
+  from { opacity: 0; transform: translateY(-16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes push-beam-glide {
+  0% { transform: translate(-40%, -50%); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(260%, -50%); opacity: 0; }
+}
+@keyframes push-land-pop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .push-sheet-backdrop,
+  .push-sheet,
+  .push-track-beam,
+  .push-land-pop {
+    animation: none;
+  }
+}

@@ -279,7 +279,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const logBranch = useRepoStore((s) => s.logBranch)
   const setLogBranch = useRepoStore((s) => s.setLogBranch)
   const updateBranch = useRepoStore((s) => s.updateBranch)
-  const pushBranch = useRepoStore((s) => s.pushBranch)
+  const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
   const t = useT().topBar
@@ -782,8 +782,12 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                       className={MENU_ITEM}
                       onClick={() => {
                         const name = rowMenu.branch.name
+                        const needsUpstream =
+                          status?.branch === name
+                            ? !status.upstream
+                            : !remoteBranches.some((r) => r.endsWith(`/${name}`))
                         setRowMenu(null)
-                        void pushBranch(name)
+                        openPushPreview(name, needsUpstream ? 'publish' : 'push')
                       }}
                     >
                       <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
@@ -1154,6 +1158,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const isBusy = useRepoStore((s) => s.isBusy)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
   const sync = useRepoStore((s) => s.sync)
+  const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const forcePushPrompt = useRepoStore((s) => s.forcePushPrompt)
   const forcePush = useRepoStore((s) => s.forcePush)
   const dismissForcePush = useRepoStore((s) => s.dismissForcePush)
@@ -1189,8 +1194,15 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   // Re-checked on click and when the dialog closes: an origin added outside
   // the app, or by a publish whose push failed, turns this into "Publish branch".
   async function onActivate(): Promise<void> {
-    if (needsRepository && !(await checkOrigin())) setPublishOpen(true)
-    else void sync()
+    if (needsRepository && !(await checkOrigin())) {
+      setPublishOpen(true)
+      return
+    }
+    if (status?.branch && (!status.upstream || status.ahead > 0)) {
+      openPushPreview(status.branch, !status.upstream ? 'publish' : status.behind > 0 ? 'sync' : 'push')
+      return
+    }
+    void sync()
   }
   function closePublish(): void {
     setPublishOpen(false)

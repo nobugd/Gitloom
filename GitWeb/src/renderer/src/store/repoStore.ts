@@ -72,6 +72,7 @@ interface RepoState {
   remoteBranches: string[]
   /** Set when a push was refused because already-pushed commits were rewritten locally. */
   forcePushPrompt: { branch: string } | null
+  pushPreview: { branch: string; mode: 'push' | 'publish' | 'sync' } | null
   /** A switch git refused because it would overwrite these local changes. */
   switchBlocked: { from: string; target: string; remote: boolean; files: string[] } | null
   /**
@@ -177,7 +178,9 @@ interface RepoState {
   setLogBranch: (branch: string | null) => Promise<void>
   setLogScope: (scope: 'branch' | 'all') => Promise<void>
   updateBranch: (name: string) => Promise<void>
-  pushBranch: (name: string) => Promise<void>
+  pushBranch: (name: string) => Promise<boolean>
+  openPushPreview: (branch: string, mode: 'push' | 'publish' | 'sync') => void
+  closePushPreview: () => void
   /**
    * Resolves true once the branch is checked out. When local changes block it,
    * `interactive` (the default) opens the stash-and-switch dialog; otherwise
@@ -221,7 +224,7 @@ interface RepoState {
    * as is: it can stop again on new conflicts. null when the call failed.
    */
   continueOperation: (skip?: boolean, api?: Window['api']) => Promise<GitResult | null>
-  sync: () => Promise<void>
+  sync: () => Promise<boolean>
   /** False when nothing was stashed, so the caller keeps the message. */
   pushStash: (message: string, paths?: string[]) => Promise<boolean>
   /** hash: the stash commit the user picked; refused if ref no longer names it. */
@@ -339,6 +342,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   branches: [],
   remoteBranches: [],
   forcePushPrompt: null,
+  pushPreview: null,
   switchBlocked: null,
   worktreeBlocked: null,
   branchStashHint: null,
@@ -530,7 +534,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const switching = get().currentRepoPath !== path
       set({
         ...(switching
-          ? { status: null, branches: [], remoteBranches: [], log: [], stashes: [], forcePushPrompt: null, commitDiffText: '' }
+          ? { status: null, branches: [], remoteBranches: [], log: [], stashes: [], forcePushPrompt: null, pushPreview: null, commitDiffText: '' }
           : {}),
         currentRepoPath: path,
         recentRepos: recentData.repos,
@@ -668,6 +672,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       branches: [],
       remoteBranches: [],
       forcePushPrompt: null,
+      pushPreview: null,
       switchBlocked: null,
       worktreeBlocked: null,
       branchStashHint: null,
@@ -1205,9 +1210,12 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
+  openPushPreview: (branch, mode) => set({ pushPreview: { branch, mode }, error: null }),
+  closePushPreview: () => set({ pushPreview: null }),
+
   pushBranch: async (name) => {
     const { currentRepoPath, status, remoteBranches } = get()
-    if (!currentRepoPath) return
+    if (!currentRepoPath) return false
     const generation = repoOpenGeneration
     const needsUpstream =
       status?.branch === name ? !status.upstream : !remoteBranches.some((r) => r.endsWith(`/${name}`))
@@ -1216,12 +1224,14 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       await window.api.git.push(currentRepoPath, name, needsUpstream)
       set({ lastFetchedAt: Date.now() })
       await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+      return true
     } catch (err) {
       if (isHistoryRewritten(err)) {
-        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: name } })
+        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: name }, pushPreview: null })
       } else {
         set({ error: describeError(err) })
       }
+      return false
     } finally {
       set({ isBusy: false })
     }
@@ -1470,7 +1480,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   sync: async () => {
     const { currentRepoPath, status } = get()
-    if (!currentRepoPath || !status) return
+    if (!currentRepoPath || !status) return false
     const generation = repoOpenGeneration
     set({ isBusy: true, error: null })
     try {
@@ -1489,6 +1499,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         }
         if (hasConflicts) {
           set({ error: getT().stores.pullConflicts })
+          return false
         }
       } else if (status.ahead > 0) {
         await window.api.git.push(currentRepoPath, status.branch ?? '', false)
@@ -1498,11 +1509,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // Every branch above talked to the remote (push fetches first).
       set({ lastFetchedAt: Date.now() })
       await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+      return true
     } catch (err) {
       if (isHistoryRewritten(err) && status.branch) {
-        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: status.branch } })
+        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: status.branch }, pushPreview: null })
       }
       else set({ error: describeError(err) })
+      return false
     } finally {
       set({ isBusy: false })
     }

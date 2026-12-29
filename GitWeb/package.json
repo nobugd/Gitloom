@@ -25,6 +25,7 @@
     "release:major": "node scripts/tag-release.mjs major"
   },
   "dependencies": {
+    "@meowsora/bloub-core": "3.0.1",
     "@radix-ui/react-dropdown-menu": "^2.3.3",
     "@tauri-apps/api": "^2.13.0",
     "cmdk": "^1.1.1",

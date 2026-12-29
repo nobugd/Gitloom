@@ -12,6 +12,7 @@ fn constants() -> Vec<(&'static str, &'static str, Value)> {
     vec![
         ("DEFAULT_APP_SETTINGS", ": AppSettings", settings::default_app_settings()),
         ("GITIN_LOOKS", " as const", serde_json::json!(settings::GITIN_LOOKS)),
+        ("GITIN_MATERIALS", " as const", serde_json::json!(settings::GITIN_MATERIALS)),
         ("MAX_CLONE_BASE_FOLDERS", "", num(settings::MAX_CLONE_BASE_FOLDERS as i64)),
         ("MAX_PROTECTED_BRANCHES", "", num(settings::MAX_PROTECTED_BRANCHES as i64)),
         ("DEFAULT_COMMIT_MAX_LENGTH", "", num(settings::DEFAULT_COMMIT_MAX_LENGTH)),

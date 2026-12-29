@@ -7,6 +7,7 @@ import { DEFAULT_APP_SETTINGS, type GitinLook } from '../../../shared/settings'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
 import { gitinReaction, type GitinReaction } from '../lib/gitinReactions'
+import BloubFace, { bloubShape } from './BloubFace'
 
 /**
  * Gitin (said "guitin") is the assistant's face: a dark glass orb with two lit
@@ -202,16 +203,18 @@ interface FaceProps {
   happy?: boolean
   /** Look and colour to show instead of the ones in the settings (their previews). */
   look?: GitinLook
+  theme?: 'dark' | 'light'
   color?: string | null
 }
 
 /** Gitin's face. Styles in global.css (.gitin). */
-export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live = false, happy = false, look, color }: FaceProps): JSX.Element {
+export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live = false, happy = false, look, color, theme }: FaceProps): JSX.Element {
   const ref = useRef<HTMLSpanElement>(null)
   const savedLook = useAppSettingsStore((s) => s.settings?.gitinLook ?? DEFAULT_APP_SETTINGS.gitinLook)
   const savedColor = useAppSettingsStore((s) => s.settings?.gitinColor ?? null)
   const body = useAppSettingsStore((s) => s.settings?.gitinBodyColor ?? null)
   const tone = color === undefined ? savedColor : color
+  const shape = bloubShape(look ?? savedLook)
   const waking = useGitin((s) => live && s.waking)
   const cheering = useGitin((s) => live && s.cheering)
   // Read by the gesture timers, which outlive renders.
@@ -320,7 +323,8 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
 
   useEffect(() => {
     const face = ref.current
-    if (!gaze || !face || prefersReducedMotion()) return
+    // Bloub 的视线跟随由播放器处理，经典造型才需要全局指针监听。
+    if (shape || !gaze || !face || prefersReducedMotion()) return
     let frame = 0
     let x = 0
     let y = 0
@@ -375,13 +379,14 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [gaze])
+  }, [gaze, shape])
 
   return (
     <span
       ref={ref}
       className="gitin"
       data-look={look ?? savedLook}
+      data-bloub={shape?.id}
       data-body={body ? '' : undefined}
       data-mood={mood}
       data-waking={waking || undefined}
@@ -399,11 +404,26 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
       aria-hidden
     >
       <span className="gitin-aura" />
-      <span className="gitin-shine" />
-      <span className="gitin-eyes">
-        <span className="gitin-eye" />
-        <span className="gitin-eye" />
-      </span>
+      {shape ? (
+        <BloubFace
+          shape={shape}
+          mood={mood}
+          happy={happy || cheering || waking}
+          size={size}
+          preview={look !== undefined}
+          theme={theme}
+          body={body}
+          tone={tone}
+        />
+      ) : (
+        <>
+          <span className="gitin-shine" />
+          <span className="gitin-eyes">
+            <span className="gitin-eye" />
+            <span className="gitin-eye" />
+          </span>
+        </>
+      )}
       {/* Floating around it in some gestures: a hummed tune, a surprise, a sweat drop, pride, praise. Gitin itself has only its eyes. */}
       <span className="gitin-note">♪</span>
       <span className="gitin-alert">!</span>

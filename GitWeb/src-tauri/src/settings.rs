@@ -18,7 +18,12 @@ use crate::ipc::{blocking, json, Args};
 const FILE_NAME: &str = "settings.json";
 const AI_FILE_NAME: &str = "ai-settings.json";
 
-pub const GITIN_LOOKS: [&str; 3] = ["glass", "pearl", "white"];
+// 保留旧版造型的存储值。Bloub 直接使用官方标识，切换语言不影响已保存的选择。
+pub const GITIN_LOOKS: [&str; 17] = [
+    "glass", "pearl", "white", "circle", "triangle", "diamond", "squircle", "capsule", "hexagon",
+    "pebble", "cloud", "droplet", "ghost", "spark", "pentagon", "octopus", "flower",
+];
+pub const GITIN_MATERIALS: [&str; 4] = ["flat", "plush", "sticker", "matrix"];
 pub const MAX_CLONE_BASE_FOLDERS: usize = 10;
 pub const MAX_PROTECTED_BRANCHES: usize = 30;
 pub const DEFAULT_COMMIT_MAX_LENGTH: i64 = 100;
@@ -46,6 +51,7 @@ pub fn default_app_settings() -> Value {
         "aiProtectedBranches": [],
         "aiConfirmDanger": false,
         "gitinLook": "pearl",
+        "gitinMaterial": "flat",
         "gitinColor": null,
         "gitinBodyColor": null,
         "welcomePending": false
@@ -147,6 +153,7 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
     out.insert("aiProtectedBranches".into(), json!(sanitize_branch_list(stored.get("aiProtectedBranches").unwrap_or(&Value::Null))));
     out.insert("aiConfirmDanger".into(), pick_bool("aiConfirmDanger"));
     out.insert("gitinLook".into(), pick_one_of("gitinLook", &GITIN_LOOKS));
+    out.insert("gitinMaterial".into(), pick_one_of("gitinMaterial", &GITIN_MATERIALS));
     out.insert("gitinColor".into(), sanitize_hex_color(stored.get("gitinColor").unwrap_or(&Value::Null)));
     out.insert("gitinBodyColor".into(), sanitize_hex_color(stored.get("gitinBodyColor").unwrap_or(&Value::Null)));
     out.insert("welcomePending".into(), json!(stored.get("welcomePending") == Some(&Value::Bool(true))));
@@ -439,6 +446,23 @@ mod tests {
     fn a_missing_file_reads_as_the_defaults() {
         let dir = TempDir::new("settings-defaults");
         assert_eq!(Value::Object(get_settings(&dir.0)), default_app_settings());
+    }
+
+    #[test]
+    fn gitin_preserves_legacy_looks_and_validates_bloub_preferences() {
+        let dir = TempDir::new("gitin-looks");
+        let legacy = normalize_settings(json!({"gitinLook": "glass"}));
+        assert_eq!(legacy["gitinLook"], "glass");
+        assert_eq!(legacy["gitinMaterial"], "flat");
+        for look in GITIN_LOOKS {
+            set_app_settings(&dir.0, object(json!({"gitinLook": look, "gitinMaterial": "plush"}))).unwrap();
+            let saved = get_settings(&dir.0);
+            assert_eq!(saved["gitinLook"], look);
+            assert_eq!(saved["gitinMaterial"], "plush");
+        }
+        let invalid = normalize_settings(json!({"gitinLook": "other", "gitinMaterial": 1}));
+        assert_eq!(invalid["gitinLook"], "pearl");
+        assert_eq!(invalid["gitinMaterial"], "flat");
     }
 
     #[test]

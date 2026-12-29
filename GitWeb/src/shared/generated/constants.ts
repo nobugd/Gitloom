@@ -20,6 +20,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "aiProtectedBranches": [],
   "aiConfirmDanger": false,
   "gitinLook": "pearl",
+  "gitinMaterial": "flat",
   "gitinColor": null,
   "gitinBodyColor": null,
   "welcomePending": false
@@ -28,7 +29,28 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 export const GITIN_LOOKS = [
   "glass",
   "pearl",
-  "white"
+  "white",
+  "circle",
+  "triangle",
+  "diamond",
+  "squircle",
+  "capsule",
+  "hexagon",
+  "pebble",
+  "cloud",
+  "droplet",
+  "ghost",
+  "spark",
+  "pentagon",
+  "octopus",
+  "flower"
+] as const
+
+export const GITIN_MATERIALS = [
+  "flat",
+  "plush",
+  "sticker",
+  "matrix"
 ] as const
 
 export const MAX_CLONE_BASE_FOLDERS = 10

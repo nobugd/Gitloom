@@ -2397,6 +2397,13 @@
     mask: radial-gradient(closest-side, #000 calc(100% - var(--feather, 1px)), transparent 100%);
     pointer-events: none;
   }
+  /* 保留 Gitin 的动作和状态提示，隐藏会遮住不规则轮廓的圆形底板。 */
+  .gitin[data-bloub] {
+    box-shadow: none;
+  }
+  .gitin[data-bloub]::before {
+    content: none;
+  }
   /* Pearl and white: a white gel body, lit from above by a wide reflection, with
      Gitin's colour glowing up from inside and a darker rim to round it off. */
   .gitin:is([data-look='pearl'], [data-look='white']) {

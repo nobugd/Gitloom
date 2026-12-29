@@ -46,6 +46,7 @@ import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import DiffViewer from '../components/DiffViewer'
+import { isOverlayActive } from '../lib/useFocusTrap'
 import ConflictResolver from '../components/ConflictResolver'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ProtectedBranchDialog from '../components/ProtectedBranchDialog'
@@ -524,6 +525,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const undoLastCommit = useRepoStore((s) => s.undoLastCommit)
   const amendCommit = useRepoStore((s) => s.amendCommit)
   const applyHunk = useRepoStore((s) => s.applyHunk)
+  // store 已向错误栏报告失败，事件回调只负责消费拒绝。
+  function applySelectedHunk(index: number, action: 'stage' | 'unstage' | 'discard'): void {
+    if (selectedFile) void applyHunk(selectedFile.path, index, action).catch(() => undefined)
+  }
   const isHunkBusy = useRepoStore((s) => s.isHunkBusy)
   const log = useRepoStore((s) => s.log)
   const abortMerge = useRepoStore((s) => s.abortMerge)
@@ -1369,14 +1374,15 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
   const shortcutsBlocked = Boolean(workbench?.collapsed || workbench?.leftOverride)
 
-  useEffect(() => {
+  useEffect(function bindChangeShortcuts() {
     if (shortcutsBlocked) return
     function onGlobalKey(e: KeyboardEvent): void {
-      if (confirm) return
+      if (confirm || e.defaultPrevented || e.isComposing || isOverlayActive()) return
+      const key = e.key.toLowerCase()
       const target = e.target as HTMLElement | null
       const typing =
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      if (key === 'enter' && (e.ctrlKey || e.metaKey)) {
         // Typing elsewhere (the docked AI chat, a dialog) must not commit:
         // Ctrl+Enter there means "send", and the summary may already be filled.
         if (typing && !(target && commitPanelRef.current?.contains(target))) return
@@ -1385,12 +1391,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         return
       }
       if (typing) return
-      if (e.key === 's' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      if (key === 's' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
         e.preventDefault()
         void handleStageAll()
         return
       }
-      if (e.key === 'u' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      if (key === 'u' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
         e.preventDefault()
         void handleUnstageAll()
       }
@@ -2241,9 +2247,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               raw={selectedIsUntracked}
               hunkMode={hunkMode}
               hunkActionsDisabled={isHunkBusy}
-              onStageHunk={(index) => selectedFile && void applyHunk(selectedFile.path, index, 'stage')}
-              onUnstageHunk={(index) => selectedFile && void applyHunk(selectedFile.path, index, 'unstage')}
-              onDiscardHunk={(index) => selectedFile && void applyHunk(selectedFile.path, index, 'discard')}
+              onStageHunk={(index) => applySelectedHunk(index, 'stage')}
+              onUnstageHunk={(index) => applySelectedHunk(index, 'unstage')}
+              onDiscardHunk={(index) => applySelectedHunk(index, 'discard')}
             />
           )}
         </div>

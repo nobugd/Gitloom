@@ -97,7 +97,12 @@ function WholeFileConflict({ path, text }: { path: string; text: string | null }
   )
 }
 
-function ConflictResolver({ path, content }: ConflictResolverProps): JSX.Element {
+function ConflictResolver(props: ConflictResolverProps): JSX.Element {
+  // 块编号仅在同一份内容中有效，刷新时同步丢弃旧选择，避免保存到同编号的新冲突。
+  return <ConflictEditor key={props.path + '\0' + props.content} {...props} />
+}
+
+function ConflictEditor({ path, content }: ConflictResolverProps): JSX.Element {
   const resolveConflict = useRepoStore((s) => s.resolveConflict)
   const isBusy = useRepoStore((s) => s.isBusy)
   const t = useT().ui

@@ -123,6 +123,13 @@ export function pullRequestForBranch(
 }
 let selectPullRequestGeneration = 0
 
+// 不同仓库可以有相同的 PR 编号，写入和刷新都必须属于发起时的选择。
+function commentStillCurrent(): () => boolean {
+  const remote = detectRemoteGeneration
+  const selection = selectPullRequestGeneration
+  return () => remote === detectRemoteGeneration && selection === selectPullRequestGeneration
+}
+
 // The screen shows the files of the head it was opened with: commits pushed
 // since would be approved or merged unseen. Loads them and lets the user look.
 async function reloadMovedHead(
@@ -375,13 +382,14 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
 
   clearPullRequestDetail: () => {
     selectPullRequestGeneration++
-    set({ detail: null })
+    set({ detail: null, isBusy: false })
   },
 
   addComment: async (body: string) => {
     const { remote, user, detail } = get()
     if (!remote || !user || !detail) return false
     let published = false
+    const currentRequest = commentStillCurrent()
     set({ isBusy: true, error: null })
     try {
       const created = await window.api.github.addPullRequestComment(
@@ -391,6 +399,7 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
         detail.pr.number,
         body
       )
+      if (!currentRequest()) return false
       published = true
       const listed = await window.api.github.listPullRequestComments(
         remote.host,
@@ -402,23 +411,25 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
       // new comment visible even when the refetch does not include it yet.
       const comments = listed.some((c) => c.id === created.id) ? listed : [...listed, created]
       const current = get().detail
-      if (current?.pr.number === detail.pr.number) set({ detail: { ...current, comments } })
+      if (currentRequest() && current?.pr.number === detail.pr.number) set({ detail: { ...current, comments } })
     } catch (err) {
-      set({ error: describeError(err) })
+      if (currentRequest()) set({ error: describeError(err) })
     } finally {
-      set({ isBusy: false })
+      if (currentRequest()) set({ isBusy: false })
     }
-    return published
+    return currentRequest() && published
   },
 
   addLineComment: async (path: string, line: number, body: string) => {
     const { remote, user, detail } = get()
     if (!remote || !user || !detail) return
+    const currentRequest = commentStillCurrent()
     set({ isBusy: true, error: null })
     try {
       const pr = detail.pr.headSha
         ? detail.pr
         : await window.api.github.getPullRequest(remote.host, remote.owner, remote.repo, detail.pr.number)
+      if (!currentRequest()) return
       const created = await window.api.github.addPullRequestReviewComment(
         remote.host,
         remote.owner,
@@ -429,6 +440,7 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
         path,
         line
       )
+      if (!currentRequest()) return
       const listed = await window.api.github.listPullRequestComments(
         remote.host,
         remote.owner,
@@ -437,13 +449,13 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
       )
       const comments = listed.some((c) => c.id === created.id) ? listed : [...listed, created]
       const current = get().detail
-      if (current?.pr.number === detail.pr.number) {
+      if (currentRequest() && current?.pr.number === detail.pr.number) {
         set({ detail: { ...current, pr: { ...current.pr, ...pr }, comments } })
       }
     } catch (err) {
-      set({ error: describeError(err) })
+      if (currentRequest()) set({ error: describeError(err) })
     } finally {
-      set({ isBusy: false })
+      if (currentRequest()) set({ isBusy: false })
     }
   },
 

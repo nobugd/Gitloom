@@ -188,7 +188,7 @@ export interface Api {
     fetch: (cwd: string) => Promise<void>
     fetchDryRun: (cwd: string) => Promise<GitResult>
     pull: (cwd: string) => Promise<GitResult>
-    push: (cwd: string, branch: string, setUpstream: boolean) => Promise<void>
+    push: (cwd: string, branch: string, setUpstream: boolean, expectedHead?: string, expectedRemoteUrl?: string) => Promise<void>
     forcePush: (cwd: string) => Promise<void>
     stashPatch: (cwd: string, ref: string) => Promise<string>
     revertCommit: (hash: string, cwd: string) => Promise<GitResult>

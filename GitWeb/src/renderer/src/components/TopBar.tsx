@@ -46,7 +46,7 @@ import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
 import { useRepoStore, type ViewName } from '../store/repoStore'
-import { destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
+import { activatePushOrSync, destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
 import { hostingMessages } from '../lib/projectHostingMessages'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { usePullRequestStore } from '../store/pullRequestStore'
@@ -1192,8 +1192,6 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const status = useRepoStore((s) => s.status)
   const isBusy = useRepoStore((s) => s.isBusy)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
-  const sync = useRepoStore((s) => s.sync)
-  const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const forcePushPrompt = useRepoStore((s) => s.forcePushPrompt)
   const forcePush = useRepoStore((s) => s.forcePush)
   const dismissForcePush = useRepoStore((s) => s.dismissForcePush)
@@ -1202,7 +1200,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const tp = useT().publish
   const [publishOpen, setPublishOpen] = useState(false)
   const project = useProjectHosting()
-  const needsRepository = !!status && !status.upstream && !!project.path && !project.hasOrigin
+  const needsRepository = !!status && !!project.path && !project.hasOrigin
   // "Create and publish" from the start screen lands here with the repo open.
   const publishPrompt = useRepoStore((s) => s.publishPrompt)
   const clearPublishPrompt = useRepoStore((s) => s.clearPublishPrompt)
@@ -1212,25 +1210,6 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
     // oxlint-disable-next-line react/set-state-in-effect -- opens the publish dialog the start screen asked for, then clears the request
     setPublishOpen(true)
   }, [publishPrompt, currentRepoPath, clearPublishPrompt])
-  // Re-checked on click and when the dialog closes: an origin added outside
-  // the app, or by a publish whose push failed, turns this into "Publish branch".
-  async function onActivate(): Promise<void> {
-    if (needsRepository && currentRepoPath) {
-      const found = await refreshProject(currentRepoPath)
-      if (found === undefined || useRepoStore.getState().currentRepoPath !== currentRepoPath) return
-      if (found) {
-        if (status?.branch) openPushPreview(status.branch, 'publish')
-        return
-      }
-      setPublishOpen(true)
-      return
-    }
-    if (status?.branch && (!status.upstream || status.ahead > 0)) {
-      openPushPreview(status.branch, !status.upstream ? 'publish' : status.behind > 0 ? 'sync' : 'push')
-      return
-    }
-    void sync()
-  }
   function closePublish(): void {
     setPublishOpen(false)
     void refreshProject(currentRepoPath)
@@ -1294,7 +1273,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
           type="button"
           className="nl-sync-card flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left disabled:opacity-40"
           data-tone={tone}
-          onClick={() => void onActivate()}
+          onClick={() => void activatePushOrSync()}
           disabled={isBusy}
           title={`${label} — ${subtitle}`}
         >
@@ -1316,7 +1295,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
       <button
         type="button"
         className="flex h-full w-7 items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
-        onClick={() => void onActivate()}
+        onClick={() => void activatePushOrSync()}
         disabled={isBusy}
         title={`${label} — ${subtitle}`}
         aria-label={`${label}. ${subtitle}`}
@@ -1331,7 +1310,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
     <>
     {forcePushDialog}
     <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
-    <button type="button" className={`${STATUS_TRIGGER} sync-trigger`} data-tone={tone} onClick={() => void onActivate()} disabled={isBusy}>
+    <button type="button" className={`${STATUS_TRIGGER} sync-trigger`} data-tone={tone} onClick={() => void activatePushOrSync()} disabled={isBusy}>
       {icon}
       <span className="flex flex-col items-start gap-0.5 leading-tight">
         <span className="text-body font-medium text-primary-text">{label}</span>

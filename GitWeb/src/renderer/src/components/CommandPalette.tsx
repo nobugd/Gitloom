@@ -1,3 +1,6 @@
+import { useRef } from 'react'
+import { useFocusTrap } from '../lib/useFocusTrap'
+import { activatePushOrSync } from '../store/projectHostingStore'
 import { createPortal } from 'react-dom'
 import { Command } from 'cmdk'
 import { AnimatePresence, m } from 'motion/react'
@@ -53,8 +56,9 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
   const leaveView = useRepoStore((s) => s.leaveView)
   const openRepository = useRepoStore((s) => s.openRepository)
   const switchBranch = useRepoStore((s) => s.switchBranch)
-  const openPushPreview = useRepoStore((s) => s.openPushPreview)
-  const sync = useRepoStore((s) => s.sync)
+  const panel = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  useFocusTrap(panel, open, { onEscape: close, initialFocusRef: input })
   const refreshStatus = useRepoStore((s) => s.refreshStatus)
   const refreshBranches = useRepoStore((s) => s.refreshBranches)
   const refreshLog = useRepoStore((s) => s.refreshLog)
@@ -73,15 +77,6 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
   function run(action: () => void): void {
     close()
     action()
-  }
-
-  function handlePushOrSync(): void {
-    if (!status?.branch) return
-    if (!status.upstream || status.ahead > 0) {
-      openPushPreview(status.branch, !status.upstream ? 'publish' : status.behind > 0 ? 'sync' : 'push')
-    } else {
-      void sync()
-    }
   }
 
   const views: { id: ViewName; label: string; icon: typeof FileDiff }[] = [
@@ -107,6 +102,10 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
         >
           <m.div
             key="cmdk-dialog"
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.trigger}
             initial={{ opacity: 0, y: -12, scale: 0.975 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
@@ -117,6 +116,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
               <div className="flex items-center gap-2.5 border-b border-default-border px-3.5 py-2.5">
                 <Search size={15} className="shrink-0 text-tertiary-text" aria-hidden />
                 <Command.Input
+                  ref={input}
                   placeholder={t.placeholder}
                   className="w-full bg-transparent text-[13.5px] text-primary-text outline-none placeholder:text-tertiary-text"
                 />
@@ -134,7 +134,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                   {currentRepoPath && status?.branch && (
                     <Command.Item
                       value={`${t.pushOrSync} push sync publish ${status.branch}`}
-                      onSelect={() => run(handlePushOrSync)}
+                      onSelect={() => run(activatePushOrSync)}
                       className="cmdk-item"
                     >
                       <UploadCloud size={14} className="shrink-0 text-command-blue" aria-hidden />

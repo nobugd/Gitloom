@@ -1,5 +1,5 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight, Info, Loader2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Image as ImageIcon, Info, Loader2 } from 'lucide-react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -9,6 +9,34 @@ import { useAiUi } from '../lib/useAiUi'
 import { useAiStore } from '../store/aiStore'
 import { gitinIconUrl, rehypeGitinIcons } from '../lib/gitinIcons'
 import type { GitinIconCode } from '../../../shared/gitinIcons'
+
+// 只自动访问 GitHub 的图片来源。按完整 URL 重置授权，避免同位置的新图片继承点击。
+function PullRequestImage({ src, alt }: { src: string; alt?: string }): JSX.Element {
+  const [loaded, setLoaded] = useState(false)
+  if (!URL.canParse(src)) return <span>{alt}</span>
+  const url = new URL(src)
+  if (url.protocol !== 'https:' || url.username || url.password) return <span>{alt}</span>
+  const trusted = [
+    'avatars.githubusercontent.com', 'user-images.githubusercontent.com',
+    'camo.githubusercontent.com', 'private-user-images.githubusercontent.com'
+  ].includes(url.host) || (url.host === 'github.com' && url.pathname.startsWith('/user-attachments/'))
+  if (trusted || loaded) return <img src={url.href} alt={alt ?? ''} referrerPolicy="no-referrer" />
+  return (
+    <button
+      type="button"
+      className="btn-ghost gap-1 text-caption"
+      onClick={(event) => {
+        // 图片可能包在链接里，加载图片时不要同时打开外部页面。
+        event.preventDefault()
+        event.stopPropagation()
+        setLoaded(true)
+      }}
+    >
+      <ImageIcon size={14} aria-hidden />
+      {alt && `${alt} · `}{url.hostname}
+    </button>
+  )
+}
 
 function isSafeHref(href: string | undefined): boolean {
   if (!href) return false
@@ -119,7 +147,10 @@ function markdownComponents(
     // Loading an image tells its server about it: text the AI wrote (or was
     // talked into writing) could carry the repository's content out in the URL.
     ...(images
-      ? {}
+      ? {
+          img: ({ src, alt }) =>
+            typeof src === 'string' ? <PullRequestImage key={src} src={src} alt={alt} /> : <span>{alt}</span>
+        }
       : {
           img: ({ src, alt }) =>
             typeof src === 'string' && isSafeHref(src) ? (

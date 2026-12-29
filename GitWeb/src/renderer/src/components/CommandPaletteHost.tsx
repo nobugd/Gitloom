@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { isOverlayActive } from '../lib/useFocusTrap'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
 const OPEN_EVENT = 'gitloom:open-command-palette'
@@ -14,12 +15,10 @@ export default function CommandPaletteHost(): JSX.Element | null {
   useEffect(() => {
     const onOpen = (): void => setOpen(true)
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.isComposing || isOverlayActive()) return
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setOpen((v) => !v)
-      } else if (e.key === 'Escape' && open) {
-        e.preventDefault()
-        setOpen(false)
       }
     }
     window.addEventListener(OPEN_EVENT, onOpen)
@@ -28,7 +27,7 @@ export default function CommandPaletteHost(): JSX.Element | null {
       window.removeEventListener(OPEN_EVENT, onOpen)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [])
 
   if (open === null) return null
   return (

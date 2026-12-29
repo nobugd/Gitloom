@@ -585,7 +585,7 @@ pub async fn pull(ctx: &Ctx, cwd: &Path) -> AppResult<GitResult> {
 // resolving it can cost a network round-trip, so successful answers are kept
 // for the life of the process (failures are not, so a repository checked while
 // offline can still resolve later).
-static DEFAULT_BRANCHES: Cache<String> = LazyLock::new(Default::default);
+static DEFAULT_BRANCHES: Cache<(Option<String>, String)> = LazyLock::new(Default::default);
 
 pub(super) async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
     let value = if let Some(value) = fast::resolve_git_dirs(cwd).and_then(|d| d.origin_head()) {
@@ -610,19 +610,23 @@ pub(super) async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
 /// asking the remote, then to probing the conventional names.
 pub async fn resolve_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<Option<String>> {
     let key = queue_key(cwd);
+    let (url, mut name) = tokio::try_join!(get_remote_url_for_polling(cwd), read_origin_head(cwd))?;
     let cached = locked(&DEFAULT_BRANCHES).get(&key).cloned();
-    if let Some(cached) = cached {
-        if ref_exists(cwd, &format!("refs/remotes/origin/{cached}")).await? {
-            return Ok(Some(cached));
+    // set-url 会保留旧的 origin/HEAD 和跟踪引用，必须先向新远端确认。
+    let changed = cached.as_ref().is_some_and(|(old, _)| old != &url);
+    if changed {
+        name = None;
+    } else if name.is_none() {
+        if let Some((_, cached)) = cached {
+            if ref_exists(cwd, &format!("refs/remotes/origin/{cached}")).await? {
+                return Ok(Some(cached));
+            }
         }
     }
-
-    let mut name = read_origin_head(cwd).await?;
     if name.is_none() {
-        // Asks the remote and writes refs/remotes/origin/HEAD, so at most one
-        // network round-trip per repository per process.
         let env = origin_auth_env(ctx, cwd).await?;
-        run(&["remote", "set-head", "origin", "--auto"], cwd, GitOptions::env(env)).await?;
+        let result = run(&["remote", "set-head", "origin", "--auto"], cwd, GitOptions::env(env)).await?;
+        if changed && !result.ok() { return Ok(None); }
         name = read_origin_head(cwd).await?;
     }
     if name.is_none() {
@@ -634,7 +638,7 @@ pub async fn resolve_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<Option<S
         }
     }
     if let Some(name) = &name {
-        locked(&DEFAULT_BRANCHES).insert(key, name.clone());
+        locked(&DEFAULT_BRANCHES).insert(key, (url, name.clone()));
     }
     Ok(name)
 }
@@ -700,7 +704,7 @@ pub(super) async fn compare_with_default(cwd: &Path, current_branch: Option<&str
                 refs.push(r);
             }
         }
-        let found = if let Some(ids) = fast::resolve_git_dirs(cwd).and_then(|d| d.ids(&refs)) {
+        let found = if let Some(ids) = fast::resolve_refs_only(cwd).and_then(|d| d.ids(&refs)) {
             Some(ids)
         } else {
             let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
@@ -742,7 +746,9 @@ pub(super) async fn compare_with_default(cwd: &Path, current_branch: Option<&str
             }
         })?;
         let result = DefaultComparison { vs_head, has_local_default: local.is_some(), vs_local_default };
-        locked(&COMPARISONS).insert(cache_key, (fingerprint.clone(), result));
+        if vs_head.is_some() {
+            locked(&COMPARISONS).insert(cache_key, (fingerprint.clone(), result));
+        }
         return Ok(result);
     }
 
@@ -850,6 +856,12 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
             };
             return Ok(answer);
         }
+        // fetch 会移动上游引用，原先的分支计数已经过期。
+        let updated = super::repo::get_status(cwd).await?;
+        answer.branch = updated.branch;
+        answer.ahead = updated.ahead;
+        answer.behind = updated.behind;
+        answer.local_changes = updated.entries.len();
     }
 
     let Some(default_branch) = resolve_default_branch(ctx, cwd).await? else {
@@ -862,7 +874,12 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
     let local_ref = format!("refs/heads/{default_branch}");
     let comparison = compare_with_default(cwd, answer.branch.as_deref(), &local_ref, &remote_ref).await?;
 
-    let behind_default = comparison.vs_head.map_or(0, |c| c.behind);
+    let Some(Counts { ahead, behind: behind_default }) = comparison.vs_head else {
+        answer.state = "failed";
+        answer.message = json!(msg!("git.compareFailed", default_branch));
+        answer.default_branch = Some(default_branch);
+        return Ok(answer);
+    };
     let local_default_behind = comparison.vs_local_default.map_or(0, |c| c.behind);
     let local_default_ahead = comparison.vs_local_default.map_or(0, |c| c.ahead);
     let diverged = local_default_behind > 0 && local_default_ahead > 0;
@@ -887,7 +904,7 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
     };
     answer.default_branch = Some(default_branch);
     answer.behind_default = behind_default;
-    answer.ahead_of_default = comparison.vs_head.map_or(0, |c| c.ahead);
+    answer.ahead_of_default = ahead;
     answer.has_local_default = comparison.has_local_default;
     answer.local_default_behind = local_default_behind;
     answer.local_default_ahead = local_default_ahead;
@@ -1435,7 +1452,7 @@ pub async fn update_to_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<RepoUp
         if !status.entries.is_empty() {
             return Ok(update_result("skippedDirty", json!(msg!("git.uncommittedChanges", status.entries.len())), 0));
         }
-        let result = run_pull(&["pull", "--ff-only"], cwd, &env).await?;
+        let result = run_pull(&["pull", "--ff-only", "origin", &default_branch], cwd, &env).await?;
         if !result.ok() {
             return Ok(update_result("failed", first_error_line(&result.stderr, msg!("git.pullFfOnlyFailed")), 0));
         }
@@ -1519,6 +1536,39 @@ async fn integrate_upstream_if_behind(cwd: &Path, env: &HashMap<String, String>)
     let _ = run(&["rebase", "--abort"], cwd, GitOptions::default()).await;
     let stderr = rebase.stderr.trim();
     bail!(if stderr.is_empty() { AppError::from(msg!("git.divergedRebaseFailed")) } else { AppError::raw(stderr) })
+}
+
+// 审核后的推送只允许发送指定对象。认证可能读取仓库配置，必须在进入队列前完成。
+async fn push_branch_checked(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool, head: &str, url: Option<&str>) -> AppResult<()> {
+    if !fast::is_full_sha(head) || branch.starts_with('-') { bail!(msg!("git.pushTargetChanged")); }
+    let env = origin_auth_env(ctx, cwd).await?;
+    let _turn = lock(cwd).await;
+    let remote = exec(&["remote", "get-url", "origin"], cwd, GitOptions::default()).await?;
+    if !remote.ok() || url.is_some_and(|expected| remote.stdout.trim() != expected) {
+        bail!(msg!("git.pushTargetChanged"));
+    }
+    // pushurl 和 URL 重写可能让实际推送目的地不同于审核时的地址。
+    if let Some(expected) = url {
+        let push = exec(&["remote", "get-url", "--push", "--all", "origin"], cwd, GitOptions::default()).await?;
+        if !push.ok() || push.stdout.trim() != expected { bail!(msg!("git.pushTargetChanged")); }
+    }
+    let target = if branch.is_empty() {
+        let current = exec(&["symbolic-ref", "--quiet", "HEAD"], cwd, GitOptions::default()).await?;
+        if !current.ok() || !current.stdout.starts_with("refs/heads/") { bail!(msg!("git.pushTargetChanged")); }
+        current.stdout.trim().to_owned()
+    } else {
+        format!("refs/heads/{branch}")
+    };
+    let local = exec(&["show-ref", "--verify", "--hash", &target], cwd, GitOptions::default()).await?;
+    if !local.ok() || local.stdout.trim() != head { bail!(msg!("git.pushTargetChanged")); }
+
+    // 锁内只用 exec，避免重复排队。远端拒绝时直接返回，不自动变基或重试。
+    let refspec = format!("{head}:{target}");
+    let mut args = vec!["push"];
+    if set_upstream { args.push("-u"); }
+    args.extend(["origin", &refspec]);
+    check(exec(&args, cwd, GitOptions::env(env)).await?, &args)?;
+    Ok(())
 }
 
 pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool) -> AppResult<()> {
@@ -2180,7 +2230,16 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:push" => {
             let branch: Option<String> = args.get(1)?;
             let set_upstream: Option<bool> = args.get(2)?;
-            json(push_branch(ctx, &cwd_arg(args, 0)?, &branch.unwrap_or_default(), set_upstream.unwrap_or(false)).await?)?
+            let expected_head: Option<String> = args.get(3)?;
+            let expected_remote_url: Option<String> = args.get(4)?;
+            let cwd = cwd_arg(args, 0)?;
+            let branch = branch.unwrap_or_default();
+            let upstream = set_upstream.unwrap_or(false);
+            match expected_head {
+                Some(head) => push_branch_checked(ctx, &cwd, &branch, upstream, &head, expected_remote_url.as_deref()).await?,
+                None => push_branch(ctx, &cwd, &branch, upstream).await?,
+            }
+            json(())?
         }
         "git:forcePush" => json(force_push_branch(ctx, &cwd_arg(args, 0)?).await?)?,
         "git:repoUpdateStatus" => {
@@ -3000,6 +3059,7 @@ mod tests {
         commit_as_test(&p.other, "c.txt", "pushed elsewhere");
         git(&p.other, &["push", "-q", "origin", "main"]);
         let fetched = poll(&p, true).await;
+        assert_eq!((fetched.ahead, fetched.behind, fetched.behind_default), (0, 1, 1));
         assert_eq!((fetched.state, fetched.behind_default, fetched.local_default_behind, fetched.can_fast_forward), ("behind", 1, 1, true));
         // Fetched refs stay put, so a local-only poll still reports it.
         let again = poll(&p, false).await;
@@ -3368,6 +3428,65 @@ mod tests {
         }
         git(&r.local, &["remote", "set-url", "origin", s(&r.root.0.join("gone.git"))]);
         fetch_remote(&test_ctx(&r.root), &r.local).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn default_update_pulls_origin_even_when_tracking_upstream() {
+        let r = remotes();
+        let ctx = test_ctx(&r.root);
+        git(&r.local, &["remote", "add", "upstream", s(&r.other)]);
+        git(&r.local, &["fetch", "upstream"]);
+        git(&r.local, &["branch", "--set-upstream-to=upstream/main"]);
+        commit_file(&r.other, "origin.txt", "origin", "origin");
+        git(&r.other, &["push", "origin", "main"]);
+        commit_file(&r.other, "fork.txt", "fork", "fork");
+        git(&r.local, &["fetch", "origin"]);
+        assert_eq!(update_to_default_branch(&ctx, &r.local).await.unwrap().outcome, "updated");
+        assert_eq!(git(&r.local, &["rev-parse", "HEAD"]), git(&r.remote, &["rev-parse", "main"]));
+    }
+
+    #[tokio::test]
+    async fn default_follows_symbolic_head_and_repointed_origin() {
+        let p = poll_setup();
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "main");
+        git(&p.repo, &["update-ref", "refs/remotes/origin/develop", "HEAD"]);
+        git(&p.repo, &["remote", "set-head", "origin", "develop"]);
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "develop");
+        assert!(ref_exists(&p.repo, "refs/remotes/origin/main").await.unwrap());
+        git(&p.repo, &["remote", "set-url", "origin", s(&p.other)]);
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "main");
+    }
+
+    #[tokio::test]
+    async fn missing_remote_object_is_failed_and_uncached() {
+        let p = poll_setup();
+        git(&p.repo, &["branch", "--unset-upstream"]);
+        // 引用存在但对象缺失，rev-list 无法计算距离。
+        fs::write(p.repo.join(".git/refs/remotes/origin/main"), "a".repeat(40)).unwrap();
+        let status = poll(&p, false).await;
+        assert_eq!(status.state, "failed");
+        assert_eq!(status.message, json!(msg!("git.compareFailed", "main")));
+        assert!(!locked(&COMPARISONS).contains_key(&queue_key(&p.repo)));
+    }
+
+    #[tokio::test]
+    async fn checked_push_sends_only_the_reviewed_commit() {
+        let p = poll_setup();
+        commit_as_test(&p.repo, "reviewed", "reviewed");
+        let head = git(&p.repo, &["rev-parse", "HEAD"]);
+        let url = git(&p.repo, &["remote", "get-url", "origin"]);
+        let args = [json!(p.repo), json!("main"), json!(false), json!(head), json!(url)];
+        route(&p.ctx, "git:push", &Args(&args)).await.unwrap();
+        assert_eq!(git(&p.remote, &["rev-parse", "main"]), head);
+        commit_as_test(&p.repo, "later", "later");
+        let changed = AppError::from(msg!("git.pushTargetChanged"));
+        assert_eq!(route(&p.ctx, "git:push", &Args(&args)).await.unwrap_err(), changed);
+        assert_eq!(git(&p.remote, &["rev-parse", "main"]), head);
+
+        let mut args = args;
+        args[3] = json!(git(&p.repo, &["rev-parse", "HEAD"]));
+        git(&p.repo, &["remote", "set-url", "origin", s(&p.other)]);
+        assert_eq!(route(&p.ctx, "git:push", &Args(&args)).await.unwrap_err(), changed);
     }
 
     #[tokio::test]

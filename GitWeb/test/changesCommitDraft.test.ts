@@ -6,8 +6,10 @@ import { saveProjectCommitPreferences } from '../src/renderer/src/lib/projectCom
 
 // Run the mounted view's subscriptions explicitly since server rendering skips effects.
 const effects: React.EffectCallback[] = []
+const passive: React.EffectCallback[] = []
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof React>(),
+  useEffect: (effect: React.EffectCallback) => passive.push(effect),
   useLayoutEffect: (effect: React.EffectCallback) => effects.push(effect)
 }))
 const generate = vi.fn(async () => ({ summary: 'Generated', description: 'Body' }))
@@ -63,6 +65,7 @@ function controls(node: ReactNode): Props[] {
 function interact(...steps: ((items: Props[]) => void)[]): void {
   function Harness() {
     effects.length = 0
+    passive.length = 0
     const items = controls(ChangesView())
     steps.shift()?.(items)
     return null
@@ -141,4 +144,68 @@ it.each([true, false])('submits the displayed preview with template enabled = %s
   )
   await vi.waitFor(() => expect(commitChanges).toHaveBeenCalledWith(summary, description))
   expect(generate).not.toHaveBeenCalled()
+})
+
+it('弹层只允许顶层处理 Escape，阻止后台提交，关闭后支持大写 S 和 U', async () => {
+  const { isOverlayActive, useFocusTrap } = await import('../src/renderer/src/lib/useFocusTrap')
+  const stagePaths = vi.fn()
+  const unstagePaths = vi.fn()
+  useRepoStore.setState({
+    status: { branch: 'feature', entries: [{ path: 'a.ts', index: 'M', worktree: 'M' }] } as never,
+    stagePaths, unstagePaths
+  })
+  const keyboard = new EventTarget()
+  Object.assign(window, {
+    addEventListener: keyboard.addEventListener.bind(keyboard),
+    removeEventListener: keyboard.removeEventListener.bind(keyboard)
+  })
+  interact(() => undefined)
+  const unbind = passive.find((effect) => effect.name === 'bindChangeShortcuts')!()
+  const previous = Object.assign(new EventTarget(), { focus: vi.fn() })
+  const doc = Object.assign(new EventTarget(), { activeElement: previous })
+  vi.stubGlobal('document', doc)
+  vi.stubGlobal('HTMLElement', EventTarget)
+  // 服务端渲染不执行 effect，按打开顺序挂载两个真实焦点陷阱。
+  function open(onEscape: () => void) {
+    const item = Object.assign(new EventTarget(), {
+      focus: vi.fn(() => { doc.activeElement = item }),
+      getAttribute: () => null,
+      hasAttribute: () => false
+    })
+    const current = { querySelectorAll: () => [item] } as unknown as HTMLElement
+    function Panel() {
+      useFocusTrap({ current }, true, { onEscape })
+      return null
+    }
+    renderToStaticMarkup(createElement(Panel))
+    return passive.at(-1)!() as () => void
+  }
+  const key = (name: string) => Object.assign(new Event('keydown', { cancelable: true }), { key: name, ctrlKey: true, shiftKey: name.length === 1 })
+  const lower = vi.fn()
+  const upper = vi.fn()
+  const closeLower = open(lower)
+  const lowerItem = doc.activeElement
+  const closeUpper = open(upper)
+  const tab = key('Tab')
+  doc.dispatchEvent(tab)
+  expect(tab.defaultPrevented).toBe(true)
+  expect(doc.activeElement).not.toBe(lowerItem)
+  expect(isOverlayActive()).toBe(true)
+  doc.dispatchEvent(key('Escape'))
+  expect(upper).toHaveBeenCalledOnce()
+  expect(lower).not.toHaveBeenCalled()
+  closeUpper()
+  expect(doc.activeElement).toBe(lowerItem)
+  expect(isOverlayActive()).toBe(true)
+  keyboard.dispatchEvent(key('Enter'))
+  expect(commitChanges).not.toHaveBeenCalled()
+  closeLower()
+  expect(previous.focus).toHaveBeenCalledOnce()
+  expect(isOverlayActive()).toBe(false)
+  keyboard.dispatchEvent(key('S'))
+  keyboard.dispatchEvent(key('U'))
+  expect(stagePaths).toHaveBeenCalledWith(['a.ts'])
+  expect(unstagePaths).toHaveBeenCalledWith(['a.ts'])
+  unbind?.()
+  vi.unstubAllGlobals()
 })

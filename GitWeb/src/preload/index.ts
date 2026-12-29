@@ -244,8 +244,8 @@ const createApi = (invoke: Invoke) => ({
     fetch: (cwd: string): Promise<void> => invoke('git:fetch', cwd),
     fetchDryRun: (cwd: string): Promise<GitResult> => invoke('git:fetchDryRun', cwd),
     pull: (cwd: string): Promise<GitResult> => invoke('git:pull', cwd),
-    push: (cwd: string, branch: string, setUpstream: boolean): Promise<void> =>
-      invoke('git:push', cwd, branch, setUpstream),
+    push: (cwd: string, branch: string, setUpstream: boolean, expectedHead?: string, expectedRemoteUrl?: string): Promise<void> =>
+      invoke('git:push', cwd, branch, setUpstream, expectedHead, expectedRemoteUrl),
     forcePush: (cwd: string): Promise<void> => invoke('git:forcePush', cwd),
     stashPatch: (cwd: string, ref: string): Promise<string> => invoke('git:stashPatch', cwd, ref),
     revertCommit: (hash: string, cwd: string): Promise<GitResult> => invoke('git:revertCommit', hash, cwd),

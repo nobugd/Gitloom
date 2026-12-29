@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
 import type { GraphCommit, RepoStatus } from '../src/shared/git'
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (err: Error) => void } {
@@ -27,6 +28,7 @@ const remoteUrl = vi.fn()
 const listPullRequests = vi.fn()
 const listPullRequestFiles = vi.fn()
 const listPullRequestComments = vi.fn()
+const postComment = vi.fn()
 const getSession = vi.fn()
 const deviceFlowStart = vi.fn()
 const deviceFlowPoll = vi.fn()
@@ -53,6 +55,8 @@ vi.stubGlobal('window', {
       listPullRequests,
       listPullRequestFiles,
       listPullRequestComments,
+      addPullRequestComment: postComment,
+      addPullRequestReviewComment: postComment,
       getPullRequest: async () => ({}),
       getSession,
       deviceFlowStart,
@@ -93,6 +97,28 @@ beforeEach(() => {
     selectedCommit: null,
     selectedFile: null
   })
+})
+
+it('启动语言包加载失败时保留其他设置并回退英语', async () => {
+  const catalog = await import('../src/renderer/src/lib/catalog')
+  const load = vi.spyOn(catalog, 'loadLocale').mockRejectedValueOnce(new Error('语言包不可用'))
+  const original = useAppSettingsStore.getState()
+  const settings = window.api.settings
+  window.api.settings = {
+    ...settings,
+    get: async () => ({ ...DEFAULT_APP_SETTINGS, language: 'es', commitAndPush: true }),
+    getSystemLocale: async () => 'pt-BR'
+  }
+  try {
+    useAppSettingsStore.setState({ settings: null })
+    await original.loadSettings()
+    expect(load.mock.calls).toEqual([['es'], ['en']])
+    expect(useAppSettingsStore.getState().settings).toMatchObject({ language: 'en', commitAndPush: true })
+  } finally {
+    load.mockRestore()
+    useAppSettingsStore.setState(original)
+    window.api.settings = settings
+  }
 })
 
 describe('openRepository', () => {
@@ -244,8 +270,34 @@ describe('selectCommit', () => {
   })
 })
 
+it('较早的状态轮询失败不能覆盖最新成功结果', async () => {
+  useRepoStore.setState({ currentRepoPath: '/repo' })
+  const pending = deferred<RepoStatus>()
+  status.mockReturnValueOnce(pending.promise)
+  const first = useRepoStore.getState().refreshStatus()
+  await useRepoStore.getState().refreshStatus()
+  pending.reject(new Error('旧请求失败'))
+  await first
+  expect(useRepoStore.getState().error).toBeNull()
+})
+
 describe('applyHunk', () => {
   const shownDiff = ['diff --git a/a.txt b/a.txt', 'index 1111111..2222222 100644', '--- a/a.txt', '+++ b/a.txt', '@@ -1 +1 @@', '-old', '+new', ''].join('\n')
+
+  it('切换选择后仍拒绝磁盘上已经变化的差异块', async () => {
+    const reading = deferred<string>()
+    diff.mockReturnValueOnce(reading.promise)
+    useRepoStore.setState({
+      currentRepoPath: '/repo', selectedFile: { path: 'a.txt', staged: false, conflicted: false }, diffText: shownDiff
+    })
+    const staging = useRepoStore.getState().applyHunk('a.txt', 0, 'stage')
+    await useRepoStore.getState().selectFile('b.txt', false)
+    const { getT } = await import('../src/renderer/src/lib/i18n')
+    reading.resolve(shownDiff.replace('+new', '+changed'))
+    await expect(staging).rejects.toThrow(getT().stores.fileChangedSinceDiff)
+    expect(applyPatch).not.toHaveBeenCalled()
+    expect(useRepoStore.getState().selectedFile?.path).toBe('b.txt')
+  })
 
   it('leaves alone a file clicked while the hunk was being applied', async () => {
     const modified = (path: string) => ({ path, index: ' ', worktree: 'M' })
@@ -274,6 +326,23 @@ describe('applyHunk', () => {
 
 describe('pull request store', () => {
   const remote = { host: 'github.com', owner: 'acme', repo: 'site' }
+
+  it.each([false, true])('仓库 A 的迟到评论不能写入仓库 B 的同号 PR，行评论 %s', async (line) => {
+    const detail = { pr: { number: 1, headSha: 'abc' }, comments: [] }
+    usePullRequestStore.setState({ remote, user: { login: 'me' }, detail } as never)
+    const pending = deferred<unknown>()
+    postComment.mockReturnValueOnce(pending.promise)
+    const store = usePullRequestStore.getState()
+    const sending = line ? store.addLineComment('a', 1, 'A') : store.addComment('A')
+    useRepoStore.setState({ currentRepoPath: '/B' })
+    remoteUrl.mockResolvedValueOnce(null)
+    await store.detectRemote()
+    usePullRequestStore.setState({ remote: { ...remote, repo: 'B' }, detail: { ...detail }, isBusy: true, error: 'B' } as never)
+    pending.resolve({ id: 1, body: 'A' })
+    await sending
+    expect(listPullRequestComments).not.toHaveBeenCalled()
+    expect(usePullRequestStore.getState()).toMatchObject({ detail: { comments: [] }, isBusy: true, error: 'B' })
+  })
 
   it('keeps the newest list, and no stale error, when an older load answers last', async () => {
     usePullRequestStore.setState({ remote, user: { login: 'me' }, pullRequests: [], error: null, isBusy: false } as never)

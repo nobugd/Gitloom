@@ -321,6 +321,7 @@ function App(): JSX.Element {
     }
 
     function onFocus(): void {
+      void useRepoStore.getState().refreshSelectedFile()
       void refreshProject(useRepoStore.getState().currentRepoPath)
       refreshFromDisk()
       startPolling()

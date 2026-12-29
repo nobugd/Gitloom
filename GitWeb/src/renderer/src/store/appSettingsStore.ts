@@ -38,7 +38,13 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => {
         window.api.settings.get(),
         window.api.settings.getSystemLocale().catch(() => get().systemLocale)
       ])
-      await applySettings(settings, epoch, systemLocale)
+      try {
+        await applySettings(settings, epoch, systemLocale)
+      } catch (err) {
+        // 仅首次启动回退到英语，保留其余设置，不把临时语言写回磁盘。
+        if (get().settings || effectiveLocale(settings.language, systemLocale) === 'en') throw err
+        await applySettings({ ...settings, language: 'en' }, epoch, systemLocale)
+      }
     },
 
     updateSettings: async (partial) => {

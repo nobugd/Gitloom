@@ -1291,20 +1291,17 @@ fn parse_commit_files(mut rest: &str) -> (Vec<CommitFile>, &str) {
 
 pub async fn get_commit_patch(cwd: &Path, reference: &str) -> AppResult<String> {
     assert_not_option(reference, msg!("git.labels.commitRef"))?;
-    let key = fast::commit_key(cwd, reference, "");
-    if let Some(value) = fast::get(Kind::Text, &key) { return Ok(value); }
+    // 整个提交涉及任意层级的属性文件，直接由 Git 生成最新补丁。
     let result = run_show_with_merge_diff(&["-U3", "--pretty=format:", &format!("{reference}^{{commit}}")], cwd).await?;
-    let text = check(result, &["show"])?.stdout;
-    fast::put(Kind::Text, key, &text);
-    Ok(text)
+    Ok(check(result, &["show"])?.stdout)
 }
 
 pub async fn get_commit_diff(hash: &str, path: &str, cwd: &Path) -> AppResult<String> {
     assert_not_option(hash, msg!("git.labels.commitRef"))?;
     // Same first-parent handling as get_commit_patch/get_commit_files: a plain
     // `git show` on a merge commit prints no diff at all.
+    let key = if path.is_empty() { None } else { fast::commit_key(cwd, hash, path) };
     let path = literal_path(path);
-    let key = fast::commit_key(cwd, hash, &path);
     if let Some(value) = fast::get(Kind::Text, &key) { return Ok(value); }
     let result = run_show_with_merge_diff(&["-U3", "--pretty=format:", hash, "--", &path], cwd).await?;
     let text = check(result, &["show"])?.stdout;
@@ -1403,7 +1400,6 @@ pub async fn get_log_with_stats(cwd: &Path, limit: i64) -> AppResult<Vec<CommitS
 pub async fn get_commit_file_stats(cwd: &Path, reference: &str) -> AppResult<Vec<CommitFileStat>> {
     assert_not_option(reference, msg!("git.labels.commitRef"))?;
     let key = fast::commit_key(cwd, reference, "");
-    if let Some(value) = fast::get(Kind::Stats, &key) { return Ok(value); }
     let commit = format!("{reference}^{{commit}}");
     let cached: Option<Vec<CommitFile>> = fast::get(Kind::Files, &key);
     // 冷启动用 raw 取得与 name-status 相同的状态和路径，后半段复用已有的 numstat 解析。
@@ -1417,7 +1413,7 @@ pub async fn get_commit_file_stats(cwd: &Path, reference: &str) -> AppResult<Vec
         Some(files) => (files, result.stdout.as_str()),
         None => {
             let (files, rest) = parse_commit_files(&result.stdout);
-            fast::put(Kind::Files, key.clone(), &files);
+            fast::put(Kind::Files, key, &files);
             (files, rest)
         }
     };
@@ -1430,7 +1426,6 @@ pub async fn get_commit_file_stats(cwd: &Path, reference: &str) -> AppResult<Vec
             additions: row.additions, deletions: row.deletions, binary: row.binary,
         }
     }).collect();
-    fast::put(Kind::Stats, key, &stats);
     Ok(stats)
 }
 

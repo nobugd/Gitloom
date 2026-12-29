@@ -753,7 +753,7 @@ function installBrowserApiStub(): void {
       fetch: async () => undefined,
       fetchDryRun: async () => okGit(),
       pull: async () => okGit(),
-      push: async () => undefined,
+      push: async (_cwd: string, _branch: string, _setUpstream: boolean, _expectedHead?: string, _expectedRemoteUrl?: string) => undefined,
       forcePush: async () => undefined,
       stashPatch: async () => '',
       revertCommit: async () => ({ stdout: '', stderr: '', exitCode: 0 }),

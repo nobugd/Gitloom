@@ -12,11 +12,23 @@ const STARS_SEEN_KEY = 'inbox.starsSeenAt'
 const FIRST_RUN_NEW_STARS_DAYS = 7
 
 function readStarsSeenAt(): number {
-  const stored = Number(localStorage.getItem(STARS_SEEN_KEY))
-  if (stored) return stored
+  try {
+    const stored = Number(localStorage.getItem(STARS_SEEN_KEY))
+    if (stored) return stored
+  } catch {
+    // 禁用存储时仍使用首次启动的时间范围。
+  }
   const baseline = Date.now() - FIRST_RUN_NEW_STARS_DAYS * 24 * 60 * 60 * 1000
-  localStorage.setItem(STARS_SEEN_KEY, String(baseline))
+  writeStarsSeenAt(baseline)
   return baseline
+}
+
+function writeStarsSeenAt(timestamp: number): void {
+  try {
+    localStorage.setItem(STARS_SEEN_KEY, String(timestamp))
+  } catch {
+    // 配额耗尽时由 store 保留本次会话的已读时间。
+  }
 }
 
 /** An invitation's role as the user reads it; GitHub's own word for a role this app doesn't name. */
@@ -208,7 +220,7 @@ export const useInboxStore = create<InboxStoreState>((set, get) => {
 
     markStarsSeen: () => {
       const now = Date.now()
-      localStorage.setItem(STARS_SEEN_KEY, String(now))
+      writeStarsSeenAt(now)
       set({ starsSeenAt: now })
     },
 

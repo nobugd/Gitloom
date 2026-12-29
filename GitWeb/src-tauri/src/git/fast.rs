@@ -37,6 +37,7 @@ fn optional(p: &Path) -> Option<String> {
 #[derive(Default)]
 struct Config {
     user: GitIdentity,
+    attributes_file: Option<Box<str>>,
     urls: Vec<(Box<str>, Box<str>)>,
     hash: u64,
     remote: bool,
@@ -83,6 +84,7 @@ impl Config {
             }
             let nonempty = || (!value.trim().is_empty()).then(|| value.trim().to_owned());
             match (section.as_str(), key.as_str()) {
+                ("core", "attributesfile") => cfg.attributes_file = Some(nonempty()?.into()),
                 ("core", "bare") if !value.eq_ignore_ascii_case("false") => return None,
                 ("core", "worktree") => return None,
                 ("core", "repositoryformatversion") if !matches!(value, "0" | "1") => return None,
@@ -189,8 +191,15 @@ pub(super) fn resolve_worktree_only(cwd: &Path) -> Option<Dirs> {
     None
 }
 
-pub(super) fn resolve_git_dirs(cwd: &Path) -> Option<Dirs> {
+// 引用存储由仓库决定，身份配置的条件包含不影响 files 布局。
+pub(super) fn resolve_refs_only(cwd: &Path) -> Option<Dirs> {
     let mut dirs = resolve_worktree_only(cwd)?;
+    dirs.reftable |= metadata(&dirs.common.join("reftable"))?.is_some();
+    Some(dirs)
+}
+
+pub(super) fn resolve_git_dirs(cwd: &Path) -> Option<Dirs> {
+    let mut dirs = resolve_refs_only(cwd)?;
     let home = env::var_os("HOME").map(PathBuf::from).or_else(env::home_dir)?;
     let xdg = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config")).join("git/config");
     let global = match (config(&home.join(".gitconfig"))?, config(&xdg)?) {
@@ -201,7 +210,6 @@ pub(super) fn resolve_git_dirs(cwd: &Path) -> Option<Dirs> {
     if system.remote || global.remote { return None; }
     dirs.custom_sort |= global.custom_sort || system.custom_sort;
     dirs.ignore_case = dirs.local.ignore_case.or(global.ignore_case).or(system.ignore_case).unwrap_or(false);
-    dirs.reftable |= metadata(&dirs.common.join("reftable"))?.is_some();
     let mut stamp = DefaultHasher::new();
     (dirs.stamp, global.hash, system.hash).hash(&mut stamp);
     dirs.stamp = stamp.finish();
@@ -407,7 +415,7 @@ impl Dirs {
 // 所有类别共用一个 FIFO 预算。存放紧凑的字节切片，避免 Vec 容量及嵌套 String 漏算。
 const LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Kind { Details, Files, Stats, Text, Last, Unpublished }
+pub(super) enum Kind { Details, Files, Text, Last, Unpublished }
 use Kind::*;
 #[derive(Clone, PartialEq)]
 pub(super) struct Key {
@@ -433,10 +441,33 @@ pub(super) fn commit_key(cwd: &Path, id: &str, suffix: &str) -> Option<Key> {
     dirs.cacheable()?;
     let mut key = dirs.key(id, suffix);
     if dirs.root != cwd { key.repo = queue_key(cwd).into(); }
-    // 属性文件会改变二进制判定和补丁展示，即便提交号相同也要重新读取。
+    // 空后缀只用于提交元数据和文件列表，无需读取属性文件。
+    if suffix.is_empty() { return Some(key); }
+    let path = Path::new(suffix);
+    if !path.components().all(|c| matches!(c, std::path::Component::Normal(_))) { return None; }
+    let home = env::var_os("HOME").map(PathBuf::from).or_else(env::home_dir)?;
+    let system = system_config()?;
+    let global = match dirs.local.attributes_file.as_deref()
+        .or(dirs.global.as_ref()?.attributes_file.as_deref()).or(system.attributes_file.as_deref()) {
+        Some(file) if file.starts_with("~/") => home.join(&file[2..]),
+        Some(file) if Path::new(file).is_absolute() => PathBuf::from(file),
+        // 相对路径和特殊前缀交给 Git 解释，避免缓存错误的文件。
+        Some(_) => return None,
+        None => env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".config")).join("git/attributes"),
+    };
+    // 从工作树根到文件父目录逐级读取，无法确认相对路径时放弃缓存。
+    let target = cwd.join(path);
+    let relative = target.parent()?.strip_prefix(&dirs.root).ok()?;
+    let mut dir = dirs.root.clone();
+    let root_attrs = dir.join(".gitattributes");
+    let ancestors = std::iter::once(root_attrs).chain(relative.components().map(|part| {
+        dir.push(part);
+        dir.join(".gitattributes")
+    }));
     let mut stamp = DefaultHasher::new();
     key.stamp.hash(&mut stamp);
-    for file in [dirs.root.join(".gitattributes"), dirs.common.join("info/attributes")] {
+    for file in ancestors.chain([dirs.common.join("info/attributes"), global]) {
         match cached_file(&file, |text| Some(FileData::Attributes(content_hash(text))))? {
             Some(FileData::Attributes(hash)) => hash.hash(&mut stamp),
             None => 0u64.hash(&mut stamp),
@@ -479,7 +510,7 @@ impl FileData {
         let counts = 2 * size_of::<usize>();
         match self {
             Self::Config(c) => counts + size_of::<Config>() + c.urls.capacity() * size_of::<(Box<str>, Box<str>)>()
-                + pairs(&c.urls) + c.user.name.as_ref().map_or(0, String::capacity)
+                + c.attributes_file.as_deref().map_or(0, str::len) + pairs(&c.urls) + c.user.name.as_ref().map_or(0, String::capacity)
                 + c.user.email.as_ref().map_or(0, String::capacity),
             Self::Packed(refs) => counts + size_of_val(&**refs) + pairs(refs),
             Self::Attributes(_) => 0,
@@ -591,9 +622,86 @@ mod tests {
 
     // 仅在当前测试线程关闭快速路径，复用生产命令、错误处理和解析逻辑作为对照。
     thread_local! { pub static FORCE_GIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    // 每个用例使用独立子进程，Git 和快速路径共享同一个临时 HOME，不改并行测试的环境。
+    fn isolated() -> bool {
+        if env::var_os("GITLOOM_FAST_HOME").is_some() { return true; }
+        let home = TempDir::new("fast-home");
+        let thread = std::thread::current();
+        let result = std::process::Command::new(env::current_exe().unwrap())
+            .args(["--exact", thread.name().unwrap(), "--include-ignored"])
+            .env("GITLOOM_FAST_HOME", &home.0).env("HOME", &home.0)
+            .env("XDG_CONFIG_HOME", home.0.join(".config"))
+            .env("GIT_TRACE", home.0.join("trace"))
+            .output().unwrap();
+        let output = String::from_utf8_lossy(&result.stdout);
+        assert!(result.status.success() && output.contains("1 passed"), "{output}{}", String::from_utf8_lossy(&result.stderr));
+        false
+    }
+
+    #[tokio::test]
+    async fn identity_profiles_preserve_ref_and_index_fast_paths() {
+        if !isolated() { return; }
+        let home = PathBuf::from(env::var_os("GITLOOM_FAST_HOME").unwrap());
+        let dir = new_repo("profiles");
+        let cwd = &dir.0;
+        git(cwd, &["config", "core.ignorecase", "true"]);
+        commit_file(cwd, "tracked", "base", "base");
+        git(cwd, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        fs::write(cwd.join("tracked"), "changed").unwrap();
+        fs::write(home.join(".gitconfig"), "[user]\nname = Global\n[includeIf \"gitdir:unused/\"]\npath = profile\n").unwrap();
+        assert!(resolve_git_dirs(cwd).is_none());
+        assert!(resolve_worktree_only(cwd).is_some());
+        assert!(resolve_refs_only(cwd).is_some());
+        let trace = home.join("trace");
+        fs::write(&trace, "").unwrap();
+        let local = "refs/heads/main";
+        assert!(crate::git::ref_exists(cwd, local).await.unwrap());
+        sync::compare_with_default(cwd, Some("main"), local, "refs/remotes/origin/main").await.unwrap();
+        assert_eq!(sync::get_git_identity(cwd).await.unwrap().global.name.as_deref(), Some("Global"));
+        for _ in 0..2 { repo::get_status(cwd).await.unwrap(); }
+        // 直接核对 Git 子进程，避免回退命令返回相同结果而掩盖性能回退。
+        let commands = fs::read_to_string(trace).unwrap();
+        assert!(!commands.contains("git rev-parse") && !commands.contains("git for-each-ref"), "{commands}");
+        assert_eq!(commands.matches("git ls-files").count(), 1, "{commands}");
+    }
+
+    #[tokio::test]
+    async fn nested_attributes_invalidate_file_diff() {
+        if !isolated() { return; }
+        let dir = new_repo("attributes");
+        let cwd = &dir.0;
+        let path = "sub/example.dat";
+        commit_file(cwd, path, "hello\n", "base");
+        let id = git(cwd, &["rev-parse", "HEAD"]);
+        let key = commit_key(cwd, &id, path);
+        let text = history::get_commit_diff(&id, path, cwd).await.unwrap();
+        assert!(text.contains("+hello"));
+        assert_eq!(get::<String>(Text, &key), Some(text.clone()));
+        assert!(history::get_commit_patch(cwd, &id).await.unwrap().contains("+hello"));
+        assert!(!history::get_commit_file_stats(cwd, &id).await.unwrap()[0].binary);
+        let attrs = cwd.join("sub/.gitattributes");
+        fs::write(&attrs, "*.dat -diff\n").unwrap();
+        assert!(history::get_commit_diff(&id, path, cwd).await.unwrap().contains("Binary files"));
+        assert!(history::get_commit_patch(cwd, &id).await.unwrap().contains("Binary files"));
+        assert!(history::get_commit_file_stats(cwd, &id).await.unwrap()[0].binary);
+        fs::write(&attrs, "*.dat diff\n").unwrap();
+        assert_eq!(history::get_commit_diff(&id, path, cwd).await.unwrap(), text);
+        fs::remove_file(attrs).unwrap();
+
+        let global = PathBuf::from(env::var_os("XDG_CONFIG_HOME").unwrap()).join("git/attributes");
+        fs::create_dir_all(global.parent().unwrap()).unwrap();
+        fs::write(global, "*.dat -diff\n").unwrap();
+        assert!(history::get_commit_diff(&id, path, cwd).await.unwrap().contains("Binary files"));
+        git(cwd, &["config", "core.attributesFile", "~/custom"]);
+        assert_eq!(history::get_commit_diff(&id, path, cwd).await.unwrap(), text);
+        fs::write(PathBuf::from(env::var_os("HOME").unwrap()).join("custom"), "*.dat -diff\n").unwrap();
+        assert!(history::get_commit_diff(&id, path, cwd).await.unwrap().contains("Binary files"));
+    }
+
     #[cfg(windows)]
     #[tokio::test]
     async fn windows_path_variants_hit_fast_path() {
+        if !isolated() { return; }
         let dir = new_repo("路径");
         commit_file(&dir.0, "a", "hello", "base");
         let mut path = paths::text(&dir.0).replace('\\', "/");
@@ -615,6 +723,7 @@ mod tests {
 
     #[test]
     fn file_cache_reuses_and_invalidates() {
+        if !isolated() { return; }
         let dir = new_repo("stat");
         let cwd = &dir.0;
         let config_path = cwd.join(".git/config");
@@ -630,15 +739,15 @@ mod tests {
         let refs = dirs.packed().unwrap();
         assert!(Arc::ptr_eq(&refs, &dirs.packed().unwrap()));
         assert_eq!(dirs.oid("HEAD"), Some(id.clone()));
-        let key = commit_key(cwd, &id, "").unwrap();
+        let key = commit_key(cwd, &id, "a.png").unwrap();
         fs::write(cwd.join(".gitattributes"), "*.png binary\n").unwrap();
-        let changed = commit_key(cwd, &id, "").unwrap();
+        let changed = commit_key(cwd, &id, "a.png").unwrap();
         assert!(key != changed);
         fs::write(cwd.join(".git/info/attributes"), "*.txt text\n").unwrap();
-        assert!(commit_key(cwd, &id, "").unwrap() != changed);
+        assert!(commit_key(cwd, &id, "a.png").unwrap() != changed);
         fs::write(&packed, format!("{id} refs/replace/{id}\n")).unwrap();
         assert!(dirs.oid("HEAD").is_none());
-        assert!(commit_key(cwd, &id, "").is_none());
+        assert!(commit_key(cwd, &id, "a.png").is_none());
         fs::write(&config_path, "[includeIf \"gitdir:x\"]\npath = other\n").unwrap();
         assert!(resolve_worktree_only(cwd).is_none());
     }
@@ -646,6 +755,7 @@ mod tests {
 
     #[test]
     fn environment_overrides_bypass_discovery() {
+        if !isolated() { return; }
         // 用子进程隔离变量，避免修改并行测试所用的 Git 环境。
         if let Some(cwd) = env::var_os("GITLOOM_TEST_OVERRIDE_DIR") {
             assert!(resolve_git_dirs(Path::new(&cwd)).is_none());
@@ -663,6 +773,7 @@ mod tests {
 
     #[test]
     fn relative_gitfile_and_custom_worktree() {
+        if !isolated() { return; }
         let dir = new_repo("gitfile");
         let cwd = &dir.0;
         fs::rename(cwd.join(".git"), cwd.join("metadata")).unwrap();
@@ -675,6 +786,7 @@ mod tests {
 
     #[tokio::test]
     async fn refs_and_worktrees_match_git() {
+        if !isolated() { return; }
         let dir = new_repo("快速路径");
         let cwd = &dir.0;
         let sub = dir.dir("子目录");
@@ -719,6 +831,7 @@ mod tests {
 
     #[tokio::test]
     async fn config_and_storage_fallback() {
+        if !isolated() { return; }
         for text in ["[includeIf \"gitdir:x\"]", "[INCLUDE]", "[url \"x\"]\nInsteadOf = y",
             "[url \"x\"]\npushInsteadOf = y", "[core]\nbare = true", "[Core]\nworktree = /tmp"] {
             assert!(Config::parse(text).is_none());
@@ -742,7 +855,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cold_and_cached_stats_match_name_status() {
+    async fn cold_and_repeated_stats_match_name_status() {
+        if !isolated() { return; }
         let dir = new_repo("stats");
         let cwd = &dir.0;
         commit_file(cwd, "old", "hello\n", "base");
@@ -768,7 +882,7 @@ mod tests {
             kind, key: Key { repo: i.to_string().into(), revision: "a".into(), stamp: 0 },
             data: vec![0; n].into(),
         };
-        for (kind, cap) in [(Files, 256), (Stats, 256), (Details, 256), (Text, 64), (Last, 128), (Unpublished, 64)] {
+        for (kind, cap) in [(Files, 256), (Details, 256), (Text, 64), (Last, 128), (Unpublished, 64)] {
             for i in 0..=cap { cache.put(entry(kind, i, 1)); }
             assert_eq!(cache.entries.iter().filter(|e| e.kind == kind).count(), cap);
             assert!(!cache.entries.iter().any(|e| e.kind == kind && &*e.key.repo == "0"));
@@ -794,6 +908,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn bench_fast_vs_git_empirical() {
+        if !isolated() { return; }
         let cwd = Path::new(r"D:\Code\github\OpenGitDesktop");
         let id = git(cwd, &["rev-parse", "HEAD"]);
         assert!(resolve_git_dirs(cwd).is_some());

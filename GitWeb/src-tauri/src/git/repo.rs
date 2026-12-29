@@ -337,7 +337,9 @@ async fn case_collision_groups(cwd: &Path) -> AppResult<CaseGroups> {
     };
     if !ignore_case { return Ok(Vec::new()); }
     let key = queue_key(cwd);
-    let stamp = dirs.and_then(|d| std::fs::metadata(d.git_dir.join("index")).ok()).map(|info| {
+    // 全局 includeIf 只影响 ignorecase 的读取，索引仍可按工作树独立缓存。
+    let stamp = dirs.or_else(|| super::fast::resolve_worktree_only(cwd))
+        .and_then(|d| std::fs::metadata(d.git_dir.join("index")).ok()).map(|info| {
         let modified = info.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0, |at| at.as_nanos());
         format!("{modified}:{}", info.len())
     });

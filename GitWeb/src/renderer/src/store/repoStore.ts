@@ -746,6 +746,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       set({ status })
     } catch (err) {
       if (generation !== repoOpenGeneration || get().currentRepoPath !== path) return
+      if (seq < statusAppliedSeq) return
       set({ error: describeError(err) })
     }
   },
@@ -1135,17 +1136,17 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     // resolve the index against the new diff and stage the wrong hunk.
     if (isHunkBusy) return
     const generation = repoOpenGeneration
+    // 只校验点击时看到的差异，切换选择不能绕过校验。
+    const stagedDiff = action === 'unstage'
+    const expectedDiffText = get().diffText
+    const hadMatchingSelection = selectedFile?.path === path && selectedFile.staged === stagedDiff
     set({ isHunkBusy: true })
     try {
-      const stagedDiff = action === 'unstage'
       const diffText = await window.api.git.diff(path, currentRepoPath, stagedDiff)
-      // hunkIndex points into the diff on screen. If the file changed on disk
-      // since (editor save, background status poll does not refresh the diff),
-      // the same index can name a different hunk — show the new diff instead
-      // of applying something the user never saw.
-      const shown = get()
-      if (shown.selectedFile?.path === path && shown.selectedFile.staged === stagedDiff && shown.diffText !== diffText) {
-        await get().selectFile(path, stagedDiff)
+      if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath) return
+      if (hadMatchingSelection && expectedDiffText !== diffText) {
+        const current = get().selectedFile
+        if (current?.path === path && current.staged === stagedDiff) await get().selectFile(path, stagedDiff)
         throw new Error(getT().stores.fileChangedSinceDiff)
       }
       const parsed = parseFileDiff(diffText)
@@ -1167,7 +1168,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         action === 'stage' ? !stillUnstaged && stillStaged : action === 'unstage' ? stillStaged : Boolean(selectedFile?.staged && stillStaged)
       await get().selectFile(path, viewStaged)
     } catch (err) {
-      set({ error: describeError(err) })
+      if (generation === repoOpenGeneration) set({ error: describeError(err) })
+      throw err
     } finally {
       set({ isHunkBusy: false })
     }

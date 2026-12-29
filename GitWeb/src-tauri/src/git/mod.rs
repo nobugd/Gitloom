@@ -231,7 +231,7 @@ pub fn literal_path(relative_path: &str) -> String {
 }
 
 pub async fn ref_exists(cwd: &Path, reference: &str) -> AppResult<bool> {
-    if reference.starts_with("refs/") && fast::resolve_git_dirs(cwd).and_then(|d| d.oid(reference)).is_some() {
+    if reference.starts_with("refs/") && fast::resolve_refs_only(cwd).and_then(|d| d.oid(reference)).is_some() {
         return Ok(true);
     }
     Ok(read(&["rev-parse", "--verify", "--quiet", reference], cwd).await?.ok())

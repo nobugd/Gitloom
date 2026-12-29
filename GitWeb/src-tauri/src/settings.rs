@@ -497,6 +497,17 @@ mod tests {
     }
 
     #[test]
+    fn malformed_settings_survive_repository_open() {
+        let dir = TempDir::new("broken-settings");
+        let path = dir.0.join(FILE_NAME);
+        let original = br#"{"language":"zh-CN","#;
+        std::fs::write(&path, original).unwrap();
+        assert_eq!(get_settings(&dir.0), normalize_settings(default_app_settings()));
+        assert!(set_last_repository_path(&dir.0, Some("repo".into())).is_err());
+        assert_eq!(std::fs::read(path).unwrap(), original);
+    }
+
+    #[test]
     fn commit_preferences_round_trip_and_preserve_legacy_settings() {
         let dir = TempDir::new("commit-preferences");
         let path = dir.0.join(FILE_NAME);

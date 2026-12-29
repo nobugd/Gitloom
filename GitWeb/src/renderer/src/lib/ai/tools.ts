@@ -183,7 +183,7 @@ function truncate(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, max) + '…'
 }
 
-function formatFileList(paths: string[], max = 20): string {
+function formatFileList(paths: string[], max = paths.length): string {
   const shown = paths.slice(0, max).map((p) => `• ${p}`)
   if (paths.length > max) shown.push(getT().tools.moreFiles(paths.length - max))
   return shown.join('\n')
@@ -1000,13 +1000,15 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       // it is identical. Status read again: the list on the card is that tree's.
       const target = await window.assistantApi.git.commitTarget(repoPath, autoStage ? filesToShow.map((f) => f.path) : [])
       if (!sameRepoStatus(status, await window.assistantApi.git.status(repoPath))) throw new Error(getT().main.git.commitTargetChanged)
+      const appSettingsForPush = useAppSettingsStore.getState().settings ?? DEFAULT_APP_SETTINGS
+      // 普通提交和合并收尾共用审批快照，执行时不再读取推送偏好。
       const approved = {
+        commit_and_push: appSettingsForPush.commitAndPush ? 'true' : 'false',
         paths: JSON.stringify(target.paths),
         expected_branch: target.branch,
         expected_head: target.head,
         expected_tree: target.tree
       }
-      const appSettingsForPush = useAppSettingsStore.getState().settings ?? DEFAULT_APP_SETTINGS
       // The commit-and-push setting makes the commit push too: the card says so.
       const pushNote = appSettingsForPush.commitAndPush ? t.commitAlsoPushes(status.branch ?? '?') : undefined
       if (filesToShow.length === 0) {
@@ -1853,7 +1855,16 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
     case 'push': {
       const repoPath = await requireCurrentRepo()
       const status = await window.assistantApi.git.status(repoPath)
-      const branch = status.branch ?? '?'
+      const branch = status.branch
+      if (!branch) throw new Error(t.noCommitsYet)
+      // 用完整分支引用排除同名标签，预览范围和实际推送绑定同一个提交。
+      const [tip, origin] = await Promise.all([
+        window.assistantApi.git.commitDetails(repoPath, `refs/heads/${branch}`),
+        window.assistantApi.git.remoteUrl(repoPath, 'origin', true)
+      ])
+      if (!tip) throw new Error(t.noCommitsYet)
+      if (!/^[a-f0-9]{40}$/i.test(tip.hash)) throw new Error(getT().main.git.pushTargetChanged)
+      if (!origin) throw new Error(getT().main.git.noRemote)
       const setUpstream = !status.upstream
 
       let info: string
@@ -1870,7 +1881,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       }
 
       const outgoing = await window.assistantApi.git
-        .commitRange(repoPath, 'HEAD', setUpstream ? null : status.upstream, 8)
+        .commitRange(repoPath, tip.hash, setUpstream ? null : status.upstream, 8)
         .catch(() => null)
       const remoteTarget = status.upstream ?? `origin/${branch}`
       return {
@@ -1894,7 +1905,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
               }
             : {})
         },
-        resolvedArgs: { set_upstream: setUpstream ? 'true' : 'false', branch }
+        resolvedArgs: { set_upstream: setUpstream ? 'true' : 'false', branch, expected_head: tip.hash, expected_remote_url: origin }
       }
     }
 
@@ -2494,7 +2505,8 @@ export async function executeToolCall(call: ToolCallRequest): Promise<string | T
           tree: a.expected_tree ?? '',
           paths: JSON.parse(a.paths || '[]') as string[]
         },
-        window.assistantApi
+        window.assistantApi,
+        a.commit_and_push === 'true'
       )
       const error = useRepoStore.getState().error
       const [after] = await window.assistantApi.git.log(repoPath, 1)
@@ -3179,7 +3191,9 @@ export async function executeToolCall(call: ToolCallRequest): Promise<string | T
 
     case 'push': {
       const repoPath = await requireCurrentRepo()
-      await window.assistantApi.git.push(repoPath, a.branch, a.set_upstream === 'true')
+      await window.assistantApi.git.push(
+        repoPath, a.branch, a.set_upstream === 'true', a.expected_head || undefined, a.expected_remote_url || undefined
+      )
       await repo.refreshStatus()
       return a.set_upstream === 'true' ? t.branchPublished(a.branch) : t.pushDone(a.branch)
     }

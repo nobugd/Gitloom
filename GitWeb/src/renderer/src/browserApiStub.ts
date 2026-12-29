@@ -20,7 +20,6 @@ import { sortChecks, type DiagnosticCheck } from '../../shared/diagnostics'
 import { resolveLocale } from '../../shared/i18n/locales'
 import type {
   BranchInfo,
-  CommitDetails,
   CommitFile,
   CommitSummary,
   FileBlame,
@@ -519,8 +518,6 @@ const newRecent = (path: string): RecentRepository => ({
   groupId: null,
   missing: false
 })
-
-const demoCommitDetails: CommitDetails = { ...demoLog[0], parents: [] }
 
 // A small but branchy history so the History graph can be reviewed in the
 // browser preview: a feature branch merged into main, one still open, a

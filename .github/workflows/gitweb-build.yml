@@ -47,13 +47,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Repositório público: os runners padrão do GitHub (macOS incluso) não
-        # cobram minutos, então os três sistemas entram em toda execução.
+        # Windows é o alvo principal; Linux continua sendo verificado.
         # ubuntu-22.04: o AppImage roda nas distros dessa idade para frente.
         os:
           - windows-latest
           - ubuntu-22.04
-          - macos-latest
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -129,7 +127,6 @@ jobs:
           name: gitloom-${{ matrix.os }}
           path: |
             GitWeb/src-tauri/target/release/bundle/nsis/*.exe
-            GitWeb/src-tauri/target/release/bundle/dmg/*.dmg
             GitWeb/src-tauri/target/release/bundle/appimage/*.AppImage
             GitWeb/src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: warn

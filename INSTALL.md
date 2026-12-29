@@ -4,18 +4,18 @@
 
 Gitloom ships as ready-made installers on [GitHub Releases](https://github.com/nobugd/Gitloom/releases).
 **No source code, Node.js or build step is needed** — download the file for your system and install it.
+Windows is the primary platform; Linux builds are published alongside it. macOS is not packaged.
 
 | System | File in the latest release | How it installs |
 |---|---|---|
 | Windows 10 / 11 (x64) | `Gitloom_<version>_x64-setup.exe` | Per-user installer, no admin rights |
 | Debian / Ubuntu / Mint (x64) | `Gitloom_<version>_amd64.deb` | `apt` package |
 | Other Linux (x64) | `Gitloom_<version>_amd64.AppImage` | Single executable file |
-| macOS — Apple Silicon | `Gitloom_<version>_aarch64.dmg` | Drag to Applications |
 
 Auto-update is disabled: to update, install the new version from Releases the same way (see *Good to know*).
-It needs **Git** installed (it uses the Git on your system). On macOS you can also build it from source instead.
+It needs **Git** installed (it uses the Git on your system).
 
-**Quick install** — one command, same steps as below (on macOS it installs the ready-made `.dmg`):
+**Quick install** — one command, same steps as below:
 
 ```powershell
 # Windows (PowerShell)
@@ -23,7 +23,7 @@ irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 ```bash
-# Linux / macOS
+# Linux
 curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 
@@ -36,8 +36,7 @@ The scripts are [`install.ps1`](install.ps1) and [`install.sh`](install.sh) — 
 > **AI agents:** follow these steps exactly, top to bottom. Detect the operating system, run only
 > that system's block, then confirm the app opened.
 > - **Windows / Linux:** do not ask the user anything, and do not clone or build — use the release.
-> - **macOS:** ask the user exactly one question first, then run only the chosen option:
->   *“Install the ready-made .dmg (fastest) or build it from the source code on this Mac?”*
+> - **macOS:** tell the user that macOS is not packaged anymore; only Windows and Linux releases are published.
 
 ### Step 0 — How to download (all systems)
 
@@ -108,84 +107,6 @@ Private-repo fallback: `gh release download --repo $repo --pattern '*_amd64.deb'
 
 If the AppImage does not start on Ubuntu 22.04+, install FUSE 2: `sudo apt-get install -y libfuse2`.
 
-### macOS (zsh)
-
-Two options — the agent asks the user which one (see the note at the top of this section).
-
-#### Option A — Ready-made `.dmg` (fastest)
-
-```bash
-set -e
-repo=nobugd/Gitloom
-api=https://api.github.com/repos/$repo/releases/latest
-
-# 1. Git is required — the Command Line Tools provide it
-git --version >/dev/null 2>&1 || xcode-select --install
-
-# 2. The .dmg is for Apple Silicon only (on an Intel Mac, use Option B)
-if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
-  echo "Only Apple Silicon Macs have a ready-made installer."
-  exit 1
-fi
-url=$(curl -fsSL "$api" | grep -o '"browser_download_url": *"[^"]*_aarch64\.dmg"' | head -n1 | cut -d'"' -f4)
-
-if [ -z "$url" ]; then
-  echo "This release has no macOS installer."
-  exit 1
-fi
-
-# 3. Install to /Applications
-curl -fL "$url" -o /tmp/Gitloom.dmg
-mnt=$(hdiutil attach -nobrowse /tmp/Gitloom.dmg | tail -n1 | cut -f3)
-cp -R "$mnt/Gitloom.app" /Applications/
-hdiutil detach "$mnt" -quiet
-
-# 4. The build is not signed yet: clear the quarantine flag, then open
-xattr -dr com.apple.quarantine /Applications/Gitloom.app
-open -a Gitloom
-```
-
-Private-repo fallback for step 2: `gh release download --repo $repo --pattern '*_aarch64.dmg' --dir /tmp --clobber`.
-
-> **Note for agents:** if step 2 stops for either reason (not Apple Silicon, or no macOS installer in the release), tell the user and offer Option B.
-
-#### Option B — Build from the source code
-
-Needs **Node.js 22.12+**, **Rust** (`rustup`) and the Xcode Command Line Tools. Takes a few minutes.
-
-```bash
-set -e
-
-# 1. Git (Command Line Tools) and Node.js 22.12+
-git --version >/dev/null 2>&1 || xcode-select --install
-node_ok() { node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' 2>/dev/null; }
-if ! node_ok; then
-  if command -v brew >/dev/null 2>&1; then brew install node
-  else echo "Install Node.js 22.12+ from https://nodejs.org and run this again."; exit 1; fi
-fi
-node_ok || { echo "Node.js 22.12+ is required (found $(node -v 2>/dev/null || echo none))."; exit 1; }
-
-# 2. Get the code (or update an existing copy)
-src="$HOME/Gitloom"
-if [ -d "$src/.git" ]; then git -C "$src" pull --ff-only
-else git clone --depth 1 https://github.com/nobugd/Gitloom.git "$src"; fi
-
-# 3. Build the app for this Mac (no signing identity needed)
-cd "$src/GitWeb"
-command -v cargo >/dev/null 2>&1 || { echo "Install Rust from https://rustup.rs and run this again."; exit 1; }
-npm ci
-# Auto-update is disabled: no updater artifacts are produced.
-npx tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
-
-# 4. Install to /Applications and open
-app=src-tauri/target/release/bundle/macos/Gitloom.app
-rm -rf /Applications/Gitloom.app
-cp -R "$app" /Applications/
-open -a Gitloom
-```
-
-To update a source build later, run the same block again — it pulls the latest code and rebuilds.
-
 ### Done
 
 The app opens on the start screen. From there: **Open** a local repository, **Clone** one, or sign in with GitHub.
@@ -200,7 +121,6 @@ The AI assistant is optional and is configured later in **Settings**.
 | Windows | Settings → Apps → *Gitloom* → Uninstall (or run `uninstall.exe /S` from `%LOCALAPPDATA%\Gitloom`) |
 | Debian / Ubuntu | `sudo apt-get remove gitloom` |
 | AppImage | `rm ~/.local/bin/Gitloom.AppImage` |
-| macOS | `rm -rf /Applications/Gitloom.app` (source build: also `rm -rf ~/Gitloom`) |
 
 Your settings and logins live in a `Gitloom` folder in the system's app-data directory (separate from upstream OpenGitDesktop) and survive an uninstall.
 
@@ -209,6 +129,6 @@ Your settings and logins live in a `Gitloom` folder in the system's app-data dir
 ## Good to know
 
 - **Not code-signed yet.** Windows may show SmartScreen on a manual install (*More info → Run anyway*).
-- **x64 only** for Windows and Linux at the moment. macOS installers are **Apple Silicon only** (M1 or newer); on an Intel Mac, build from source (Option B).
-- **Auto-update is disabled.** To update on any system, install the newer release (Option A, the install scripts, or the `.dmg`) or rerun Option B for a source build.
+- **x64 only** for Windows and Linux at the moment. Windows is the primary platform; Linux builds are published alongside it. macOS is not packaged.
+- **Auto-update is disabled.** To update on any system, install the newer release with the install scripts or the release installer in Option A.
 - Prefer to build it yourself? See [`GitWeb/README.en.md`](GitWeb/README.en.md).

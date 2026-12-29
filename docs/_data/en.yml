@@ -1,5 +1,5 @@
 title: "Gitloom: the Git client that works with you"
-description: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve. Free and open source, for Windows, macOS and Linux."
+description: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve. Free and open source, for Windows (primary) and Linux."
 skip: "Skip to content"
 languages: "Language"
 nav: { client: "Git client", assistant: "Assistant", install: "Install" }
@@ -8,10 +8,9 @@ hero:
   lead: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve."
   download: "Download"
   windows: "Download for Windows"
-  macos: "Download for macOS"
   linux: "Download for Linux"
   github: "View on GitHub"
-  note: "Free and open source. Windows, macOS and Linux."
+  note: "Free and open source. Windows (primary) and Linux."
 demo:
   label: "Interactive demo of the approval step"
   hint: "Try it. Nothing runs until you say so."
@@ -61,7 +60,6 @@ install:
   latest: "Latest version:"
   downloads:
     - { name: "Windows 10 and 11", detail: "x64 installer, no admin rights", asset: "_x64-setup.exe", ext: ".exe" }
-    - { name: "macOS, Apple Silicon", detail: "M1 or newer", asset: "_aarch64.dmg", ext: ".dmg" }
     - { name: "Debian, Ubuntu, Mint", detail: "x64 package", asset: "_amd64.deb", ext: ".deb" }
     - { name: "Other Linux", detail: "x64, a single file", asset: "_amd64.AppImage", ext: ".AppImage" }
   agent_title: "Or ask your coding agent"

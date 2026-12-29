@@ -6,13 +6,13 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="许可证：GPL-2.0"></a>
   <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台：Windows、macOS、Linux">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台：Windows、Linux">
 </p>
 
 <h1 align="center">Gitloom</h1>
 
 <p align="center">
-  <strong>本地优先的 Windows / macOS / Linux 桌面 Git 客户端 —— 内置一位动手前先征求你同意的 AI 助手。</strong>
+  <strong>以 Windows 为主的本地优先桌面 Git 客户端（同时提供 Linux 构建）—— 内置一位动手前先征求你同意的 AI 助手。</strong>
 </p>
 
 <p align="center">
@@ -96,7 +96,7 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 | **主题** | 深色、浅色与高对比度版本；可跟随系统或手动选择。高对比度会跟随系统对比度偏好。 |
 | **语言** | 界面与提示消息支持 English、简体中文、Português（Brasil）与 Español；AI 生成的提交信息还支持包括 日本語 在内的其他语言。全新安装默认使用简体中文，可随时在设置中切换。 |
 | **诊断** | 内置 Git、Git 身份、`safe.directory`、长路径、Git LFS、SSH、凭据助手与 GitHub 连通性检查。 |
-| **安全凭据** | 令牌与 API Key 使用 AES-256-GCM 加密，密钥保存在 Windows 凭据管理器、macOS 钥匙串或 Linux Secret Service 中。 |
+| **安全凭据** | 令牌与 API Key 使用 AES-256-GCM 加密，密钥保存在 Windows 凭据管理器或 Linux Secret Service 中。 |
 | **更新方式** | Gitloom 当前未启用自动更新，新版本需从 Releases 手动下载安装。 |
 
 ---
@@ -110,7 +110,6 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 | **Windows 10/11（x64）** | `Gitloom_<version>_x64-setup.exe` | NSIS 安装包，按用户安装，无需管理员权限。 |
 | **Linux（x64，Debian/Ubuntu/Mint）** | `Gitloom_<version>_amd64.deb` | 通过 `apt` 安装，并自动安装 Git 依赖。 |
 | **Linux（x64，其他发行版）** | `Gitloom_<version>_amd64.AppImage` | 安装到 `~/.local/bin`；部分发行版需要 FUSE 2。 |
-| **macOS 12+（Apple Silicon）** | `Gitloom_<version>_aarch64.dmg` | 复制到 `/Applications`。Intel Mac 可从源码构建。 |
 
 ### 一行命令安装
 
@@ -120,7 +119,7 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
-**Linux / macOS：**
+**Linux：**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
@@ -168,7 +167,6 @@ npm run dev
 cd GitWeb
 npm run build          # 为当前平台打包
 npm run build:win      # Windows NSIS 安装包
-npm run build:mac      # macOS .app / .dmg
 npm run build:linux    # Linux AppImage / .deb
 npm run build:web      # 仅构建界面
 ```

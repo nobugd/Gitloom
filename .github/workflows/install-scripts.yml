@@ -54,15 +54,3 @@ jobs:
         run: cat install.sh | bash
       - name: Check
         run: test -x "$HOME/.local/bin/Gitloom.AppImage" && ls -l "$HOME/.local/bin/Gitloom.AppImage"
-
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install (curl | bash, .dmg)
-        run: cat install.sh | bash
-      - name: Check
-        run: |
-          test -d /Applications/Gitloom.app
-          defaults read /Applications/Gitloom.app/Contents/Info.plist CFBundleShortVersionString
-          ! xattr -p com.apple.quarantine /Applications/Gitloom.app 2>/dev/null

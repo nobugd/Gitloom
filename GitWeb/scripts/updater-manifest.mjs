@@ -15,7 +15,6 @@ const REPO = 'nobugd/Gitloom'
 // antigas do plugin leem, e `{os}-{arch}-{pacote}`, que as novas preferem.
 const PLATFORMS = [
   [/-setup\.exe$/, ['windows-x86_64', 'windows-x86_64-nsis']],
-  [/_aarch64\.app\.tar\.gz$/, ['darwin-aarch64', 'darwin-aarch64-app']],
   [/\.AppImage$/, ['linux-x86_64', 'linux-x86_64-appimage']],
   [/\.deb$/, ['linux-x86_64-deb']]
 ]

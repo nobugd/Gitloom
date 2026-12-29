@@ -1,7 +1,7 @@
 {
   "name": "gitloom",
   "version": "0.1.50",
-  "description": "Gitloom — cross-platform desktop Git client (Windows/macOS/Linux)",
+  "description": "Gitloom — Windows-first desktop Git client (Windows/Linux)",
   "author": "nobugd",
   "homepage": "https://github.com/nobugd/Gitloom",
   "license": "GPL-2.0-only",
@@ -18,7 +18,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "build:win": "tauri build --bundles nsis",
-    "build:mac": "tauri build --bundles app,dmg",
     "build:linux": "tauri build --bundles appimage,deb",
     "release:local": "node scripts/release-local.mjs",
     "release:patch": "node scripts/tag-release.mjs patch",

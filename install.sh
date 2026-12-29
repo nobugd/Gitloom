@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Gitloom installer for Linux (x64) and macOS.
+# Gitloom installer for Linux (x64) — Windows is the primary platform and uses
+# install.ps1; macOS is not packaged.
 #
 #   curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 #
 # Linux:  Debian / Ubuntu / Mint get the .deb (apt, also installs Git);
 #         any other distro gets the AppImage in ~/.local/bin.
-# macOS:  Apple Silicon only: the ready-made .dmg, copied to /Applications.
-#         To build from source instead, see INSTALL.md.
 # Set GITLOOM_NO_LAUNCH=1 to install without opening the app.
 
 # Everything runs inside main(), so a download cut short never runs half a script.
@@ -72,30 +71,7 @@ main() {
       ;;
 
     Darwin)
-      # Asked of the CPU: under Rosetta, uname says x86_64 on Apple Silicon too.
-      [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || fail "only Apple Silicon Macs (M1 or newer) have a ready-made build. To build from source, see INSTALL.md."
-
-      if ! git --version >/dev/null 2>&1; then
-        say "Git is required: opening the Command Line Tools installer. Finish it, then open the app."
-        xcode-select --install 2>/dev/null || true
-      fi
-
-      download "$(asset_url '_aarch64\.dmg')" "$tmp/Gitloom.dmg"
-
-      say "Installing to /Applications..."
-      local mnt="$tmp/mnt" dest=/Applications/Gitloom.app
-      mkdir -p "$mnt"
-      hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mnt" "$tmp/Gitloom.dmg"
-      local s=""
-      [ -w /Applications ] || s=$sudo
-      $s rm -rf "$dest"
-      $s cp -R "$mnt/Gitloom.app" /Applications/
-      hdiutil detach "$mnt" -quiet || true
-
-      # The build is not code-signed yet: clear the quarantine flag so it opens.
-      $s xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
-      say "Gitloom installed: $dest"
-      if launch; then open -a Gitloom; fi
+      fail "macOS is not supported: Gitloom publishes Windows and Linux builds only."
       ;;
 
     *)

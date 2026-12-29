@@ -2,7 +2,7 @@
 
 **Español** · [English](README.md) · [简体中文](README.zh-CN.md)
 
-Gitloom es un cliente Git de escritorio multiplataforma (Windows, macOS y Linux), local-first, construido con Tauri 2 (Rust) y React/TypeScript sobre el Git CLI instalado en el sistema. Es una bifurcación independiente de [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) y se distribuye bajo la licencia [GPL-2.0](LICENSE).
+Gitloom es un cliente Git de escritorio local-first con Windows como plataforma principal (también publica compilaciones para Linux), construido con Tauri 2 (Rust) y React/TypeScript sobre el Git CLI instalado en el sistema. Es una bifurcación independiente de [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) y se distribuye bajo la licencia [GPL-2.0](LICENSE).
 
 - Interfaz en chino simplificado (predeterminado en el primer inicio), portugués, inglés y español; elige otro idioma en Configuración.
 - Repositorios alojados en GitHub, GitLab u otros servidores Git, configurados por proyecto.
@@ -19,7 +19,6 @@ Descarga el instalador de la [última versión](https://github.com/nobugd/Gitloo
 | Windows 10 / 11 (x64) | `Gitloom_<versión>_x64-setup.exe` |
 | Debian / Ubuntu / Mint (x64) | `Gitloom_<versión>_amd64.deb` |
 | Otros Linux (x64) | `Gitloom_<versión>_amd64.AppImage` |
-| macOS (Apple Silicon) | `Gitloom_<versión>_aarch64.dmg` |
 
 O instálalo con un comando:
 
@@ -29,7 +28,7 @@ irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 ```bash
-# Linux / macOS
+# Linux
 curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 

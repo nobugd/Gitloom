@@ -51,7 +51,7 @@
         <h1>{{ t.hero.title }}</h1>
         <p class="lead">{{ t.hero.lead }}</p>
         <p class="actions">
-          <a class="btn primary" id="cta" href="#install" data-windows="{{ t.hero.windows }}" data-macos="{{ t.hero.macos }}" data-linux="{{ t.hero.linux }}">
+          <a class="btn primary" id="cta" href="#install" data-windows="{{ t.hero.windows }}" data-linux="{{ t.hero.linux }}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
             <span>{{ t.hero.download }}</span>
           </a>
@@ -179,7 +179,7 @@
           <h3>{{ t.install.terminal_title }}</h3>
           <p>Windows (PowerShell)</p>
           <div class="cmd"><pre tabindex="0"><code>irm {{ site.raw }}/install.ps1 | iex</code></pre><button class="btn light" type="button" data-copy="{{ t.install.copied }}">{{ t.install.copy }}</button></div>
-          <p>macOS, Linux</p>
+          <p>Linux</p>
           <div class="cmd"><pre tabindex="0"><code>curl -fsSL {{ site.raw }}/install.sh | bash</code></pre><button class="btn light" type="button" data-copy="{{ t.install.copied }}">{{ t.install.copy }}</button></div>
         </div>
       </div>

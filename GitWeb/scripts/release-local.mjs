@@ -150,7 +150,7 @@ ${commits || '- Sem commits de produto desde a tag anterior.'}
 ---
 
 > **Somente Windows nesta versão.** Gerada localmente, fora do CI. Os builds
-> de macOS e Linux voltam na próxima release publicada pelo CI.
+> de Linux voltam na próxima release publicada pelo CI. O macOS não é mais empacotado.
 
 ${compare}
 `

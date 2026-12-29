@@ -1,6 +1,6 @@
 # Gitloom
 
-Gitloom is an independent fork of [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), a cross-platform Git client (Windows, macOS, Linux) inspired by GitDesktop — the WinUI 3 (Windows-only) version of the same project. GitDesktop is still maintained in parallel, outside this repository.
+Gitloom is an independent fork of [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), a Windows-first Git client (Windows and Linux builds) inspired by GitDesktop — the WinUI 3 (Windows-only) version of the same project. GitDesktop is still maintained in parallel, outside this repository.
 
 This fork uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
 
@@ -10,15 +10,15 @@ This fork uses its own data directory and credential store. The default interfac
 
 | Area | Technology |
 |---|---|
-| Desktop shell | Tauri 2 (Rust; WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) |
+| Desktop shell | Tauri 2 (Rust; WebView2 on Windows, WebKitGTK on Linux) |
 | UI | React + TypeScript + Zustand |
 | Icons | lucide-react |
 | Build/dev | Vite + Tauri CLI |
-| Packaging | Tauri bundler (NSIS, dmg, AppImage, deb) |
+| Packaging | Tauri bundler (NSIS, AppImage, deb — Windows is the primary platform) |
 | Git | Git CLI, run by the Rust side (`src-tauri/src/proc.rs`) |
 | GitHub | REST API (through the Rust HTTP client) + OAuth Device Flow or PAT, both also used to authenticate the `git` CLI |
 | AI | OpenAI, Claude, OpenRouter, Ollama, LM Studio or a local OpenAI-compatible endpoint; with no API key, Claude Code, Codex, opencode, Cursor, GitHub Copilot or Antigravity installed on the machine |
-| Credentials | AES-256-GCM with the key held in the OS vault (Credential Manager on Windows, Keychain on macOS, Secret Service on Linux), encrypted into `secrets.json` in the app-data folder (`src-tauri/src/secrets.rs`) |
+| Credentials | AES-256-GCM with the key held in the OS vault (Credential Manager on Windows, Secret Service on Linux), encrypted into `secrets.json` in the app-data folder (`src-tauri/src/secrets.rs`) |
 
 ## Requirements
 
@@ -38,7 +38,6 @@ npm run dev
 ```bash
 npm run build        # packages for the current system (src-tauri/target/release/bundle/)
 npm run build:win    # Windows (.exe via NSIS)
-npm run build:mac    # macOS (.app/.dmg)
 npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # the UI only (out/renderer), no packaging
 ```
@@ -47,7 +46,7 @@ Gitloom builds disable updater artifacts and automatic update checks. The upstre
 
 ## Release
 
-**Automatic:** every push to `main`/`master` that changes `GitWeb/` (other than `.md` files, which only change the docs) produces a **patch** release (e.g. 0.1.0 → 0.1.1) once lint, typecheck and tests pass: it pushes the tag and publishes the installers (Windows/macOS/Linux) to the GitHub Release. A push whose last commit says `[skip release]` makes no release — in a PR merge that commit is the merge commit, which carries the PR title, so put the marker in the title. The workflow is `.github/workflows/gitweb-auto-release.yml`.
+**Automatic:** every push to `main`/`master` that changes `GitWeb/` (other than `.md` files, which only change the docs) produces a **patch** release (e.g. 0.1.0 → 0.1.1) once lint, typecheck and tests pass: it pushes the tag and publishes the installers (Windows/Linux) to the GitHub Release. A push whose last commit says `[skip release]` makes no release — in a PR merge that commit is the merge commit, which carries the PR title, so put the marker in the title. The workflow is `.github/workflows/gitweb-auto-release.yml`.
 
 **Manual** (minor/major, or forcing a patch):
 

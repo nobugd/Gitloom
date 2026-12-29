@@ -66,8 +66,6 @@ jobs:
       - &setup-rust
         name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
 
       - &cache-rust
         name: Cache Rust build
@@ -167,19 +165,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Repositório público: os runners padrão do GitHub (macOS incluso) não
-        # cobram minutos, então os três sistemas entram em toda execução.
-        # Se o repositório voltar a ser privado, o macOS custa 10x minutos e
-        # foi ~75% da fatura da última vez: tire o macOS daqui.
-        # macOS sai só para Apple Silicon.
+        # Windows é o alvo principal; Linux continua sendo publicado.
         # ubuntu-22.04: o AppImage roda nas distros dessa idade para frente.
         include:
           - os: windows-latest
             args: ''
           - os: ubuntu-22.04
             args: ''
-          - os: macos-latest
-            args: '--target aarch64-apple-darwin'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -219,7 +211,7 @@ jobs:
 
   release:
     needs: [prepare, build]
-    # Publish whatever platforms succeeded — don't block Windows/macOS on a Linux packaging glitch.
+    # Publish whatever platforms succeeded — don't block Windows on a Linux packaging glitch.
     if: ${{ always() && needs.prepare.result == 'success' && needs.build.result != 'cancelled' }}
     runs-on: ubuntu-latest
     steps:

@@ -2,7 +2,7 @@
 
 [Português](README.md) · [English](README.en.md) · **Español**
 
-Gitloom es una bifurcación independiente de [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), un cliente Git multiplataforma (Windows, macOS, Linux) inspirado en GitDesktop — la versión WinUI 3 (solo Windows) del mismo proyecto. GitDesktop se sigue manteniendo en paralelo, fuera de este repositorio.
+Gitloom es una bifurcación independiente de [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), un cliente Git con Windows como plataforma principal (compilaciones para Windows y Linux) inspirado en GitDesktop — la versión WinUI 3 (solo Windows) del mismo proyecto. GitDesktop se sigue manteniendo en paralelo, fuera de este repositorio.
 
 Este fork usa su propia carpeta de datos y almacén de credenciales. El idioma predeterminado de la interfaz en el primer inicio es el chino simplificado; elige otro en Configuración. En Configuración → General → Commit, configura la plantilla del mensaje y el idioma de los commits de la IA independientemente de la interfaz.
 
@@ -10,15 +10,15 @@ Este fork usa su propia carpeta de datos y almacén de credenciales. El idioma p
 
 | Área | Tecnología |
 |---|---|
-| Shell de escritorio | Tauri 2 (Rust; WebView2 en Windows, WKWebView en macOS, WebKitGTK en Linux) |
+| Shell de escritorio | Tauri 2 (Rust; WebView2 en Windows, WebKitGTK en Linux) |
 | UI | React + TypeScript + Zustand |
 | Iconos | lucide-react |
 | Build/dev | Vite + Tauri CLI |
-| Empaquetado | Tauri bundler (NSIS, dmg, AppImage, deb) |
+| Empaquetado | Tauri bundler (NSIS, AppImage, deb — Windows es la plataforma principal) |
 | Git | Git CLI, ejecutado por el lado Rust (`src-tauri/src/proc.rs`) |
 | GitHub | REST API (por el cliente HTTP de Rust) + OAuth Device Flow o PAT, ambos usados también para autenticar el `git` CLI |
 | IA | OpenAI, Claude, OpenRouter, Ollama, LM Studio o un endpoint local compatible con OpenAI; sin clave de API, Claude Code, Codex, opencode, Cursor, GitHub Copilot o Antigravity instalado en el equipo |
-| Credenciales | AES-256-GCM con la clave guardada en el almacén del sistema (Credential Manager en Windows, Keychain en macOS, Secret Service en Linux), cifradas en `secrets.json` en la carpeta de datos de la app (`src-tauri/src/secrets.rs`) |
+| Credenciales | AES-256-GCM con la clave guardada en el almacén del sistema (Credential Manager en Windows, Secret Service en Linux), cifradas en `secrets.json` en la carpeta de datos de la app (`src-tauri/src/secrets.rs`) |
 
 ## Requisitos
 
@@ -38,16 +38,15 @@ npm run dev
 ```bash
 npm run build        # empaqueta para el sistema actual (src-tauri/target/release/bundle/)
 npm run build:win    # Windows (.exe vía NSIS)
-npm run build:mac    # macOS (.app/.dmg)
 npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # solo la interfaz (out/renderer), sin empaquetar
 ```
 
-El empaquetado multiplataforma real corre en CI (`.github/workflows/gitweb-build.yml`, matriz Windows/macOS/Linux). Los builds de Gitloom desactivan los artefactos del actualizador y la comprobación de actualizaciones automáticas; la clave de firma, el endpoint de release y el hook del desinstalador heredado de Electron del upstream quedan desconectados. No habilites la publicación hasta que el fork tenga su propia configuración de firma y release.
+El empaquetado real corre en CI (`.github/workflows/gitweb-build.yml`, matriz Windows/Linux; Windows es la plataforma principal). Los builds de Gitloom desactivan los artefactos del actualizador y la comprobación de actualizaciones automáticas; la clave de firma, el endpoint de release y el hook del desinstalador heredado de Electron del upstream quedan desconectados. No habilites la publicación hasta que el fork tenga su propia configuración de firma y release.
 
 ## Release
 
-**Automático:** cada push a `main`/`master` que cambia `GitWeb/` (salvo archivos `.md`, que solo cambian la documentación) genera una release **patch** (ej.: 0.1.0 → 0.1.1) después de que pasan lint, typecheck y tests: sube la tag y publica los instaladores (Windows/macOS/Linux) en la GitHub Release. Un push cuyo último commit lleva `[skip release]` no genera release — en un merge de PR ese commit es el de merge, que lleva el título del PR, así que la marca va en el título. El workflow es `.github/workflows/gitweb-auto-release.yml`.
+**Automático:** cada push a `main`/`master` que cambia `GitWeb/` (salvo archivos `.md`, que solo cambian la documentación) genera una release **patch** (ej.: 0.1.0 → 0.1.1) después de que pasan lint, typecheck y tests: sube la tag y publica los instaladores (Windows/Linux) en la GitHub Release. Un push cuyo último commit lleva `[skip release]` no genera release — en un merge de PR ese commit es el de merge, que lleva el título del PR, así que la marca va en el título. El workflow es `.github/workflows/gitweb-auto-release.yml`.
 
 **Manual** (minor/major, o forzar un patch):
 

@@ -1,5 +1,5 @@
 title: "Gitloom: el cliente Git que trabaja contigo"
-description: "Un cliente Git de verdad con un asistente de IA que ejecuta acciones reales en tu repo, solo después de que apruebas. Gratis y de código abierto, para Windows, macOS y Linux."
+description: "Un cliente Git de verdad con un asistente de IA que ejecuta acciones reales en tu repo, solo después de que apruebas. Gratis y de código abierto, para Windows (principal) y Linux."
 skip: "Ir al contenido"
 languages: "Idioma"
 nav: { client: "Cliente Git", assistant: "Asistente", install: "Instalar" }
@@ -8,10 +8,9 @@ hero:
   lead: "Un cliente Git de verdad con un asistente de IA que ejecuta acciones reales en tu repo, solo después de que apruebas."
   download: "Descargar"
   windows: "Descargar para Windows"
-  macos: "Descargar para macOS"
   linux: "Descargar para Linux"
   github: "Ver en GitHub"
-  note: "Gratis y de código abierto. Windows, macOS y Linux."
+  note: "Gratis y de código abierto. Windows (principal) y Linux."
 demo:
   label: "Demostración interactiva del paso de aprobación"
   hint: "Pruébalo. Nada se ejecuta sin tu OK."
@@ -61,7 +60,6 @@ install:
   latest: "Última versión:"
   downloads:
     - { name: "Windows 10 y 11", detail: "Instalador x64, sin permisos de administrador", asset: "_x64-setup.exe", ext: ".exe" }
-    - { name: "macOS, Apple Silicon", detail: "M1 o más nuevo", asset: "_aarch64.dmg", ext: ".dmg" }
     - { name: "Debian, Ubuntu, Mint", detail: "Paquete x64", asset: "_amd64.deb", ext: ".deb" }
     - { name: "Otros Linux", detail: "x64, un solo archivo", asset: "_amd64.AppImage", ext: ".AppImage" }
   agent_title: "O pídeselo a tu agente de código"

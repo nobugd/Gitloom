@@ -20,8 +20,6 @@
     "active": true,
     "targets": [
       "nsis",
-      "dmg",
-      "app",
       "appimage",
       "deb"
     ],
@@ -39,9 +37,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "macOS": {
-      "minimumSystemVersion": "12.0"
-    },
     "windows": {
       "nsis": {
         "installMode": "currentUser"

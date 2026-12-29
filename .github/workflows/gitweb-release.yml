@@ -27,7 +27,7 @@ jobs:
       - id: t
         run: echo "tag=${{ inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
 
-      # The three platform jobs publish into this release, so it has to exist
+      # The platform jobs publish into this release, so it has to exist
       # before the matrix starts or they race to create it. Idempotent so a
       # manual re-run against an already-published tag just reuses it.
       - name: Ensure release exists
@@ -54,16 +54,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Repositório público: os runners padrão do GitHub (macOS incluso) não
-        # cobram minutos, então os três sistemas entram em toda execução.
-        # macOS sai só para Apple Silicon.
+        # Windows é o alvo principal; Linux continua sendo publicado.
         include:
           - os: windows-latest
             args: ''
           - os: ubuntu-22.04
             args: ''
-          - os: macos-latest
-            args: '--target aarch64-apple-darwin'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -82,8 +78,6 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
 
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2

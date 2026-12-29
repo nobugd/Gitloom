@@ -5,14 +5,14 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="License: GPL-2.0"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="Platforms: Windows, macOS, Linux">
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0ea5e9?style=flat-square" alt="Platforms: Windows, Linux">
   <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="Latest release"></a>
 </p>
 
 <h1 align="center">Gitloom</h1>
 
 <p align="center">
-  <strong>A local-first desktop Git client for Windows, macOS, and Linux — with an AI assistant that asks before it touches your repository.</strong>
+  <strong>A Windows-first local-first desktop Git client (with Linux builds) — with an AI assistant that asks before it touches your repository.</strong>
 </p>
 
 <p align="center">
@@ -96,7 +96,7 @@ Gitloom brings the everyday Git workflow into one focused desktop window — and
 | **Themes** | Dark, light, and high-contrast variants; follow the system theme or choose manually. High-contrast follows the OS contrast preference. |
 | **Languages** | Interface and messages in English, 简体中文, Português (Brasil), and Español. AI-generated commit messages can use additional languages, including 日本語. Fresh installs start in Simplified Chinese and can switch at any time in Settings. |
 | **Diagnostics** | Built-in checks for Git, Git identity, `safe.directory`, long paths, Git LFS, SSH, credential helper, and GitHub connectivity. |
-| **Secure secrets** | Tokens and API keys are encrypted with AES-256-GCM using a key stored in Windows Credential Manager, macOS Keychain, or Linux Secret Service. |
+| **Secure secrets** | Tokens and API keys are encrypted with AES-256-GCM using a key stored in Windows Credential Manager or Linux Secret Service. |
 | **Updates** | Auto-update is currently disabled in Gitloom. New versions are installed manually from Releases. |
 
 ---
@@ -110,7 +110,6 @@ Get the latest build from **[Releases](https://github.com/nobugd/Gitloom/release
 | **Windows 10/11 (x64)** | `Gitloom_<version>_x64-setup.exe` | NSIS installer, per-user install, no admin prompt required. |
 | **Linux (x64, Debian/Ubuntu/Mint)** | `Gitloom_<version>_amd64.deb` | Installs through `apt`; installs Git as a dependency. |
 | **Linux (x64, other distros)** | `Gitloom_<version>_amd64.AppImage` | Runs from `~/.local/bin`; needs FUSE 2 on some distributions. |
-| **macOS 12+ (Apple Silicon)** | `Gitloom_<version>_aarch64.dmg` | Copy to `/Applications`. Intel Macs can build from source. |
 
 ### One-line installers
 
@@ -120,7 +119,7 @@ Get the latest build from **[Releases](https://github.com/nobugd/Gitloom/release
 irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
-**Linux / macOS:**
+**Linux:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
@@ -168,7 +167,6 @@ npm run dev
 cd GitWeb
 npm run build          # package for the current platform
 npm run build:win      # Windows NSIS installer
-npm run build:mac      # macOS .app / .dmg
 npm run build:linux    # Linux AppImage / .deb
 npm run build:web      # UI bundle only
 ```

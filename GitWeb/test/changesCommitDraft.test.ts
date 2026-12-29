@@ -86,7 +86,7 @@ it('only writes a raw draft after confirmation', async () => {
     }
   )
   await vi.waitFor(() => expect(useRepoStore.getState().commitSummary).toBe('Generated'))
-  expect(generate).toHaveBeenCalledWith({}, 'mock', 'feature', 'M  a.ts', 'diff', 'ja')
+  expect(generate).toHaveBeenCalledWith({}, 'mock', expect.objectContaining({ branch: 'feature', statusLines: 'M  a.ts', diff: 'diff' }), 'ja')
 })
 
 it.each(['edit', 'switch back'])('discards delayed AI output after %s', async (change) => {

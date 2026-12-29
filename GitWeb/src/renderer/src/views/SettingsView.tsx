@@ -407,13 +407,12 @@ function SettingsView(): JSX.Element {
             })}
           </div>
 
-          {/* Remounted per tab so .view-enter replays its entrance. */}
+          {/* Keep the panel mounted across tabs so controls don't shift or flash on switch. */}
           <div
-            key={tab}
             id={panelId}
             role="tabpanel"
             aria-labelledby={tabId(tab)}
-            className="view-enter flex min-w-0 max-w-2xl flex-col gap-6"
+            className="flex min-w-0 max-w-2xl flex-col gap-6"
           >
             {/* Wide: the selected tab beside the panel already names it and says
                 what it holds, so the panel starts straight with its content.

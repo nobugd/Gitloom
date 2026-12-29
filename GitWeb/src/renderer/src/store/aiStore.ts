@@ -458,7 +458,7 @@ export const useAiStore = create<AiState>((set, get) => ({
 
   loadSettings: async () => {
     const settings = await window.api.ai.getSettings()
-    const apiKey = (await window.api.secrets.get(credentialKey(settings.activeProvider))) ?? ''
+    const apiKey = (await window.api.secrets.get(credentialKey(settings.activeProvider)).catch(() => null)) ?? ''
     set({ settings, apiKey })
   },
 
@@ -474,7 +474,7 @@ export const useAiStore = create<AiState>((set, get) => ({
       investigationContextTokens: live?.investigationContextTokens ?? settings.investigationContextTokens
     }
     await window.api.ai.setSettings(merged)
-    const apiKey = (await window.api.secrets.get(credentialKey(merged.activeProvider))) ?? ''
+    const apiKey = (await window.api.secrets.get(credentialKey(merged.activeProvider)).catch(() => null)) ?? ''
     set({ settings: merged, apiKey, models: [] })
   },
 

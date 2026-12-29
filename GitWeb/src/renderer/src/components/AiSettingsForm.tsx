@@ -314,6 +314,7 @@ function AiSettingsForm(): JSX.Element | null {
   const modelHintId = useId()
   const [modelError, setModelError] = useState<string | null>(null)
   const [draft, setDraft] = useState<AiSettings | null>(settings)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
   const [apiKeyDraft, setApiKeyDraft] = useState('')
   const [savedFlash, setSavedFlash] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -326,7 +327,11 @@ function AiSettingsForm(): JSX.Element | null {
   const effortHintId = useId()
 
   useEffect(() => {
-    if (!settings) void loadSettings()
+    if (!settings) {
+      void loadSettings().catch((err) => {
+        setSettingsError(err instanceof Error ? err.message : String(err))
+      })
+    }
   }, [settings, loadSettings])
 
   function detectHarnesses(): void {
@@ -349,10 +354,36 @@ function AiSettingsForm(): JSX.Element | null {
     if (!activeProvider) return
     // A result from the previous provider would be read as this one's.
     useAiStore.setState({ testResult: null })
-    window.api.secrets.get(credentialKey(activeProvider)).then((key) => setApiKeyDraft(key ?? ''))
+    window.api.secrets.get(credentialKey(activeProvider)).then((key) => setApiKeyDraft(key ?? '')).catch(() => setApiKeyDraft(''))
   }, [activeProvider])
 
-  if (!draft) return null
+  if (!draft) {
+    return (
+      <div className="flex min-h-56 items-center justify-center" role="status" aria-live="polite">
+        {settingsError ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="text-danger-red">{settingsError}</p>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSettingsError(null)
+                void loadSettings().catch((err) => {
+                  setSettingsError(err instanceof Error ? err.message : String(err))
+                })
+              }}
+            >
+              <RotateCcw size={14} aria-hidden /> {t.loadModels}
+            </button>
+          </div>
+        ) : (
+          <p className="flex items-center gap-2 text-secondary-text">
+            <Loader2 size={16} className="animate-spin" aria-hidden /> {t.detecting}
+          </p>
+        )}
+      </div>
+    )
+  }
 
   function update<K extends keyof AiSettings>(key: K, value: AiSettings[K]): void {
     setDraft((d) => (d ? { ...d, [key]: value } : d))

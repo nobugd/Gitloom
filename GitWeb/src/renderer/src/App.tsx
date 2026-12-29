@@ -166,11 +166,11 @@ function App(): JSX.Element {
     void repo.refreshBranches()
   }, [currentRepoPath, checkedOutBranch])
 
-  // Keep settings controls reachable under an idle floating chat. Preserve
-  // explicit opens, docked panels and any turn awaiting the user's approval.
+  // Only narrow windows tuck the docked chat aside. Settings pages keep the
+  // floating assistant available; its sheet overlays without blocking the
+  // form underneath (scrolling and clicks pass through outside the sheet).
   const chatAutoCollapsedRef = useRef(false)
-  const settingsOverlay = view === 'settings' && floating
-  const tuckChat = settingsOverlay || (compactShell && !floating)
+  const tuckChat = compactShell && !floating
   useEffect(() => {
     const ai = useAiStore.getState()
     if (tuckChat) {

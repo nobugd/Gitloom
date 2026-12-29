@@ -27,6 +27,7 @@ import { isFromFork, pullRequestForBranch, usePullRequestStore } from '../store/
 import { useRepoStore } from '../store/repoStore'
 import { getActiveAiConfig, isAiConfigured, useAiStore } from '../store/aiStore'
 import { generateCommitMessage } from '../lib/ai/commitMessage'
+import { buildLocalCommitContext } from '../../../shared/commitContext'
 import { reviewPrDraft } from '../lib/ai/prReview'
 import { useClickOutside } from '../lib/useClickOutside'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
@@ -630,8 +631,15 @@ function NewPullRequestWizard({
         : await window.api.git.branchDiff(currentRepoPath, effectiveBase, effectiveHead)
       if (!diff.trim()) throw new Error(t.noDiff)
       // The same generator as a commit, so a PR reads like the commits it carries.
-      const statusText = entries.map((e) => `${e.index}${e.worktree} ${e.path}`).join('\n')
-      const generated = await generateCommitMessage(settings, apiKey, effectiveHead, statusText, diff)
+      const context = buildLocalCommitContext({
+        repoPath: currentRepoPath,
+        status: useRepoStore.getState().status,
+        log: useRepoStore.getState().log,
+        staged: entries.filter((e) => e.index !== ' ' && e.index !== '?'),
+        unstaged: entries.filter((e) => e.worktree !== ' '),
+        diff
+      })
+      const generated = await generateCommitMessage(settings, apiKey, context)
       setTitle(generated.summary)
       setBody(generated.description)
       setFlashKey((k) => k + 1)

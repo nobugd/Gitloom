@@ -27,6 +27,7 @@ import { aiNotConfiguredMessage } from '../../../shared/aiPrompts'
 import { getActiveAiConfig, isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
 import { generateCommitMessage } from '../lib/ai/commitMessage'
+import { collectLocalCommitContext } from '../lib/ai/commitContextStore'
 import { renderCommitTemplate } from '../../../shared/commitTemplate'
 import { captureDust, prefersReducedMotion, type Dust } from '../lib/disintegrate'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
@@ -862,8 +863,9 @@ function ChangesView(): JSX.Element {
       if (request !== generation.revision) return
       const diff = await window.api.git.diffStagedAll(currentRepoPath)
       if (request !== generation.revision) return
-      const statusText = staged.map((e) => `${e.index}${e.worktree} ${e.path}`).join('\n')
-      const generated = await generateCommitMessage(settings, apiKey, currentBranch, statusText, diff, commitLanguage)
+      const context = await collectLocalCommitContext(currentRepoPath, diff)
+      if (request !== generation.revision) return
+      const generated = await generateCommitMessage(settings, apiKey, context, commitLanguage)
       if (request !== generation.revision) return
       setCommitDraft(generated)
       setLiveMessage(t.aiSummaryGenerated)

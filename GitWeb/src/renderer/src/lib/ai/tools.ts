@@ -5,6 +5,7 @@ import { useWorkflowDraftStore, type WorkflowDraft } from '../../store/workflowD
 import { chatToolAiConfig, getActiveAiConfig } from '../../store/aiStore'
 import { generateCommitMessage } from './commitMessage'
 import { renderCommitTemplate } from '../../../../shared/commitTemplate'
+import { collectLocalCommitContext } from './commitContextStore'
 import { decisionsToChoices, generateConflictResolution } from './conflictResolution'
 import { formatPullRequestStatus } from './prStatus'
 import { directPushBlock } from '../branchProtection'
@@ -1040,9 +1041,9 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       const { settings, apiKey } = await getActiveAiConfig()
 
       const diff = autoStage ? await window.assistantApi.git.diffUnstagedAll(repoPath) : await window.assistantApi.git.diffStagedAll(repoPath)
-      const statusText = filesToShow.map((e) => `${e.index}${e.worktree} ${e.path}`).join('\n')
       const branch = status.branch ?? '?'
-      const draft = await generateCommitMessage(settings, apiKey, branch, statusText, diff, appSettings.commitLanguage)
+      const context = await collectLocalCommitContext(repoPath, diff)
+      const draft = await generateCommitMessage(settings, apiKey, context, appSettings.commitLanguage)
       if (!draft.summary) throw new Error(t.aiNoCommitMessage)
       const suggestion = renderCommitTemplate(appSettings.commitTemplate ?? '', {
         ...draft,

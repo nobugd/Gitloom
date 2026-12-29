@@ -2,6 +2,12 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { AiSettings } from '../src/shared/ai'
 import { commitMessageLanguageInstruction } from '../src/shared/aiPrompts'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
+import { buildLocalCommitContext } from '../src/shared/commitContext'
+
+const localContext = buildLocalCommitContext({
+  repoPath: 'C:/repo', status: { branch: 'feature' } as never, log: [],
+  staged: [{ index: 'M', worktree: ' ', path: 'a.ts' } as never], unstaged: [], diff: 'diff'
+})
 
 const settings = {
   activeProvider: 'claude', providers: { claude: { model: 'mock', apiBaseUrl: '' } },
@@ -40,7 +46,7 @@ beforeEach(() => {
 })
 
 it('keeps the PR default and raw AI draft independent of commit preferences', async () => {
-  expect(await generateCommitMessage(settings, 'mock', 'feature', '', '')).toEqual(draft)
+  expect(await generateCommitMessage(settings, 'mock', localContext)).toEqual(draft)
   expect(send.mock.calls[0][2][1].content).toContain(commitMessageLanguageInstruction('en'))
 })
 

@@ -152,6 +152,8 @@ interface RepoState {
   refreshStashes: () => Promise<void>
   setView: (view: ViewName) => void
   selectFile: (path: string, staged: boolean) => Promise<void>
+  /** Re-reads the open file's diff in place; nothing changes on screen unless the content did. */
+  refreshSelectedFile: () => Promise<void>
   clearSelectedFile: () => void
   stagePaths: (paths: string[]) => Promise<void>
   unstagePaths: (paths: string[]) => Promise<void>
@@ -289,6 +291,34 @@ function describeWorktreeConflict(branch: string, path: string, missing: boolean
 
 function isHistoryRewritten(err: unknown): boolean {
   return isHistoryRewrittenMessage(describeError(err))
+}
+
+/** What the diff pane shows for one changed path: conflict sides, an untracked file's head, or the diff. */
+async function readFileView(
+  repoPath: string,
+  path: string,
+  staged: boolean,
+  entry: StatusEntry | undefined
+): Promise<{ conflictContent: string } | { diffText: string }> {
+  if (entry && isConflicted(entry)) {
+    // Missing when one side deleted the file: the resolver then offers whole sides.
+    return { conflictContent: (await readConflictedFile(repoPath, path)) ?? '' }
+  }
+  // git status reports an untracked directory as a single entry ending in
+  // "/" (it doesn't recurse into it) — that's not a file, so reading it
+  // would throw EISDIR.
+  if (path.endsWith('/')) return { diffText: getT().stores.untrackedFolder }
+  const isNewUntracked = !staged && entry?.index === '?' && entry?.worktree === '?'
+  if (isNewUntracked) {
+    // `git diff` shows nothing for untracked files; read the raw content instead.
+    // Only its head: a character takes at most 4 bytes, so this many bytes
+    // still tell whether there is more than the preview shows.
+    const content = await window.api.fs.readRepoFile(repoPath, path, NEW_FILE_PREVIEW_CHARS * 4 + 4)
+    const preview =
+      content.length > NEW_FILE_PREVIEW_CHARS ? `${content.slice(0, NEW_FILE_PREVIEW_CHARS)}\n${getT().stores.fileTruncated}` : content
+    return { diffText: preview || getT().stores.emptyNewFile }
+  }
+  return { diffText: await window.api.git.diff(path, repoPath, staged) }
 }
 
 // Guards against a stale scan (from a previous mount of the recent-repos
@@ -819,37 +849,58 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
 
     try {
-      if (conflicted) {
-        // Missing when one side deleted the file: the resolver then offers whole sides.
-        const content = (await readConflictedFile(repoPath, path)) ?? ''
-        if (!stillCurrent()) return
-        set({ conflictContent: content })
-        return
-      }
+      const view = await readFileView(repoPath, path, staged, entry)
+      if (!stillCurrent()) return
+      set(view)
+    } catch (err) {
+      if (!stillCurrent()) return
+      set({ error: describeError(err) })
+    }
+  },
 
-      // git status reports an untracked directory as a single entry ending in
-      // "/" (it doesn't recurse into it) — that's not a file, so reading it
-      // would throw EISDIR.
-      if (path.endsWith('/')) {
-        if (!stillCurrent()) return
-        set({ diffText: getT().stores.untrackedFolder })
-        return
-      }
+  refreshSelectedFile: async () => {
+    const { currentRepoPath, status, selectedFile } = get()
+    if (!currentRepoPath || !selectedFile || !status) return
+    const repoPath = currentRepoPath
+    const generation = repoOpenGeneration
+    const request = ++selectFileSeq
+    const path = selectedFile.path
+    const entry = status.entries.find((e) => e.path === path)
+    if (!entry) {
+      set({ selectedFile: null, diffText: '', conflictContent: null })
+      return
+    }
 
-      const isNewUntracked = !staged && entry?.index === '?' && entry?.worktree === '?'
-      if (isNewUntracked) {
-        // `git diff` shows nothing for untracked files; read the raw content instead.
-        // Only its head: a character takes at most 4 bytes, so this many bytes
-        // still tell whether there is more than the preview shows.
-        const content = await window.api.fs.readRepoFile(repoPath, path, NEW_FILE_PREVIEW_CHARS * 4 + 4)
-        if (!stillCurrent()) return
-        const preview =
-          content.length > NEW_FILE_PREVIEW_CHARS ? `${content.slice(0, NEW_FILE_PREVIEW_CHARS)}\n${getT().stores.fileTruncated}` : content
-        set({ diffText: preview || getT().stores.emptyNewFile })
-      } else {
-        const diffText = await window.api.git.diff(path, repoPath, staged)
-        if (!stillCurrent()) return
-        set({ diffText })
+    const conflicted = isConflicted(entry)
+    // A file staged or unstaged outside the app changed section: follow it so
+    // the diff still matches the entry the list shows as selected.
+    const { staged: stagedList, unstaged } = splitStatus(status)
+    const inStaged = stagedList.some((e) => e.path === path)
+    const inUnstaged = unstaged.some((e) => e.path === path)
+    const staged = conflicted ? false : selectedFile.staged ? inStaged || !inUnstaged : inUnstaged ? false : inStaged
+    if (selectedFile.staged !== staged || selectedFile.conflicted !== conflicted) {
+      set({ selectedFile: { path, staged, conflicted } })
+    }
+
+    const stillCurrent = (): boolean => {
+      const selected = get().selectedFile
+      return (
+        request === selectFileSeq &&
+        generation === repoOpenGeneration &&
+        get().currentRepoPath === repoPath &&
+        selected?.path === path &&
+        selected.staged === staged
+      )
+    }
+
+    try {
+      const view = await readFileView(repoPath, path, staged, entry)
+      if (!stillCurrent()) return
+      const current = get()
+      if ('conflictContent' in view) {
+        if (current.conflictContent !== view.conflictContent) set({ conflictContent: view.conflictContent })
+      } else if (current.diffText !== view.diffText || current.conflictContent !== null) {
+        set({ diffText: view.diffText, conflictContent: null })
       }
     } catch (err) {
       if (!stillCurrent()) return

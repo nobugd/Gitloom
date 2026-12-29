@@ -21,6 +21,7 @@ import {
   StepForward,
   MoreHorizontal,
   Pencil,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
@@ -473,6 +474,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const branches = useRepoStore((s) => s.branches)
   const selectFile = useRepoStore((s) => s.selectFile)
   const clearSelectedFile = useRepoStore((s) => s.clearSelectedFile)
+  const refreshStatus = useRepoStore((s) => s.refreshStatus)
+  const refreshSelectedFile = useRepoStore((s) => s.refreshSelectedFile)
   const stagePaths = useRepoStore((s) => s.stagePaths)
   const unstagePaths = useRepoStore((s) => s.unstagePaths)
   const discardPaths = useRepoStore((s) => s.discardPaths)
@@ -690,6 +693,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const { staged, unstaged, conflicted } = useMemo(() => splitStatus(status), [status])
   const caseCollisions = status?.caseCollisions ?? []
 
+  const [refreshing, setRefreshing] = useState(false)
+  // Bumped by the manual refresh so the +/- stats reload even when the fresh
+  // status snapshot is identical to the previous one (content-only edit).
+  const [refreshNonce, setRefreshNonce] = useState(0)
+
   // +/- per file. Refetched whenever status changes: a cheap `diff --numstat`
   // pair that never blocks the list, which renders without it.
   const [lineStats, setLineStats] = useState<{ staged: Map<string, FileLineStat>; unstaged: Map<string, FileLineStat> } | null>(null)
@@ -709,7 +717,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     return () => {
       alive = false
     }
-  }, [currentRepoPath, status])
+  }, [currentRepoPath, status, refreshNonce])
 
   const meterEntries = useMemo(() => {
     const byPath = new Map<string, { code: string }>()
@@ -855,19 +863,26 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       return
     }
     const current = selectedFile
-    const stillPresent =
-      current !== null &&
-      (current.conflicted
-        ? conflicted.some((e) => e.path === current.path)
-        : current.staged
-          ? staged.some((e) => e.path === current.path)
-          : unstaged.some((e) => e.path === current.path))
-    if (stillPresent) return
+    if (current) {
+      const isConflictedNow = conflicted.some((e) => e.path === current.path)
+      const isStagedNow = staged.some((e) => e.path === current.path)
+      const isUnstagedNow = unstaged.some((e) => e.path === current.path)
+      // Still changed somewhere: keep it open, following a side move in place.
+      if (isConflictedNow || isStagedNow || isUnstagedNow) {
+        const sameSlot = current.conflicted
+          ? isConflictedNow
+          : current.staged
+            ? isStagedNow
+            : isUnstagedNow
+        if (!sameSlot) void refreshSelectedFile()
+        return
+      }
+    }
     const first = conflicted[0] ?? staged[0] ?? unstaged[0]
     if (!first) return
     const isStaged = staged.some((e) => e.path === first.path) && !conflicted.some((e) => e.path === first.path)
     void selectFile(first.path, isStaged)
-  }, [narrow, totalCount, selectedFile, conflicted, staged, unstaged, selectFile, clearSelectedFile])
+  }, [narrow, totalCount, selectedFile, conflicted, staged, unstaged, selectFile, refreshSelectedFile, clearSelectedFile])
 
   useEffect(() => {
     if (!shouldVirtualize) return
@@ -1080,6 +1095,33 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   async function handleStageAll(): Promise<void> {
     await handleStageSubset(filteredUnstaged.map((e) => e.path))
   }
+
+  async function handleRefreshList(): Promise<void> {
+    if (refreshing || isBusy) return
+    setRefreshing(true)
+    try {
+      await refreshStatus()
+      setRefreshNonce((n) => n + 1)
+      // Updates the open diff in place only when the content changed, so the
+      // pane never flashes through its loading state.
+      await refreshSelectedFile()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const refreshListButton = (className: string): JSX.Element => (
+    <button
+      type="button"
+      onClick={() => void handleRefreshList()}
+      disabled={refreshing || isBusy}
+      className={className}
+      aria-label={t.refreshChanges}
+      title={t.refreshChanges}
+    >
+      <RefreshCw size={14} className={refreshing ? 'animate-spin' : undefined} aria-hidden />
+    </button>
+  )
 
   async function handleQuickStash(paths?: string[]): Promise<void> {
     if (isBusy || !!bulkAction) return
@@ -1520,6 +1562,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               <Archive size={13} aria-hidden />
               {checkedAllPaths.length > 0 && <span className="tabular-nums">{checkedAllPaths.length}</span>}
             </button>
+            {refreshListButton('btn-ghost size-6 shrink-0 px-0')}
             <button ref={filterButtonRef} type="button" className={`btn-ghost size-6 shrink-0 px-0 ${filter || currentOnly ? 'text-command-blue' : ''}`}
               aria-label={t.filterFiles} aria-expanded={filterOpen} title={filter ? `${t.filterFiles}: ${filter}` : t.filterFiles}
               onClick={() => { setFilterOpen((v) => !v) }}>
@@ -1685,6 +1728,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
               />
             </label>
+            {refreshListButton('btn-ghost size-7 shrink-0 px-0')}
             <SectionHint align="right">
               <p className="mb-2 font-medium text-primary-text">{t.shortcuts}</p>
               <dl className="space-y-1.5">

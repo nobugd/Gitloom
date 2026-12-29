@@ -2,7 +2,7 @@
 
 [README](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-Gitloom ships as ready-made installers on [GitHub Releases](https://github.com/nobugd/OpenGitDesktop/releases).
+Gitloom ships as ready-made installers on [GitHub Releases](https://github.com/nobugd/Gitloom/releases).
 **No source code, Node.js or build step is needed** — download the file for your system and install it.
 
 | System | File in the latest release | How it installs |
@@ -19,12 +19,12 @@ It needs **Git** installed (it uses the Git on your system). On macOS you can al
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 
 The scripts are [`install.ps1`](install.ps1) and [`install.sh`](install.sh) — read them first if you like.
@@ -42,20 +42,20 @@ The scripts are [`install.ps1`](install.ps1) and [`install.sh`](install.sh) — 
 ### Step 0 — How to download (all systems)
 
 The steps below read the latest release from the public GitHub API:
-`https://api.github.com/repos/nobugd/OpenGitDesktop/releases/latest`
+`https://api.github.com/repos/nobugd/Gitloom/releases/latest`
 
 If that URL answers **404**, the repository is private for this user. Use the GitHub CLI instead
 (it must be signed in with access to the repo — `gh auth status`), replacing the download line with:
 
 ```bash
-gh release download --repo nobugd/OpenGitDesktop --pattern "<file pattern>" --dir "<folder>" --clobber
+gh release download --repo nobugd/Gitloom --pattern "<file pattern>" --dir "<folder>" --clobber
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$repo = 'nobugd/OpenGitDesktop'
+$repo = 'nobugd/Gitloom'
 
 # 1. Git is required — install it if missing
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -85,7 +85,7 @@ A Start-menu and desktop shortcut named **Gitloom** is created.
 
 ```bash
 set -e
-repo=nobugd/OpenGitDesktop
+repo=nobugd/Gitloom
 api=https://api.github.com/repos/$repo/releases/latest
 asset_url() { curl -fsSL "$api" | grep -o '"browser_download_url": *"[^"]*'"$1"'"' | head -n1 | cut -d'"' -f4; }
 
@@ -116,7 +116,7 @@ Two options — the agent asks the user which one (see the note at the top of th
 
 ```bash
 set -e
-repo=nobugd/OpenGitDesktop
+repo=nobugd/Gitloom
 api=https://api.github.com/repos/$repo/releases/latest
 
 # 1. Git is required — the Command Line Tools provide it
@@ -168,7 +168,7 @@ node_ok || { echo "Node.js 22.12+ is required (found $(node -v 2>/dev/null || ec
 # 2. Get the code (or update an existing copy)
 src="$HOME/Gitloom"
 if [ -d "$src/.git" ]; then git -C "$src" pull --ff-only
-else git clone --depth 1 https://github.com/nobugd/OpenGitDesktop.git "$src"; fi
+else git clone --depth 1 https://github.com/nobugd/Gitloom.git "$src"; fi
 
 # 3. Build the app for this Mac (no signing identity needed)
 cd "$src/GitWeb"

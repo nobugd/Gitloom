@@ -17,7 +17,7 @@ use crate::error::{AppError, AppResult, Msg};
 use crate::ipc::{json, Args};
 use crate::msg;
 
-const UPDATE_REPOSITORY: &str = "nobugd/OpenGitDesktop";
+const UPDATE_REPOSITORY: &str = "nobugd/Gitloom";
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(8);
 const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 

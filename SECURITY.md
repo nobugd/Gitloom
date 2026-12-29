@@ -3,7 +3,7 @@
 ## Versões suportadas
 
 Apenas a versão mais recente publicada em
-[Releases](https://github.com/nobugd/OpenGitDesktop/releases) recebe
+[Releases](https://github.com/nobugd/Gitloom/releases) recebe
 correções de segurança. A atualização automática está desativada; instale a
 versão nova a partir do Release (veja o [INSTALL.md](INSTALL.md)).
 Mantenha-o atualizado.
@@ -12,7 +12,7 @@ Mantenha-o atualizado.
 
 **Não abra uma issue pública.** Use o reporte privado do GitHub:
 
-1. Acesse a aba [Security](https://github.com/nobugd/OpenGitDesktop/security)
+1. Acesse a aba [Security](https://github.com/nobugd/Gitloom/security)
    do repositório.
 2. Clique em **Report a vulnerability**.
 3. Descreva o problema, os passos para reproduzir e o impacto esperado.

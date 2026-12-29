@@ -1,6 +1,6 @@
 # Gitloom installer for Windows 10 / 11 (x64).
 #
-#   irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 #
 # Installs Git if it is missing (winget), downloads the latest release installer,
 # runs it silently per user (no admin prompt) and opens the app.
@@ -11,7 +11,7 @@
   $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far slower with the progress bar
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $repo = 'nobugd/OpenGitDesktop'
+  $repo = 'nobugd/Gitloom'
 
   if ([Environment]::Is64BitOperatingSystem -eq $false) {
     Write-Host 'Gitloom needs 64-bit Windows.' -ForegroundColor Red

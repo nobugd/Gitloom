@@ -10,7 +10,7 @@ import { useLocale, useT } from '../lib/i18n'
 
 type AboutMessages = Messages['about']
 
-const REPO_URL = 'https://github.com/nobugd/OpenGitDesktop'
+const REPO_URL = 'https://github.com/nobugd/Gitloom'
 
 function formatBuildTime(locale: Locale, iso: string): string {
   const date = new Date(iso)

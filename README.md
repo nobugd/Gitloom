@@ -6,7 +6,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="License: GPL-2.0"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="Platforms: Windows, macOS, Linux">
-  <a href="https://github.com/nobugd/OpenGitDesktop/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/OpenGitDesktop?label=latest%20release&style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="Latest release"></a>
 </p>
 
 <h1 align="center">Gitloom</h1>
@@ -103,7 +103,7 @@ Gitloom brings the everyday Git workflow into one focused desktop window — and
 
 ## Download & install
 
-Get the latest build from **[Releases](https://github.com/nobugd/OpenGitDesktop/releases/latest)**.
+Get the latest build from **[Releases](https://github.com/nobugd/Gitloom/releases/latest)**.
 
 | Platform | Asset | Notes |
 |---|---|---|
@@ -117,18 +117,18 @@ Get the latest build from **[Releases](https://github.com/nobugd/OpenGitDesktop/
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 **Linux / macOS:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 
 Gitloom uses the **Git CLI installed on your system**, so Git must be available on `PATH`. The Windows script installs Git via `winget` when missing; the Debian/Ubuntu script installs it via `apt`. On other systems, install Git with your package manager first.
 
-> **Note:** Auto-update is currently disabled. Download new versions from [Releases](https://github.com/nobugd/OpenGitDesktop/releases/latest) and run the installer again.
+> **Note:** Auto-update is currently disabled. Download new versions from [Releases](https://github.com/nobugd/Gitloom/releases/latest) and run the installer again.
 
 ---
 

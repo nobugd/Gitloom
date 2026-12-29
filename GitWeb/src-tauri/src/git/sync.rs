@@ -3370,10 +3370,10 @@ mod tests {
 
     #[test]
     fn https_host_without_user_extracts_plain_https_hosts_only() {
-        assert_eq!(https_host_without_user("https://github.com/nobugd/OpenGitDesktop.git"), Some("github.com"));
+        assert_eq!(https_host_without_user("https://github.com/nobugd/Gitloom.git"), Some("github.com"));
         assert_eq!(https_host_without_user("https://git.corp.local:8443/team/repo.git"), Some("git.corp.local:8443"));
-        assert_eq!(https_host_without_user("https://nobugd@github.com/nobugd/OpenGitDesktop.git"), None);
-        assert_eq!(https_host_without_user("git@github.com:nobugd/OpenGitDesktop.git"), None);
-        assert_eq!(https_host_without_user("http://github.com/nobugd/OpenGitDesktop.git"), None);
+        assert_eq!(https_host_without_user("https://nobugd@github.com/nobugd/Gitloom.git"), None);
+        assert_eq!(https_host_without_user("git@github.com:nobugd/Gitloom.git"), None);
+        assert_eq!(https_host_without_user("http://github.com/nobugd/Gitloom.git"), None);
     }
 }

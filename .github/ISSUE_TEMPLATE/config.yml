@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Reportar uma vulnerabilidade de segurança
-    url: https://github.com/nobugd/OpenGitDesktop/security/advisories/new
+    url: https://github.com/nobugd/Gitloom/security/advisories/new
     about: Falhas de segurança são reportadas em privado, nunca em issue pública.

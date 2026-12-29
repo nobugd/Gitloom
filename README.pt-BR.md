@@ -12,7 +12,7 @@ Gitloom é um cliente Git de desktop multiplataforma (Windows, macOS e Linux), l
 
 ## Baixar e instalar
 
-Baixe o instalador da [última versão](https://github.com/nobugd/OpenGitDesktop/releases/latest):
+Baixe o instalador da [última versão](https://github.com/nobugd/Gitloom/releases/latest):
 
 | Sistema | Arquivo |
 |---|---|
@@ -25,12 +25,12 @@ Ou instale com um comando:
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 
 Você precisa ter **Git** instalado no sistema. O guia completo está em [INSTALL.md](INSTALL.md).

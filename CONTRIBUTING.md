@@ -5,7 +5,7 @@ propor mudanças sem atrito.
 
 ## Antes de começar
 
-- **Bugs e ideias:** abra uma [issue](https://github.com/nobugd/OpenGitDesktop/issues)
+- **Bugs e ideias:** abra uma [issue](https://github.com/nobugd/Gitloom/issues)
   usando um dos modelos. Para mudanças grandes, discuta na issue antes de
   escrever código — evita retrabalho dos dois lados.
 - **Falhas de segurança:** não abra issue pública. Siga o [`SECURITY.md`](SECURITY.md).

@@ -2,9 +2,9 @@
 # One layout (_layouts/landing.html) and one text file per language (_data/).
 title: Gitloom
 url: https://nobugd.github.io
-baseurl: /OpenGitDesktop
-repo: https://github.com/nobugd/OpenGitDesktop
-raw: https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main
+baseurl: /Gitloom
+repo: https://github.com/nobugd/Gitloom
+raw: https://raw.githubusercontent.com/nobugd/Gitloom/main
 languages:
   - code: en
     name: English

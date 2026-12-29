@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="许可证：GPL-2.0"></a>
-  <a href="https://github.com/nobugd/OpenGitDesktop/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/OpenGitDesktop?label=latest%20release&style=flat-square" alt="最新版本"></a>
+  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="最新版本"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台：Windows、macOS、Linux">
 </p>
 
@@ -103,7 +103,7 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 
 ## 下载与安装
 
-前往 **[Releases](https://github.com/nobugd/OpenGitDesktop/releases/latest)** 获取最新版本。
+前往 **[Releases](https://github.com/nobugd/Gitloom/releases/latest)** 获取最新版本。
 
 | 平台 | 安装包 | 说明 |
 |---|---|---|
@@ -117,18 +117,18 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 **Windows（PowerShell）：**
 
 ```powershell
-irm https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nobugd/Gitloom/main/install.ps1 | iex
 ```
 
 **Linux / macOS：**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 ```
 
 Gitloom 使用**系统已安装的 Git CLI**，因此 `PATH` 中必须能找到 Git。Windows 脚本会在缺少 Git 时通过 `winget` 安装；Debian/Ubuntu 脚本会通过 `apt` 安装。其他系统请先用包管理器安装 Git。
 
-> **注意：** 自动更新当前已禁用。请从 [Releases](https://github.com/nobugd/OpenGitDesktop/releases/latest) 下载新版本并重新运行安装包。
+> **注意：** 自动更新当前已禁用。请从 [Releases](https://github.com/nobugd/Gitloom/releases/latest) 下载新版本并重新运行安装包。
 
 ---
 

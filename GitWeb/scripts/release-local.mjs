@@ -140,7 +140,7 @@ try {
     .join('\n')
 
   const compare = latestTag
-    ? `**Changelog completo:** [${latestTag}...${tag}](https://github.com/nobugd/OpenGitDesktop/compare/${latestTag}...${tag})`
+    ? `**Changelog completo:** [${latestTag}...${tag}](https://github.com/nobugd/Gitloom/compare/${latestTag}...${tag})`
     : ''
 
   const notes = `## O que mudou
@@ -165,7 +165,7 @@ ${compare}
     'gh',
     [
       'release', 'create', tag,
-      '--repo', 'nobugd/OpenGitDesktop',
+      '--repo', 'nobugd/Gitloom',
       '--target', sha,
       '--title', `${productName} ${tag}`,
       '--notes-file', notesPath,

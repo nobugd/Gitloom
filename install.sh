@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gitloom installer for Linux (x64) and macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/nobugd/OpenGitDesktop/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | bash
 #
 # Linux:  Debian / Ubuntu / Mint get the .deb (apt, also installs Git);
 #         any other distro gets the AppImage in ~/.local/bin.
@@ -13,7 +13,7 @@
 main() {
   set -euo pipefail
 
-  local repo=nobugd/OpenGitDesktop
+  local repo=nobugd/Gitloom
   local api="https://api.github.com/repos/$repo/releases/latest"
   tmp=$(mktemp -d)  # not local: the EXIT trap runs after main() returns
   trap 'rm -rf "$tmp"' EXIT

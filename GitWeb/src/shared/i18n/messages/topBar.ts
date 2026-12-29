@@ -164,6 +164,8 @@ const ptBR = {
     settings: 'Configurações'
   },
   backToRecents: 'Voltar para recentes',
+  openProject: 'Abrir projeto…',
+  cloneProject: 'Obter projeto…',
   repoBranchSync: 'Repositório, branch e sincronização',
   repoViews: 'Visões do repositório',
   upstreamUpToDate: 'Original em dia',
@@ -353,6 +355,8 @@ const en: M = {
     settings: 'Settings'
   },
   backToRecents: 'Back to recents',
+  openProject: 'Open project…',
+  cloneProject: 'Get project…',
   repoBranchSync: 'Repository, branch and sync',
   repoViews: 'Repository views',
   upstreamUpToDate: 'Original up to date',
@@ -538,6 +542,8 @@ const es: M = {
     settings: 'Configuración'
   },
   backToRecents: 'Volver a recientes',
+  openProject: 'Abrir proyecto…',
+  cloneProject: 'Obtener proyecto…',
   repoBranchSync: 'Repositorio, rama y sincronización',
   repoViews: 'Vistas del repositorio',
   upstreamUpToDate: 'Original al día',
@@ -716,6 +722,8 @@ const zhCN: M = {
     settings: '设置'
   },
   backToRecents: '返回最近打开的仓库',
+  openProject: '打开项目…',
+  cloneProject: '获取项目…',
   repoBranchSync: '仓库、分支和同步',
   repoViews: '仓库视图',
   upstreamUpToDate: '已与上游同步',

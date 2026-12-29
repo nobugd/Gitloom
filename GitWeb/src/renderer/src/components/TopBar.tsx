@@ -56,6 +56,8 @@ import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
 import RevisionDiffModal from './RevisionDiffModal'
 import UpstreamSyncCard from './UpstreamSyncCard'
+import CloneModal from './CloneModal'
+import RepoPickerModal from './RepoPickerModal'
 import { LaneMark } from './RepoLane'
 import { isConflicted } from '../../../shared/git'
 
@@ -77,8 +79,6 @@ const COMPACT_STATUS_TRIGGER =
 const CHEVRON = 'ml-1 shrink-0 text-tertiary-text transition-transform duration-200'
 const MENU_PANEL =
   'fixed z-30 min-w-[224px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
-const ROW_ICON =
-  'rounded-sm p-1 text-tertiary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-90'
 const MENU_ITEM =
   'flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-body text-primary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:scale-[0.98] active:bg-primary-text/15'
 
@@ -121,12 +121,14 @@ function samePath(a: string | null, b: string | null): boolean {
   return norm(a) === norm(b)
 }
 
-/** The last two folders of a path, enough to tell worktrees apart in a narrow menu. */
-function shortFolder(path: string): string {
-  const shown = displayFolder(path)
-  const sep = shown.includes('\\') ? '\\' : '/'
-  const parts = shown.split(sep).filter(Boolean)
-  return parts.length > 2 ? `…${sep}${parts.slice(-2).join(sep)}` : shown
+function readRecentBranches(repo: string): string[] {
+  try {
+    const names = JSON.parse(localStorage.getItem('gitloom:recent-branches:' + repo) ?? '[]')
+    if (Array.isArray(names)) return names.filter((name): name is string => typeof name === 'string')
+  } catch {
+    // Storage may be unavailable.
+  }
+  return []
 }
 
 function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
@@ -135,9 +137,14 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const openRepository = useRepoStore((s) => s.openRepository)
   const closeRepository = useRepoStore((s) => s.closeRepository)
   const leaveView = useRepoStore((s) => s.leaveView)
-  const t = useT().topBar
+  const addRecentRepositories = useRepoStore((s) => s.addRecentRepositories)
+  const setError = useRepoStore((s) => s.setError)
+  const messages = useT()
+  const t = messages.topBar
   const [repoFilter, setRepoFilter] = useState('')
   const [open, setOpen] = useState(false)
+  const [showClone, setShowClone] = useState(false)
+  const [foundRepoPaths, setFoundRepoPaths] = useState<string[] | null>(null)
   const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -154,6 +161,34 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   function toggle(): void {
     if (!open && triggerRef.current) setMenuPos(menuPositionFromTrigger(triggerRef.current))
     setOpen((v) => !v)
+  }
+
+  async function handleOpenProject(): Promise<void> {
+    setOpen(false)
+    setRepoFilter('')
+    const path = await window.api.dialogs.openDirectory()
+    if (!path) return
+    try {
+      if (await window.api.git.repositoryRoot(path)) {
+        leaveView(() => void openRepository(path))
+        return
+      }
+      const found = await window.api.git.scanForRepositories(path)
+      if (found.length === 0) setError(messages.initial.noRepoFound(path))
+      else if (found.length === 1) leaveView(() => void openRepository(found[0]))
+      else setFoundRepoPaths(found)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  async function handleConfirmRepoPicker(selectedPaths: string[]): Promise<void> {
+    setFoundRepoPaths(null)
+    if (selectedPaths.length === 1) leaveView(() => void openRepository(selectedPaths[0]))
+    else if (selectedPaths.length > 1) {
+      await addRecentRepositories(selectedPaths)
+      leaveView(closeRepository)
+    }
   }
 
   return (
@@ -206,6 +241,23 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
         menuPos &&
         createPortal(
           <div ref={menuRef} role="menu" style={{ top: menuPos.top, left: menuPos.left }} className={`${MENU_PANEL} max-w-[340px]`}>
+            <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => void handleOpenProject()}>
+              <FolderOpen size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+              <span>{t.openProject}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false)
+                setShowClone(true)
+              }}
+            >
+              <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+              <span>{t.cloneProject}</span>
+            </button>
+            <hr className="my-1 h-px border-0 bg-default-border" />
             {rail && (
               <>
                 <button
@@ -258,6 +310,13 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
           </div>,
           document.body
         )}
+      <RepoPickerModal
+        open={foundRepoPaths !== null}
+        repoPaths={foundRepoPaths ?? []}
+        onConfirm={(paths) => void handleConfirmRepoPicker(paths)}
+        onCancel={() => setFoundRepoPaths(null)}
+      />
+      <CloneModal open={showClone} onClose={() => setShowClone(false)} />
     </div>
   )
 }
@@ -282,7 +341,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
-  const t = useT().topBar
+  const { topBar: t, initial } = useT()
   const [mergeTarget, setMergeTarget] = useState<string | null>(null)
   const [newBranchOpen, setNewBranchOpen] = useState(false)
   const [newBranchFrom, setNewBranchFrom] = useState<string | null>(null)
@@ -293,7 +352,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const [checkTarget, setCheckTarget] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ name: string; force: boolean } | null>(null)
   const [filter, setFilter] = useState('')
-  const [localOpen, setLocalOpen] = useState(true)
+  const [recentOpen, setRecentOpen] = useState(true)
+  const [localOpen, setLocalOpen] = useState<boolean | null>(null)
+  const [upstreams, setUpstreams] = useState<Map<string, string> | null>(null)
   const [remoteOpen, setRemoteOpen] = useState(true)
   // Stores folder keys whose expand state was toggled from their default.
   const [toggledFolders, setToggledFolders] = useState<Set<string>>(() => new Set())
@@ -305,18 +366,63 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const ref = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const rowMenuRef = useRef<HTMLDivElement>(null)
+  const branchListRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => {
     setOpen(false)
     triggerRef.current?.focus()
   }, [])
   const closeRowMenu = useCallback(() => setRowMenu(null), [])
-  useClickOutside([ref, menuRef], close)
+  useClickOutside([ref, menuRef, rowMenuRef], close)
   useClickOutside([rowMenuRef], closeRowMenu)
   useMenuKeyboard(menuRef, open, close)
   useMenuKeyboard(rowMenuRef, rowMenu !== null, closeRowMenu)
 
-  const currentBranch = branches.find((b) => b.isCurrent)?.name ?? status?.branch ?? '—'
+  const checkedOut = branches.find((b) => b.isCurrent)?.name
+  const currentBranch = checkedOut ?? status?.branch ?? '—'
+  useEffect(() => {
+    if (!repoPath || !checkedOut) return
+    const names = readRecentBranches(repoPath)
+    if (names[0] === checkedOut) return
+    try {
+      localStorage.setItem('gitloom:recent-branches:' + repoPath, JSON.stringify([checkedOut, ...names.filter((n) => n !== checkedOut)].slice(0, 5)))
+    } catch {
+      // The current branch remains available without storage.
+    }
+  }, [repoPath, checkedOut])
+
+  useEffect(() => {
+    if (!open || !repoPath) return
+    let active = true
+    window.api.git.branchOverview(repoPath).then((rows) => {
+      if (!active) return
+      const names = new Map<string, string>()
+      for (const row of rows) if (row.upstream && !row.gone) names.set(row.name, row.upstream)
+      setUpstreams(names)
+    }, () => { /* Upstream labels are optional. */ })
+    return () => { active = false }
+  }, [open, repoPath])
+
+  const recentBranches = useMemo(() => {
+    if (!open) return []
+    const names = repoPath ? readRecentBranches(repoPath) : []
+    const recent = names.flatMap((name) => branches.find((b) => b.name === name) ?? [])
+    return recent.length ? recent : branches.filter((b) => b.isCurrent)
+  }, [open, repoPath, branches])
+  const recentTree = useMemo(() => {
+    const tree = buildPathTree(recentBranches, (b) => b.name)
+    function rank(node: (typeof tree)[number]): number {
+      if (node.kind === 'leaf') return recentBranches.indexOf(node.item)
+      const prefix = node.path + '/'
+      return recentBranches.findIndex((branch) => branch.name.startsWith(prefix))
+    }
+    function order(nodes: typeof tree): void {
+      nodes.sort((a, b) => rank(a) - rank(b))
+      for (const node of nodes) if (node.kind === 'folder') order(node.children)
+    }
+    order(tree)
+    return tree
+  }, [recentBranches])
   const query = filter.trim().toLowerCase()
   const visibleLocal = useMemo(
     () => (query ? branches.filter((b) => b.name.toLowerCase().includes(query)) : branches),
@@ -352,7 +458,10 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   }
 
   function toggle(): void {
-    if (!open && triggerRef.current) setMenuPos(menuPositionFromTrigger(triggerRef.current))
+    if (!open && triggerRef.current) {
+      setMenuPos(menuPositionFromTrigger(triggerRef.current))
+      setUpstreams(null)
+    }
     setFilter('')
     setOpen((v) => !v)
   }
@@ -404,7 +513,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       return
     }
     const rect = buttonEl.getBoundingClientRect()
-    const pos = clampBranchMenu(rect.right - 248, rect.bottom + 4, 290)
+    const pos = rail
+      ? clampBranchMenu(rect.right - 248, rect.bottom + 4, 290)
+      : clampBranchMenu(rect.right + 256 <= window.innerWidth ? rect.right + 6 : rect.left - 254, rect.top, 290)
     setRowMenu({ kind: 'local', branch, ...pos })
   }
 
@@ -425,17 +536,19 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const DEPTH_STEP = 18
   const BASE_PAD = 8
 
-  function renderLocalNodes(nodes: PathTreeNode<(typeof branches)[number]>[], depth: number): JSX.Element[] {
+  function renderLocalNodes(nodes: PathTreeNode<(typeof branches)[number]>[], depth: number, recent = false): JSX.Element[] {
     return nodes.map((node) => {
       const padLeft = BASE_PAD + depth * DEPTH_STEP
       if (node.kind === 'folder') {
-        const key = `local:${node.path}`
+        const key = `${recent ? 'recent' : 'local'}:${node.path}`
         const hasCurrent = node.children.some((c) => (c.kind === 'leaf' ? c.item.isCurrent : c.containsPinned))
-        const expanded = isFolderExpanded(key, hasCurrent)
+        const expanded = isFolderExpanded(key, recent || hasCurrent)
         return (
           <li key={key}>
             <button
               type="button"
+              role={rail ? undefined : 'menuitem'}
+              disabled={!rail && !!query}
               onClick={() => toggleFolder(key)}
               aria-expanded={expanded}
               style={{ paddingLeft: padLeft }}
@@ -455,7 +568,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             {expanded && (
               <div className="nl-tree-group">
                 <span className="nl-tree-guide" style={{ left: padLeft + 7 }} aria-hidden />
-                <ul className="flex flex-col">{renderLocalNodes(node.children, depth + 1)}</ul>
+                <ul className="flex flex-col">{renderLocalNodes(node.children, depth + 1, recent)}</ul>
               </div>
             )}
           </li>
@@ -465,12 +578,13 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       const branch = node.item
       const isDefault = isDefaultBranchName(branch.name)
       const menuOpen = rowMenu?.kind === 'local' && rowMenu.branch.name === branch.name
-      const inspected = logBranch === branch.name
+      const inspected = rail && logBranch === branch.name
+      const upstream = upstreams?.get(branch.name) ?? (branch.isCurrent ? status?.upstream : null)
       return (
         <li
           key={branch.name}
           style={{ paddingLeft: padLeft }}
-          className={`nl-tree-row group/branch ${inspected ? 'is-inspected' : branch.isCurrent ? 'is-active' : ''}`}
+          className={`nl-tree-row group/branch ${inspected ? 'is-inspected' : rail && branch.isCurrent ? 'is-active' : ''}`}
         >
           {/* Reserved 16px chevron column keeps branch icons aligned with sibling folder icons */}
           <span aria-hidden />
@@ -486,21 +600,30 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
           <button
             type="button"
             disabled={isBusy}
+            role={rail ? undefined : 'menuitem'}
+            data-branch={rail ? undefined : branch.name}
+            aria-current={branch.isCurrent || undefined}
             title={
               branch.worktreePath
                 ? branch.worktreeMissing
                   ? t.worktreeGoneTitle(branch.name, displayFolder(branch.worktreePath))
                   : t.openWorktreeTitle(branch.name, displayFolder(branch.worktreePath))
-                : t.branchInspectHint(branch.name)
+                : rail ? t.branchInspectHint(branch.name) : branch.name
             }
-            onClick={() => void setLogBranch(branch.name)}
-            onDoubleClick={() => checkoutLocalBranch(branch)}
+            onClick={() => rail ? void setLogBranch(branch.name) : checkoutLocalBranch(branch)}
+            onDoubleClick={rail ? () => checkoutLocalBranch(branch) : undefined}
+            onKeyDown={(e) => {
+              if (!rail && e.key === 'ArrowRight') openRowActions(branch, e.currentTarget.parentElement!)
+            }}
             onContextMenu={(e) => openLocalContextMenu(e, branch)}
-            className={`min-w-0 truncate text-left text-[12.5px] leading-6 ${
+            className={`flex min-w-0 items-center gap-2 text-left text-[12.5px] leading-6 ${
               branch.isCurrent || inspected ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
             }`}
           >
-            {node.name}
+            <span className="truncate">{node.name}</span>
+            {!rail && upstream && (
+              <span title={upstream} className="max-w-[50%] truncate text-[11.5px] font-normal text-tertiary-text">{upstream}</span>
+            )}
           </button>
           <span className="flex shrink-0 items-center gap-1 pr-0.5">
             {branch.isCurrent && status && status.ahead > 0 && (
@@ -513,7 +636,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 ↓{status.behind}
               </span>
             )}
-            {branch.isCurrent ? (
+            {branch.isCurrent ? rail && (
               <span className="rounded-[4px] bg-warning-amber-soft px-1 py-px text-[9.5px] font-semibold tracking-wide text-warning-amber" aria-label={t.currentMarker}>
                 HEAD
               </span>
@@ -525,25 +648,26 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                     : 'bg-command-blue-soft text-command-blue'
                 }`}
               >
-                wt
+                {rail ? 'wt' : branch.worktreeMissing ? t.worktreeFolderGone : t.worktreeBadge}
               </span>
             ) : null}
           </span>
           <button
             type="button"
             aria-haspopup="menu"
+            role={rail ? undefined : 'menuitem'}
             aria-expanded={menuOpen}
-            aria-label={t.branchActions}
+            aria-label={rail ? t.branchActions : branch.name + ' · ' + t.branchActions}
             title={t.branchActions}
             onClick={(e) => {
               e.stopPropagation()
               openRowActions(branch, e.currentTarget)
             }}
             className={`flex size-[20px] items-center justify-center rounded-sm text-tertiary-text transition-opacity hover:bg-hover-overlay hover:text-primary-text ${
-              menuOpen ? 'opacity-100 bg-hover-overlay text-primary-text' : 'opacity-0 group-focus-within/branch:opacity-100 group-hover/branch:opacity-100'
+              menuOpen ? 'opacity-100 bg-hover-overlay text-primary-text' : !rail ? '' : 'opacity-0 group-focus-within/branch:opacity-100 group-hover/branch:opacity-100'
             }`}
           >
-            <MoreHorizontal size={12} aria-hidden />
+            {rail ? <MoreHorizontal size={12} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
           </button>
         </li>
       )
@@ -560,6 +684,8 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
           <li key={key}>
             <button
               type="button"
+              role={rail ? undefined : 'menuitem'}
+              disabled={!rail && !!query}
               onClick={() => toggleFolder(key)}
               aria-expanded={expanded}
               style={{ paddingLeft: padLeft }}
@@ -588,17 +714,23 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
 
       const remote = node.item
       const isDefault = isDefaultBranchName(remote)
-      const inspected = logBranch === remote
+      const inspected = rail && logBranch === remote
       return (
         <li key={remote}>
           <button
             type="button"
             disabled={isBusy}
             style={{ paddingLeft: padLeft }}
-            title={t.branchInspectHint(remote)}
-            onClick={() => void setLogBranch(remote)}
-            onDoubleClick={() => void checkoutRemoteBranch(remote)}
-            onContextMenu={(e) => openRemoteContextMenu(e, remote)}
+            role={rail ? undefined : 'menuitem'}
+            data-branch={rail ? undefined : remote}
+            title={rail ? t.branchInspectHint(remote) : t.checkoutRemoteTitle(remote.slice(remote.indexOf('/') + 1), remote)}
+            onClick={() => {
+              if (rail) return void setLogBranch(remote)
+              setOpen(false)
+              void checkoutRemoteBranch(remote)
+            }}
+            onDoubleClick={rail ? () => void checkoutRemoteBranch(remote) : undefined}
+            onContextMenu={rail ? (e) => openRemoteContextMenu(e, remote) : undefined}
             className={`nl-tree-row w-full text-left text-[12.5px] disabled:opacity-40 ${
               inspected ? 'is-inspected font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
             }`}
@@ -620,8 +752,48 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     })
   }
 
-  const effectiveLocalOpen = query ? true : localOpen
-  const effectiveRemoteOpen = query ? true : remoteOpen
+  function renderSection(label: string, count: number, expanded: boolean, toggle: () => void, rows: () => JSX.Element[]): JSX.Element | null {
+    if (!count) return null
+    const visible = !!query || expanded
+    return (
+      <div>
+        <button
+          type="button"
+          role={rail ? undefined : 'menuitem'}
+          disabled={!rail && !!query}
+          onClick={toggle}
+          aria-expanded={visible}
+          className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1 text-left text-[12px] font-semibold text-primary-text/90 transition-colors hover:bg-hover-overlay"
+        >
+          {visible ? (
+            <ChevronDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          ) : (
+            <ChevronRight size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          )}
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="shrink-0 pr-1 text-[10.5px] font-normal tabular-nums text-tertiary-text">{count}</span>
+        </button>
+        {visible && (
+          <div className="nl-tree-group mt-0.5">
+            <span className="nl-tree-guide" style={{ left: 9 }} aria-hidden />
+            <ul className="flex flex-col">{rows()}</ul>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const localExpanded = localOpen ?? (rail || recentBranches.length === 0)
+  const sections = (rail || open) && (
+    <div className="flex flex-col gap-1">
+      {!rail && !query && renderSection(initial.recents, recentBranches.length, recentOpen, () => setRecentOpen(!recentOpen),
+        () => renderLocalNodes(recentTree, 1, true))}
+      {renderSection(t.localBranches, visibleLocal.length, localExpanded,
+        () => setLocalOpen(!localExpanded), () => renderLocalNodes(localTree, 1))}
+      {renderSection(t.remotes, visibleRemote.length, remoteOpen, () => setRemoteOpen(!remoteOpen),
+        () => renderRemoteNodes(remoteTree, 1))}
+    </div>
+  )
 
   return (
     <div className={rail ? 'relative flex min-h-0 flex-1 flex-col' : compact ? COMPACT_STATUS_CARD : 'relative shrink-0'} ref={ref}>
@@ -655,226 +827,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             {visibleLocal.length === 0 && visibleRemote.length === 0 ? (
               <p className="px-2 py-3 text-caption text-tertiary-text">{t.noBranchFound}</p>
             ) : (
-              <div className="flex flex-col gap-2">
-                {/* Local section */}
-                {visibleLocal.length > 0 && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setLocalOpen((v) => !v)}
-                      aria-expanded={effectiveLocalOpen}
-                      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1 text-left text-[12px] font-semibold text-primary-text/90 transition-colors hover:bg-hover-overlay"
-                    >
-                      {effectiveLocalOpen ? (
-                        <ChevronDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      ) : (
-                        <ChevronRight size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{t.localBranches}</span>
-                      <span className="shrink-0 pr-1 text-[10.5px] font-normal tabular-nums text-tertiary-text">
-                        {visibleLocal.length}
-                      </span>
-                    </button>
-                    {effectiveLocalOpen && (
-                      <div className="nl-tree-group mt-0.5">
-                        <span className="nl-tree-guide" style={{ left: 9 }} aria-hidden />
-                        <ul className="flex flex-col">{renderLocalNodes(localTree, 1)}</ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Remote section — expands directly inline, zero popup */}
-                {visibleRemote.length > 0 && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setRemoteOpen((v) => !v)}
-                      aria-expanded={effectiveRemoteOpen}
-                      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1 text-left text-[12px] font-semibold text-primary-text/90 transition-colors hover:bg-hover-overlay"
-                    >
-                      {effectiveRemoteOpen ? (
-                        <ChevronDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      ) : (
-                        <ChevronRight size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{t.remotes}</span>
-                      <span className="shrink-0 pr-1 text-[10.5px] font-normal tabular-nums text-tertiary-text">
-                        {visibleRemote.length}
-                      </span>
-                    </button>
-                    {effectiveRemoteOpen && (
-                      <div className="nl-tree-group mt-0.5">
-                        <span className="nl-tree-guide" style={{ left: 9 }} aria-hidden />
-                        <ul className="flex flex-col">{renderRemoteNodes(remoteTree, 1)}</ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              sections
             )}
           </div>
-          {rowMenu &&
-            createPortal(
-              <div
-                ref={rowMenuRef}
-                role="menu"
-                aria-label={t.branchActions}
-                style={{ top: rowMenu.top, left: rowMenu.left }}
-                className="fixed z-50 min-w-[232px] max-w-[288px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
-              >
-                {rowMenu.kind === 'local' ? (
-                  <>
-                    {!rowMenu.branch.isCurrent && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={isBusy}
-                        className={MENU_ITEM}
-                        onClick={() => checkoutLocalBranch(rowMenu.branch)}
-                      >
-                        <GitBranch size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                        <span className="truncate">{t.checkoutBranch(rowMenu.branch.name)}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => handleNewBranch(rowMenu.branch.name)}
-                    >
-                      <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.newBranchFrom(rowMenu.branch.name)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={MENU_ITEM}
-                      onClick={() => {
-                        const target = rowMenu.branch.name
-                        setRowMenu(null)
-                        setDiffBranchTarget(target)
-                      }}
-                    >
-                      <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.diffWithWorkingTree}</span>
-                    </button>
-                    <hr className="my-1 h-px border-0 bg-default-border" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => {
-                        const name = rowMenu.branch.name
-                        setRowMenu(null)
-                        void updateBranch(name)
-                      }}
-                    >
-                      <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.updateBranch}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => {
-                        const name = rowMenu.branch.name
-                        const needsUpstream =
-                          status?.branch === name
-                            ? !status.upstream
-                            : !remoteBranches.some((r) => r.endsWith(`/${name}`))
-                        setRowMenu(null)
-                        openPushPreview(name, needsUpstream ? 'publish' : 'push')
-                      }}
-                    >
-                      <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.pushBranch}</span>
-                    </button>
-                    <hr className="my-1 h-px border-0 bg-default-border" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => requestRename(rowMenu.branch.name)}
-                    >
-                      <Pencil size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.renameBranchMenu}</span>
-                    </button>
-                    {!rowMenu.branch.isCurrent && (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={isBusy}
-                          className={MENU_ITEM}
-                          onClick={() => requestMerge(rowMenu.branch.name)}
-                        >
-                          <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                          <span className="truncate">{t.mergeConfirm}</span>
-                        </button>
-                        {!rowMenu.branch.worktreePath && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            disabled={isBusy}
-                            className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
-                            onClick={() => requestDelete(rowMenu.branch.name)}
-                          >
-                            <Trash2 size={13} className="shrink-0" aria-hidden />
-                            <span className="truncate">{t.deleteConfirm}</span>
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => {
-                        const target = rowMenu.remote
-                        setRowMenu(null)
-                        void checkoutRemoteBranch(target)
-                      }}
-                    >
-                      <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.checkoutBranch(rowMenu.remote)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => handleNewBranch(rowMenu.remote)}
-                    >
-                      <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.newBranchFrom(rowMenu.remote)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={MENU_ITEM}
-                      onClick={() => {
-                        const target = rowMenu.remote
-                        setRowMenu(null)
-                        setDiffBranchTarget(target)
-                      }}
-                    >
-                      <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.diffWithWorkingTree}</span>
-                    </button>
-                  </>
-                )}
-              </div>,
-              document.body
-            )}
         </>
       ) : (
       <button
@@ -909,14 +864,180 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
         <ChevronDown size={13} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       )}
+      {rowMenu &&
+        createPortal(
+          <div
+            ref={rowMenuRef}
+            role="menu"
+            aria-label={t.branchActions}
+            onClick={() => setOpen(false)}
+            style={{ top: rowMenu.top, left: rowMenu.left }}
+            className="fixed z-50 min-w-[232px] max-w-[288px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
+          >
+            {rowMenu.kind === 'local' ? (
+              <>
+                {!rowMenu.branch.isCurrent && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isBusy}
+                    className={MENU_ITEM}
+                    onClick={() => checkoutLocalBranch(rowMenu.branch)}
+                  >
+                    <GitBranch size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.checkoutBranch(rowMenu.branch.name)}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => handleNewBranch(rowMenu.branch.name)}
+                >
+                  <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.newBranchFrom(rowMenu.branch.name)}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    const target = rowMenu.branch.name
+                    setRowMenu(null)
+                    setDiffBranchTarget(target)
+                  }}
+                >
+                  <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.diffWithWorkingTree}</span>
+                </button>
+                <hr className="my-1 h-px border-0 bg-default-border" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    const name = rowMenu.branch.name
+                    setRowMenu(null)
+                    void updateBranch(name)
+                  }}
+                >
+                  <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.updateBranch}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    const name = rowMenu.branch.name
+                    const needsUpstream =
+                      status?.branch === name
+                        ? !status.upstream
+                        : !remoteBranches.some((r) => r.endsWith(`/${name}`))
+                    setRowMenu(null)
+                    openPushPreview(name, needsUpstream ? 'publish' : 'push')
+                  }}
+                >
+                  <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.pushBranch}</span>
+                </button>
+                <hr className="my-1 h-px border-0 bg-default-border" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => requestRename(rowMenu.branch.name)}
+                >
+                  <Pencil size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.renameBranchMenu}</span>
+                </button>
+                {!rowMenu.branch.isCurrent && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => requestMerge(rowMenu.branch.name)}
+                    >
+                      <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.mergeConfirm}</span>
+                    </button>
+                    {!rowMenu.branch.worktreePath && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isBusy}
+                        className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
+                        onClick={() => requestDelete(rowMenu.branch.name)}
+                      >
+                        <Trash2 size={13} className="shrink-0" aria-hidden />
+                        <span className="truncate">{t.deleteConfirm}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    const target = rowMenu.remote
+                    setRowMenu(null)
+                    void checkoutRemoteBranch(target)
+                  }}
+                >
+                  <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.checkoutBranch(rowMenu.remote)}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  className={MENU_ITEM}
+                  onClick={() => handleNewBranch(rowMenu.remote)}
+                >
+                  <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.newBranchFrom(rowMenu.remote)}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    const target = rowMenu.remote
+                    setRowMenu(null)
+                    setDiffBranchTarget(target)
+                  }}
+                >
+                  <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.diffWithWorkingTree}</span>
+                </button>
+              </>
+            )}
+          </div>,
+          document.body
+        )}
       {open &&
         menuPos &&
         createPortal(
           <div
             ref={menuRef}
             role="menu"
-            style={{ top: menuPos.top, left: menuPos.left }}
-            className={`${MENU_PANEL} max-w-[360px]`}
+            style={{
+              top: menuPos.top,
+              left: `clamp(8px, ${menuPos.left}px, 100vw - 368px)`,
+              maxHeight: `min(420px, 100vh - ${menuPos.top + 8}px)`
+            }}
+            className={`${MENU_PANEL} flex w-[min(360px,100vw-16px)] flex-col`}
           >
             <button type="button" role="menuitem" className={`${MENU_ITEM} text-command-blue`} onClick={() => handleNewBranch()}>
               <Plus size={14} aria-hidden /> {t.newBranch}
@@ -925,131 +1046,28 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
               <input
                 type="search"
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={(e) => {
+                  setFilter(e.target.value)
+                  if (branchListRef.current) branchListRef.current.scrollTop = 0
+                }}
+                onKeyDownCapture={(e) => {
+                  if (!query || e.key !== 'ArrowDown' || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  branchListRef.current?.querySelector<HTMLButtonElement>('[data-branch]:enabled')?.focus()
+                }}
                 placeholder={t.filterBranchesPlaceholder}
                 aria-label={t.filterBranches}
-                className="field mt-1.5 w-full py-1.5"
+                className="field mt-1.5 w-full shrink-0 py-1.5"
               />
             )}
-            <hr className="my-1.5 h-px border-0 bg-default-border" />
-            {visibleLocal.length === 0 && visibleRemote.length === 0 && (
-              <p className="px-2.5 py-1.5 text-caption text-tertiary-text">{t.noBranchFound}</p>
-            )}
-            {visibleLocal.map((branch) => (
-              <div key={branch.name} className="flex items-center">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`${MENU_ITEM} min-w-0 flex-1`}
-                  title={
-                    branch.worktreePath
-                      ? branch.worktreeMissing
-                        ? t.worktreeGoneTitle(branch.name, displayFolder(branch.worktreePath))
-                        : t.openWorktreeTitle(branch.name, displayFolder(branch.worktreePath))
-                      : branch.name
-                  }
-                  onClick={() => {
-                    setOpen(false)
-                    if (branch.isCurrent) return
-                    // Checked out in another folder: git would refuse the switch,
-                    // so open that folder instead. A worktree whose folder is gone
-                    // goes through the switch, whose refusal offers the prune.
-                    if (branch.worktreePath && !branch.worktreeMissing) void openWorktree(branch.worktreePath)
-                    else void switchBranch(branch.name)
-                  }}
-                >
-                  {branch.isCurrent ? (
-                    <>
-                      <span className="truncate font-semibold">{branch.name}</span>
-                      <Check size={14} className="ml-auto shrink-0 text-command-blue" aria-label={t.currentMarker} />
-                    </>
-                  ) : branch.worktreePath ? (
-                    <>
-                      <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
-                        <span className="truncate">{branch.name}</span>
-                        <span className="flex min-w-0 items-center gap-1 text-caption text-tertiary-text">
-                          <FolderGit2 size={12} className="shrink-0" aria-hidden />
-                          <span className="truncate">
-                            {branch.worktreeMissing ? t.worktreeFolderGone : shortFolder(branch.worktreePath)}
-                          </span>
-                        </span>
-                      </span>
-                      <span
-                        className={`ml-auto shrink-0 rounded-pill border px-1.5 text-label leading-4 ${
-                          branch.worktreeMissing
-                            ? 'border-warning-amber/30 text-warning-amber'
-                            : 'border-command-blue/30 text-command-blue'
-                        }`}
-                      >
-                        {t.worktreeBadge}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="truncate">{branch.name}</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={ROW_ICON}
-                  title={t.renameBranchAria(branch.name)}
-                  aria-label={t.renameBranchAria(branch.name)}
-                  onClick={() => requestRename(branch.name)}
-                >
-                  <Pencil size={14} aria-hidden />
-                </button>
-                {!branch.isCurrent && (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={ROW_ICON}
-                      title={t.mergeIntoCurrentAria(branch.name)}
-                      aria-label={t.mergeIntoCurrentAria(branch.name)}
-                      onClick={() => requestMerge(branch.name)}
-                    >
-                      <GitMerge size={14} aria-hidden />
-                    </button>
-                    {/* git refuses to delete a branch checked out in another worktree;
-                        the spacer keeps this row's icons in line with the others. */}
-                    {branch.worktreePath && <span className="w-[26px] shrink-0" aria-hidden />}
-                    {!branch.worktreePath && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={`${ROW_ICON} hover:text-danger-red`}
-                        title={t.deleteBranchAria(branch.name)}
-                        aria-label={t.deleteBranchAria(branch.name)}
-                        onClick={() => requestDelete(branch.name)}
-                      >
-                        <Trash2 size={14} aria-hidden />
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            ))}
-            {visibleRemote.length > 0 && (
-              <>
-                <div className="mt-2 px-2.5 pb-1 text-label uppercase tracking-wide text-tertiary-text">{t.remotes}</div>
-                {visibleRemote.map((remote) => (
-                  <button
-                    key={remote}
-                    type="button"
-                    role="menuitem"
-                    className={MENU_ITEM}
-                    title={t.checkoutRemoteTitle(remote.slice(remote.indexOf('/') + 1), remote)}
-                    onClick={() => {
-                      setOpen(false)
-                      void checkoutRemoteBranch(remote)
-                    }}
-                  >
-                    <DownloadCloud size={14} className="shrink-0 text-tertiary-text" aria-hidden />
-                    <span className="truncate">{remote}</span>
-                  </button>
-                ))}
-              </>
-            )}
+            <hr className="my-1.5 h-px shrink-0 border-0 bg-default-border" />
+            <div ref={branchListRef} className="min-h-0 overflow-y-auto">
+              {visibleLocal.length === 0 && visibleRemote.length === 0 && (
+                <p className="px-2.5 py-1.5 text-caption text-tertiary-text">{t.noBranchFound}</p>
+              )}
+              {sections}
+            </div>
           </div>,
           document.body
         )}

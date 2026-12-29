@@ -1,4 +1,4 @@
-import gitloomMark from '../assets/gitloom.svg'
+import gitloomMark from '../assets/gitloom-app.svg'
 import type { RepoUpdateStatus } from '../../../shared/git'
 
 /**

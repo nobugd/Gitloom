@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+  <linearGradient id="tile" x1="194" y1="10" x2="812" y2="996" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#192941"/>
+    <stop offset="0.34" stop-color="#0A1328"/>
+    <stop offset="0.74" stop-color="#04091C"/>
+    <stop offset="1" stop-color="#0D1530"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="120" y1="6" x2="856" y2="1013" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#587392"/>
+    <stop offset="0.45" stop-color="#182D51"/>
+    <stop offset="1" stop-color="#394969"/>
+  </linearGradient>
+</defs>
+<rect x="15" y="15" width="994" height="994" rx="248" fill="url(#tile)" stroke="url(#edge)" stroke-width="10"/>
+<g transform="translate(148 148) scale(0.728)">
+<defs>
+  <linearGradient id="warp" x1="70" y1="720" x2="850" y2="166" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#061682"/>
+    <stop offset="0.19" stop-color="#103AFA"/>
+    <stop offset="0.49" stop-color="#037AFF"/>
+    <stop offset="0.73" stop-color="#00C9FF"/>
+    <stop offset="0.96" stop-color="#80FCE3"/>
+    <stop offset="1" stop-color="#AEFFE9"/>
+  </linearGradient>
+  <linearGradient id="loop" x1="295" y1="770" x2="788" y2="1070" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#081682"/>
+    <stop offset="0.32" stop-color="#064FFA"/>
+    <stop offset="0.74" stop-color="#00A8FF"/>
+    <stop offset="1" stop-color="#08DEFF"/>
+  </linearGradient>
+  <linearGradient id="fold" x1="790" y1="633" x2="740" y2="825" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#0016B5" stop-opacity="0.76"/>
+    <stop offset="0.55" stop-color="#0036E6" stop-opacity="0.21"/>
+    <stop offset="1" stop-color="#0047F0" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="weft" x1="145" y1="890" x2="951" y2="443" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#0065FF"/>
+    <stop offset="0.36" stop-color="#00BEFF"/>
+    <stop offset="0.67" stop-color="#39E9F2"/>
+    <stop offset="1" stop-color="#A0FFE3"/>
+  </linearGradient>
+</defs>
+<path fill="url(#warp)" d="M900 216C812 80 670 6 500 6C224 6 0 226 0 500C0 610 36 709 100 791L170 750L260 639C226 594 211 547 211 500C211 343 339 214 500 214C610 214 705 277 750 363Z"/>
+<path fill="url(#loop)" d="M216 901C296 960 392 994 500 994C701 994 881 843 916 643L732 643C691 722 610 784 509 784C458 784 410 768 361 730L300 757Z"/>
+<path fill="url(#fold)" d="M216 901C296 960 392 994 500 994C701 994 881 843 916 643L732 643C691 722 610 784 509 784C458 784 410 768 361 730L300 757Z"/>
+<path fill="url(#weft)" d="M100 791C157 733 229 663 299 605C415 508 477 460 557 460H1000L915 646H532C467 646 413 701 353 756C302 804 255 852 216 902C171 871 132 834 100 791Z"/>
+</g>
+</svg>

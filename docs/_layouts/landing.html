@@ -17,9 +17,9 @@
   <meta property="og:title" content="{{ t.title }}">
   <meta property="og:description" content="{{ t.description }}">
   <meta property="og:url" content="{{ page.url | absolute_url }}">
-  <meta property="og:image" content="{{ '/assets/og-' | absolute_url }}{{ page.lang }}.png">
+  <meta property="og:image" content="{{ '/assets/brand/og-' | absolute_url }}{{ page.lang }}.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" href="{{ '/assets/icon.png' | relative_url }}">
+  <link rel="icon" type="image/png" href="{{ '/assets/brand/icon.png' | relative_url }}">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ '/assets/inter-latin-800-normal.woff2' | relative_url }}">
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
   <script src="{{ '/assets/site.js' | relative_url }}" defer></script>
@@ -34,7 +34,7 @@
 
   <section class="hero" data-tone="blue">
     <header class="wrap top">
-      <a class="brand" href="#main"><img src="{{ '/assets/icon.png' | relative_url }}" alt="" width="32" height="32">Gitloom</a>
+      <a class="brand" href="#main"><img src="{{ '/assets/brand/icon.png' | relative_url }}" alt="" width="32" height="32">Gitloom</a>
       <nav class="sections">
         <a href="#client">{{ t.nav.client }}</a>
         <a href="#assistant">{{ t.nav.assistant }}</a>

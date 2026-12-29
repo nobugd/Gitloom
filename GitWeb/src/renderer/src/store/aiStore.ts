@@ -249,7 +249,7 @@ export function countPendingGates(messages: ChatUiMessage[]): number {
 }
 
 export function credentialKey(provider: string): string {
-  return `GitWeb/AI/${provider}`
+  return `Gitloom/AI/${provider}`
 }
 
 // Self-hosted servers (Ollama, LM Studio, a local OpenAI-compatible endpoint) typically

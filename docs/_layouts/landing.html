@@ -13,7 +13,7 @@
   {% endfor %}
   <link rel="alternate" hreflang="x-default" href="{{ '/' | absolute_url }}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="OpenGitDesktop">
+  <meta property="og:site_name" content="Gitloom">
   <meta property="og:title" content="{{ t.title }}">
   <meta property="og:description" content="{{ t.description }}">
   <meta property="og:url" content="{{ page.url | absolute_url }}">
@@ -34,7 +34,7 @@
 
   <section class="hero" data-tone="blue">
     <header class="wrap top">
-      <a class="brand" href="#main"><img src="{{ '/assets/icon.png' | relative_url }}" alt="" width="32" height="32">OpenGitDesktop</a>
+      <a class="brand" href="#main"><img src="{{ '/assets/icon.png' | relative_url }}" alt="" width="32" height="32">Gitloom</a>
       <nav class="sections">
         <a href="#client">{{ t.nav.client }}</a>
         <a href="#assistant">{{ t.nav.assistant }}</a>
@@ -213,7 +213,8 @@
       <a href="{{ site.repo }}/blob/main/LICENSE">{{ t.footer.links.license }}</a>
       <a href="https://buymeacoffee.com/pcarinhena">{{ t.footer.links.coffee }}</a>
     </nav>
-    <p>{{ t.footer.made }} <a href="https://github.com/CariSoftwareBR">CariSoftwareBR</a></p>
+    <p>{{ t.footer.made }} <a href="https://github.com/nobugd">nobugd</a></p>
+    <p class="note">{{ t.footer.upstream }} <a href="https://github.com/CariSoftwareBR/OpenGitDesktop">OpenGitDesktop</a> (CariSoftwareBR).</p>
     <p class="note">{{ t.footer.trademarks }}</p>
   </div>
 </footer>

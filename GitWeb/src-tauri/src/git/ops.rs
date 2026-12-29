@@ -212,7 +212,7 @@ pub async fn get_conflict_diff3(cwd: &Path, relative_path: &str) -> AppResult<Op
         return Ok(None);
     }
 
-    let prefix = text(&std::env::temp_dir().join("opengitdesktop-merge-"));
+    let prefix = text(&std::env::temp_dir().join("gitloom-merge-"));
     let dir = blocking(move || fsops::fs_mkdtemp(prefix)).await.map_err(fs_error)?;
     let merged = merge_stages(cwd, &dir, stages).await;
     let cleanup = dir.clone();

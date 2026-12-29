@@ -1,5 +1,5 @@
 name: Sugerir uma funcionalidade
-description: Uma ideia para melhorar o OpenGitDesktop.
+description: Uma ideia para melhorar o Gitloom.
 labels: [enhancement]
 body:
   - type: textarea

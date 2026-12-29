@@ -1,8 +1,10 @@
-# OpenGitDesktop
+# Gitloom
 
 **Português** · [English](README.en.md) · [Español](README.es.md)
 
-Cliente Git multiplataforma (Windows, macOS, Linux), inspirado no GitDesktop — a versão WinUI 3 (só Windows) deste mesmo projeto. Este é um app novo e independente; o GitDesktop continua sendo mantido em paralelo, fora deste repositório.
+Gitloom é uma bifurcação independente do [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), um cliente Git multiplataforma (Windows, macOS, Linux) inspirado no GitDesktop — a versão WinUI 3 (só Windows) do mesmo projeto. O GitDesktop continua sendo mantido em paralelo, fora deste repositório.
+
+Este fork usa pasta de dados e cofre de credenciais próprios. O idioma padrão da interface na primeira execução é o chinês simplificado; escolha outro em Configurações. Em Configurações → Geral → Commit, configure o modelo de mensagem e o idioma dos commits da IA independentemente da interface.
 
 ## Stack
 
@@ -41,7 +43,7 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # só a interface (out/renderer), sem empacotar
 ```
 
-Empacotamento multiplataforma real roda via CI (`.github/workflows/gitweb-build.yml`, matrix Windows/macOS/Linux). O pacote gera também os arquivos da atualização automática, assinados: sem a chave em `TAURI_SIGNING_PRIVATE_KEY` o build falha — para testar sem ela, `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+Empacotamento multiplataforma real roda via CI (`.github/workflows/gitweb-build.yml`, matrix Windows/macOS/Linux). Os builds do Gitloom desativam os artefatos do atualizador e a verificação de atualização automática; a chave de assinatura, o endpoint de release e o hook do desinstalador legado do Electron do upstream ficam desconectados. Não habilite a publicação enquanto o fork não tiver sua própria configuração de assinatura e release.
 
 ## Release
 
@@ -88,14 +90,14 @@ src/
 - Aparência do Gitin em Configurações › Gitin: vidro escuro, perolado (padrão) ou branco, com cor dos olhos e do corpo e prévia nos temas escuro e claro.
 - Boas-vindas no primeiro uso: idioma, tema, pasta de repositórios, GitHub, IA e aparência do Gitin. Só aparece numa instalação sem nada cadastrado.
 - Reorganizar repositórios (Configurações): move os repositórios do computador para pasta › conta › repositório, mostra o plano antes, o progresso de cada um e confere se cada pasta chegou inteira.
-- Interface, mensagens do processo principal e respostas da IA em português (Brasil), inglês ou espanhol — segue o idioma do sistema por padrão e pode ser trocado na hora em Configurações.
+- Interface, mensagens do processo principal e respostas da IA em chinês simplificado, português (Brasil), inglês ou espanhol — chinês simplificado por padrão na primeira execução, trocável na hora em Configurações.
 - Tema claro/escuro que segue o sistema ou é escolhido em Configurações (Sistema/Escuro/Claro), e suporte a alto contraste (Windows High Contrast Mode / `prefers-contrast`).
 
 ## Autenticação GitHub
 
-OpenGitDesktop oferece dois métodos de login com o GitHub, lado a lado — nenhum substitui o outro:
+Gitloom oferece dois métodos de login com o GitHub, lado a lado — nenhum substitui o outro:
 
-- **OAuth Device Flow** (padrão, só `github.com`): clica em "Continuar com GitHub", confirma um código de uso único em `github.com/login/device` e o app recebe o token. Requer um OAuth App registrado com Device Flow habilitado, cujo `client_id` fica em `GitWeb/src-tauri/src/github/device_flow.rs` (ou na variável de ambiente `GITWEB_GITHUB_OAUTH_CLIENT_ID` para quem builda a partir do fonte e quiser usar seu próprio OAuth App).
+- **OAuth Device Flow** (padrão, só `github.com`): clica em "Continuar com GitHub", confirma um código de uso único em `github.com/login/device` e o app recebe o token. Requer um OAuth App registrado com Device Flow habilitado, cujo `client_id` fica em `GitWeb/src-tauri/src/github/device_flow.rs` (ou na variável de ambiente `GITLOOM_GITHUB_OAUTH_CLIENT_ID` para quem builda a partir do fonte e quiser usar seu próprio OAuth App).
 - **Personal Access Token**: obrigatório para GitHub Enterprise Server (Device Flow exigiria um OAuth App próprio por instância), disponível também em `github.com`.
 
 O token resultante — de qualquer um dos dois métodos — é salvo criptografado com a chave do cofre do sistema (`GitWeb/src-tauri/src/credentials.rs`) e usado tanto para as chamadas REST da API quanto para autenticar as operações do `git` CLI (clone/fetch/pull/push) sobre HTTPS, via um `http.extraHeader` aplicado só por invocação (nunca gravado em `.git/config`). Isso elimina a necessidade de configurar separadamente o Git Credential Manager para repositórios GitHub. Remotes SSH continuam usando a configuração SSH do sistema, sem alteração.
@@ -106,16 +108,16 @@ O Device Flow pede `repo` e `workflow`. `repo` dá leitura e escrita em todos os
 
 ### Como o token é isolado
 
-O backend roda em Rust (`GitWeb/src-tauri/src/`), fora da página da interface: o token nunca entra no JavaScript. A página só alcança o backend pelo comando `ipc`, que atende canais de alto nível (commit, push, listar PRs…), sem acesso genérico a arquivos, processos ou rede (`src-tauri/capabilities/default.json`). O `Content-Security-Policy` só deixa a página falar com ela mesma e com o Tauri (`connect-src 'self' ipc:`). A janela nunca mostra uma página que o app não trouxe: o Rust manda qualquer outro endereço para o navegador (`src-tauri/src/lib.rs`), e as permissões do Tauri valem só para a janela do app. O markdown de issues, PRs e IA passa pelo `rehype-sanitize`. As chamadas à API do GitHub ficam em `GitWeb/src-tauri/src/github/`, que lê o token do cofre a cada chamada, e o cofre exposto à interface (`window.api.secrets`) aceita apenas chaves com prefixo `GitWeb/AI/` — as chaves de provedores de IA.
+O backend roda em Rust (`GitWeb/src-tauri/src/`), fora da página da interface: o token nunca entra no JavaScript. A página só alcança o backend pelo comando `ipc`, que atende canais de alto nível (commit, push, listar PRs…), sem acesso genérico a arquivos, processos ou rede (`src-tauri/capabilities/default.json`). O `Content-Security-Policy` só deixa a página falar com ela mesma e com o Tauri (`connect-src 'self' ipc:`). A janela nunca mostra uma página que o app não trouxe: o Rust manda qualquer outro endereço para o navegador (`src-tauri/src/lib.rs`), e as permissões do Tauri valem só para a janela do app. O markdown de issues, PRs e IA passa pelo `rehype-sanitize`. As chamadas à API do GitHub ficam em `GitWeb/src-tauri/src/github/`, que lê o token do cofre a cada chamada, e o cofre exposto à interface (`window.api.secrets`) aceita apenas chaves com prefixo `Gitloom/AI/` — as chaves de provedores de IA.
 
 ### Nunca digite um código de device flow que você não gerou
 
 O `client_id` é público por natureza do Device Flow — qualquer pessoa pode iniciar um login usando o mesmo
 `client_id` (o GitHub CLI tem exatamente a mesma característica). O ataque que isso viabiliza é *device code
 phishing*: alguém inicia o fluxo, te manda o código de oito caracteres e pede para você confirmá-lo em
-`github.com/login/device`. A tela do GitHub vai mostrar "OpenGitDesktop" normalmente, mas quem recebe o token é o
+`github.com/login/device`. A tela do GitHub vai mostrar "Gitloom" normalmente, mas quem recebe o token é o
 atacante. Não há como um cliente público impedir isso. A regra é simples: **só digite um código que o próprio
-OpenGitDesktop acabou de exibir na sua tela.**
+Gitloom acabou de exibir na sua tela.**
 
 ### Sair não revoga a autorização
 

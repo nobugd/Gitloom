@@ -68,7 +68,7 @@ it('uses a separate local commit model without reusing a cloud key or falling ba
   await saveProjectPreferences('C:/work/project', { ...defaults, commitAi: 'local', hidden: ['dashboard'] })
   expect(readProjectPreferences('c:\\work\\project').hidden).toEqual(['dashboard'])
   expect((await getCommitAiConfig('C:/work/project'))).toMatchObject({ apiKey: '', config: { provider: 'local', apiBaseUrl: 'https://ai.internal/v1' } })
-  expect(getSecret).toHaveBeenCalledWith('GitWeb/AI/local')
+  expect(getSecret).toHaveBeenCalledWith('Gitloom/AI/local')
   expect((await getCommitAiConfig('/b')).config.provider).toBe('claude')
   await saveProjectPreferences('/a', { ...defaults, commitAi: 'ollama' })
   await expect(getCommitAiConfig('/a')).rejects.toThrow()

@@ -1544,6 +1544,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "gitloom"
+version = "0.1.50"
+dependencies = [
+ "aes-gcm",
+ "apple-native-keyring-store",
+ "base64 0.23.1",
+ "cbc 0.2.1",
+ "dbus-secret-service",
+ "dbus-secret-service-keyring-store",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hmac 0.13.0",
+ "icu_normalizer",
+ "keyring-core",
+ "libc",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha1",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "time",
+ "tokio",
+ "tokio-util",
+ "trash",
+ "ts-rs",
+ "url",
+ "windows-native-keyring-store",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2849,44 +2887,6 @@ dependencies = [
  "dunce",
  "is-wsl",
  "libc",
-]
-
-[[package]]
-name = "opengitdesktop"
-version = "0.1.50"
-dependencies = [
- "aes-gcm",
- "apple-native-keyring-store",
- "base64 0.23.1",
- "cbc 0.2.1",
- "dbus-secret-service",
- "dbus-secret-service-keyring-store",
- "futures-util",
- "getrandom 0.4.4",
- "hmac 0.13.0",
- "icu_normalizer",
- "keyring-core",
- "libc",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha1",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
- "time",
- "tokio",
- "tokio-util",
- "trash",
- "ts-rs",
- "url",
- "windows-native-keyring-store",
- "windows-sys 0.101.0",
 ]
 
 [[package]]

@@ -1,10 +1,10 @@
 # Gitloom
 
-This fork of OpenGitDesktop uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
+Gitloom is an independent fork of [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) (GPL-2.0), a cross-platform Git client (Windows, macOS, Linux) inspired by GitDesktop — the WinUI 3 (Windows-only) version of the same project. GitDesktop is still maintained in parallel, outside this repository.
+
+This fork uses its own data directory and credential store. The default interface language on first launch is Simplified Chinese. Select another language in Settings. Use Settings → General → Commit to configure the message template and AI commit language independently of the interface.
 
 [Português](README.md) · **English** · [Español](README.es.md)
-
-Cross-platform Git client (Windows, macOS, Linux), inspired by GitDesktop — the WinUI 3 (Windows-only) version of this same project. This is a new, independent app; GitDesktop is still maintained in parallel, outside this repository.
 
 ## Stack
 
@@ -45,7 +45,7 @@ npm run build:web    # the UI only (out/renderer), no packaging
 
 Gitloom builds disable updater artifacts and automatic update checks. The upstream signing key, release endpoint and legacy Electron uninstaller hook are disconnected. Do not enable publishing until the fork has its own signing and release configuration.
 
-## Upstream release workflow
+## Release
 
 **Automatic:** every push to `main`/`master` that changes `GitWeb/` (other than `.md` files, which only change the docs) produces a **patch** release (e.g. 0.1.0 → 0.1.1) once lint, typecheck and tests pass: it pushes the tag and publishes the installers (Windows/macOS/Linux) to the GitHub Release. A push whose last commit says `[skip release]` makes no release — in a PR merge that commit is the merge commit, which carries the PR title, so put the marker in the title. The workflow is `.github/workflows/gitweb-auto-release.yml`.
 
@@ -90,14 +90,14 @@ src/
 - Gitin's look in Settings › Gitin: dark glass, pearl (default) or white, with eye and body colors and a live preview in the dark and light themes.
 - Welcome screen on first run: language, theme, repositories folder, GitHub, AI and Gitin's look. It only shows up on an install with nothing set up yet.
 - Reorganize repositories (Settings): moves the repositories on your computer into folder › account › repository, shows the plan first, the progress of each one, and checks that every folder arrived whole.
-- Interface, main-process messages and AI answers in Portuguese (Brazil), English or Spanish — following the system language by default, switchable live in Settings.
+- Interface, main-process messages and AI answers in Simplified Chinese, Portuguese (Brazil), English or Spanish — Simplified Chinese by default on first launch, switchable live in Settings.
 - Light/dark theme that follows the system or is picked in Settings (System/Dark/Light), and high-contrast support (Windows High Contrast Mode / `prefers-contrast`).
 
 ## GitHub authentication
 
-OpenGitDesktop offers two ways to sign in to GitHub, side by side — neither replaces the other:
+Gitloom offers two ways to sign in to GitHub, side by side — neither replaces the other:
 
-- **OAuth Device Flow** (default, `github.com` only): click "Continue with GitHub", confirm a one-time code at `github.com/login/device` and the app receives the token. It needs a registered OAuth App with Device Flow enabled, whose `client_id` lives in `GitWeb/src-tauri/src/github/device_flow.rs` (or in the `GITWEB_GITHUB_OAUTH_CLIENT_ID` environment variable, for anyone building from source who wants their own OAuth App).
+- **OAuth Device Flow** (default, `github.com` only): click "Continue with GitHub", confirm a one-time code at `github.com/login/device` and the app receives the token. It needs a registered OAuth App with Device Flow enabled, whose `client_id` lives in `GitWeb/src-tauri/src/github/device_flow.rs` (or in the `GITLOOM_GITHUB_OAUTH_CLIENT_ID` environment variable, for anyone building from source who wants their own OAuth App).
 - **Personal Access Token**: required for GitHub Enterprise Server (Device Flow would need a separate OAuth App per instance), also available on `github.com`.
 
 The resulting token — from either method — is stored encrypted with the OS vault's key (`GitWeb/src-tauri/src/credentials.rs`) and used both for REST API calls and to authenticate `git` CLI operations (clone/fetch/pull/push) over HTTPS, through an `http.extraHeader` applied per invocation only (never written to `.git/config`). That removes the need to set up Git Credential Manager separately for GitHub repositories. SSH remotes keep using the system SSH configuration, unchanged.
@@ -108,15 +108,15 @@ Device Flow requests `repo` and `workflow`. `repo` grants read and write access 
 
 ### How the token is isolated
 
-The backend runs in Rust (`GitWeb/src-tauri/src/`), outside the UI's page: the token never enters JavaScript. The page reaches the backend only through the `ipc` command, which serves high-level channels (commit, push, list PRs…), with no generic access to files, processes or the network (`src-tauri/capabilities/default.json`). The `Content-Security-Policy` only lets the page talk to itself and to Tauri (`connect-src 'self' ipc:`). The window never shows a page the app didn't ship: the Rust side sends any other address to the browser (`src-tauri/src/lib.rs`), and Tauri's permissions apply to the app's window only. Markdown from issues, PRs and the AI goes through `rehype-sanitize`. GitHub API calls live in `GitWeb/src-tauri/src/github/`, which reads the token from the vault on each call, and the vault exposed to the UI (`window.api.secrets`) only accepts keys prefixed with `GitWeb/AI/` — the AI provider keys.
+The backend runs in Rust (`GitWeb/src-tauri/src/`), outside the UI's page: the token never enters JavaScript. The page reaches the backend only through the `ipc` command, which serves high-level channels (commit, push, list PRs…), with no generic access to files, processes or the network (`src-tauri/capabilities/default.json`). The `Content-Security-Policy` only lets the page talk to itself and to Tauri (`connect-src 'self' ipc:`). The window never shows a page the app didn't ship: the Rust side sends any other address to the browser (`src-tauri/src/lib.rs`), and Tauri's permissions apply to the app's window only. Markdown from issues, PRs and the AI goes through `rehype-sanitize`. GitHub API calls live in `GitWeb/src-tauri/src/github/`, which reads the token from the vault on each call, and the vault exposed to the UI (`window.api.secrets`) only accepts keys prefixed with `Gitloom/AI/` — the AI provider keys.
 
 ### Never enter a device flow code you didn't generate
 
 The `client_id` is public by the nature of Device Flow — anyone can start a sign-in with the same
 `client_id` (GitHub CLI has exactly the same property). The attack this enables is *device code
 phishing*: someone starts the flow, sends you the eight-character code and asks you to confirm it at
-`github.com/login/device`. GitHub's page will show "OpenGitDesktop" as usual, but the attacker is the one who gets
-the token. A public client has no way to prevent this. The rule is simple: **only enter a code that OpenGitDesktop
+`github.com/login/device`. GitHub's page will show "Gitloom" as usual, but the attacker is the one who gets
+the token. A public client has no way to prevent this. The rule is simple: **only enter a code that Gitloom
 itself has just shown on your screen.**
 
 ### Signing out does not revoke the authorization

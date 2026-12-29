@@ -7,7 +7,7 @@ beforeEach(() => store.clear())
 
 describe('initial screen grouped by owner', () => {
   it('reads the owner from the origin URL', () => {
-    expect(remoteOwner('https://github.com/CariSoftwareBR/OpenGitDesktop.git')).toBe('CariSoftwareBR')
+    expect(remoteOwner('https://github.com/acme/gitloom.git')).toBe('acme')
     expect(remoteOwner('git@github.com:paulocarinhena/Dublagem.git\n')).toBe('paulocarinhena')
     expect(remoteOwner('https://gitlab.com/acme/site')).toBe('gitlab.com/acme')
     expect(remoteOwner('ssh://git@github.com/acme/site.git')).toBe('acme')

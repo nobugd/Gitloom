@@ -52,6 +52,6 @@ export function apiBaseForHost(host: string): string {
 // store — shared so main (git CLI auth injection) and renderer (REST API
 // login) always resolve the same secret for a given host.
 export function credentialKey(host: string): string {
-  return `GitWeb/GitHub/${normalizeHost(host)}`
+  return `Gitloom/GitHub/${normalizeHost(host)}`
 }
 

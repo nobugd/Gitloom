@@ -28,7 +28,7 @@ pub const LOGIN_ORIGIN: &str = "https://github.com";
 /// not sensitive.
 fn client_id() -> &'static str {
     static ID: LazyLock<String> =
-        LazyLock::new(|| std::env::var("GITWEB_GITHUB_OAUTH_CLIENT_ID").ok().filter(|id| !id.is_empty()).unwrap_or_else(|| "Ov23litzZ3NEb1SdgDBr".into()));
+        LazyLock::new(|| std::env::var("GITLOOM_GITHUB_OAUTH_CLIENT_ID").ok().filter(|id| !id.is_empty()).unwrap_or_else(|| "Ov23litzZ3NEb1SdgDBr".into()));
     &ID
 }
 

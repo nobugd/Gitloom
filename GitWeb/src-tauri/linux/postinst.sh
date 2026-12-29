@@ -1,5 +1,4 @@
 #!/bin/sh
-# The `opengitdesktop` command the Electron package installed. The binary is
-# /usr/bin/OpenGitDesktop: sharing the old path would let that package's
-# removal script (update-alternatives) take it away while replacing it.
-ln -sf OpenGitDesktop /usr/bin/opengitdesktop
+# The binary installs as /usr/bin/Gitloom; expose the lower-case command the
+# installer and docs use.
+ln -sf Gitloom /usr/bin/gitloom

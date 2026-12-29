@@ -126,7 +126,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: opengitdesktop-${{ matrix.os }}
+          name: gitloom-${{ matrix.os }}
           path: |
             GitWeb/src-tauri/target/release/bundle/nsis/*.exe
             GitWeb/src-tauri/target/release/bundle/dmg/*.dmg

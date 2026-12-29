@@ -1,13 +1,13 @@
 [package]
-name = "opengitdesktop"
+name = "gitloom"
 version = "0.1.50"
-description = "Cliente Git multiplataforma (Windows/macOS/Linux)"
-authors = ["CariSoftwareBR"]
+description = "Gitloom — cross-platform desktop Git client"
+authors = ["nobugd"]
 license = "GPL-2.0-only"
 edition = "2021"
 
 [lib]
-name = "opengitdesktop_lib"
+name = "gitloom_lib"
 # Desktop only: the cdylib the mobile targets need overflows the MinGW linker.
 crate-type = ["rlib"]
 

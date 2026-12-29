@@ -4,7 +4,7 @@ Este projeto adota o [Contributor Covenant, versão 2.1](https://www.contributor
 
 ## Em resumo
 
-Queremos que participar do OpenGitDesktop seja uma experiência acolhedora para
+Queremos que participar do Gitloom seja uma experiência acolhedora para
 todas as pessoas, independentemente de idade, corpo, deficiência, etnia,
 identidade ou expressão de gênero, nível de experiência, nacionalidade,
 aparência, raça, religião ou orientação sexual.
@@ -24,8 +24,8 @@ aparência, raça, religião ou orientação sexual.
 ## Como reportar
 
 Se você presenciar ou sofrer um comportamento inaceitável, entre em contato
-com os mantenedores pelo e-mail publicado no perfil da organização
-[CariSoftwareBR](https://github.com/CariSoftwareBR). Todos os relatos são
+com os mantenedores pelo e-mail publicado no perfil
+[nobugd](https://github.com/nobugd). Todos os relatos são
 tratados com sigilo.
 
 Os mantenedores podem remover comentários, commits ou contribuições e

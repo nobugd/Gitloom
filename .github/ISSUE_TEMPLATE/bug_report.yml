@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: Versão do app
-      description: Aparece em "Sobre o OpenGitDesktop" (ícone ⓘ no rodapé da tela inicial).
+      description: Aparece em "Sobre o Gitloom" (ícone ⓘ no rodapé da tela inicial).
       placeholder: 0.x.y
     validations:
       required: true

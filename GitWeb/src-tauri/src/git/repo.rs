@@ -647,7 +647,7 @@ struct CommitIndex {
 
 impl CommitIndex {
     async fn build(cwd: &Path, paths: &[String]) -> AppResult<CommitIndex> {
-        let prefix = std::env::temp_dir().join("opengitdesktop-commit-").to_string_lossy().into_owned();
+        let prefix = std::env::temp_dir().join("gitloom-commit-").to_string_lossy().into_owned();
         let dir = PathBuf::from(crate::fsops::fs_mkdtemp(prefix).map_err(|err| {
             AppError::raw(serde_json::to_value(err).ok().and_then(|v| v["message"].as_str().map(String::from)).unwrap_or_default())
         })?);

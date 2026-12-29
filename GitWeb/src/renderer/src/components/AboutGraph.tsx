@@ -3,7 +3,7 @@ import type { UpdateStatus } from '../../../shared/updates'
 import { LaneMark } from './RepoLane'
 
 /**
- * About's hero: OpenGitDesktop drawn as one of the repositories it manages.
+ * About's hero: Gitloom drawn as one of the repositories it manages.
  * History runs in from the left — commits fading with distance, two branches
  * that forked and merged back — into HEAD, which is the app's own mark: the
  * installed version. To the right is origin/main, and it tells the update

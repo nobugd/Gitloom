@@ -1,6 +1,6 @@
 //! The secret store (`secrets.json`): GitHub tokens and AI keys, each
 //! encrypted with a key the OS keeps (see secrets.rs). Tokens never leave the
-//! backend: the UI reaches only the AI keys, under `GitWeb/AI/`.
+//! backend: the UI reaches only the AI keys, under `Gitloom/AI/`.
 
 use std::path::{Path, PathBuf};
 
@@ -14,7 +14,7 @@ use crate::msg;
 
 const STORE_FILE: &str = "secrets.json";
 /// The only keys the UI may read or write; GitHub tokens stay out of its reach.
-const RENDERER_SECRET_PREFIX: &str = "GitWeb/AI/";
+const RENDERER_SECRET_PREFIX: &str = "Gitloom/AI/";
 
 /// How blobs are sealed: the OS-backed key in the app, a stand-in in tests.
 pub trait Cipher: Sync {
@@ -51,7 +51,16 @@ fn read_store(dir: &Path) -> AppResult<Map<String, Value>> {
         Err(err) => return Err(err.into()),
     };
     match serde_json::from_str::<Value>(&text) {
-        Ok(Value::Object(store)) => Ok(store),
+        Ok(Value::Object(mut store)) => {
+            // Secrets saved under the old GitWeb prefix keep working after the rename.
+            let legacy: Vec<String> = store.keys().filter(|key| key.starts_with("GitWeb/")).cloned().collect();
+            for key in legacy {
+                if let Some(value) = store.remove(&key) {
+                    store.entry(key.replacen("GitWeb/", "Gitloom/", 1)).or_insert(value);
+                }
+            }
+            Ok(store)
+        }
         _ => Err(msg!("secrets.storeCorrupt", path.to_string_lossy()).into()),
     }
 }
@@ -165,11 +174,11 @@ pub mod tests {
         let dir = TempDir::new("secrets");
         assert_eq!(get_secret(&dir.0, &FakeCipher, "github.com").unwrap(), None);
         save_secret(&dir.0, &FakeCipher, "github.com", "token-1").unwrap();
-        save_secret(&dir.0, &FakeCipher, "GitWeb/AI/openai", "sk").unwrap();
+        save_secret(&dir.0, &FakeCipher, "Gitloom/AI/openai", "sk").unwrap();
         assert_eq!(get_secret(&dir.0, &FakeCipher, "github.com").unwrap().as_deref(), Some("token-1"));
         delete_secret(&dir.0, "github.com").unwrap();
         assert_eq!(get_secret(&dir.0, &FakeCipher, "github.com").unwrap(), None);
-        assert_eq!(get_secret(&dir.0, &FakeCipher, "GitWeb/AI/openai").unwrap().as_deref(), Some("sk"));
+        assert_eq!(get_secret(&dir.0, &FakeCipher, "Gitloom/AI/openai").unwrap().as_deref(), Some("sk"));
     }
 
     #[test]
@@ -201,8 +210,19 @@ pub mod tests {
     }
 
     #[test]
+    fn reads_secrets_saved_under_the_old_prefix_and_saves_them_under_the_new_one() {
+        let dir = TempDir::new("secrets-legacy");
+        std::fs::write(dir.0.join(STORE_FILE), r#"{"GitWeb/AI/openai": "fake:sk"}"#).unwrap();
+        assert_eq!(get_secret(&dir.0, &FakeCipher, "Gitloom/AI/openai").unwrap().as_deref(), Some("sk"));
+        save_secret(&dir.0, &FakeCipher, "Gitloom/GitHub/github.com", "token").unwrap();
+        let saved = std::fs::read_to_string(dir.0.join(STORE_FILE)).unwrap();
+        assert!(!saved.contains("GitWeb/"));
+        assert!(saved.contains("Gitloom/AI/openai"));
+    }
+
+    #[test]
     fn the_ui_reaches_only_ai_keys() {
-        assert!(renderer_key("GitWeb/AI/openai".into()).is_ok());
-        assert!(renderer_key("GitWeb/GitHub/github.com".into()).is_err());
+        assert!(renderer_key("Gitloom/AI/openai".into()).is_ok());
+        assert!(renderer_key("Gitloom/GitHub/github.com".into()).is_err());
     }
 }

@@ -122,9 +122,9 @@
     ["evil.com#x", null]
   ],
   "credentialKey": [
-    ["github.com", "GitWeb/GitHub/github.com"],
-    ["GitHub.com", "GitWeb/GitHub/github.com"],
-    [" ghe.example.com ", "GitWeb/GitHub/ghe.example.com"],
+    ["github.com", "Gitloom/GitHub/github.com"],
+    ["GitHub.com", "Gitloom/GitHub/github.com"],
+    [" ghe.example.com ", "Gitloom/GitHub/ghe.example.com"],
     ["api.github.com@evil.com", null]
   ],
   "nextPageUrl": [

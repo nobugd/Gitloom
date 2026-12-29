@@ -19,7 +19,7 @@ export interface ToolDefinition {
 }
 
 // Ported 1:1 from the WinUI app's AiToolService.BuildDefinitions() (C#) so no
-// capability is lost in the move to GitWeb. Parameter names match the
+// capability is lost in the move to Gitloom. Parameter names match the
 // original exactly, with two deliberate additions noted inline.
 export const TOOL_CATALOG: ToolDefinition[] = [
   {

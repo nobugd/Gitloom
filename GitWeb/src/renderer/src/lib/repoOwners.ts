@@ -34,7 +34,7 @@ export function saveCollapsedOwners(keys: Set<string>): void {
 
 /**
  * Who owns a repository, from its origin's URL on any host: the account or
- * organization ("CariSoftwareBR"), with the host in front when it is not
+ * organization ("acme"), with the host in front when it is not
  * github.com ("gitlab.com/acme/web"). null when there is no remote or it cannot be read.
  */
 export function remoteOwner(url: string | null): string | null {

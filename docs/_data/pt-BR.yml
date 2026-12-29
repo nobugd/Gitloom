@@ -1,4 +1,4 @@
-title: "OpenGitDesktop: o cliente Git que trabalha com você"
+title: "Gitloom: o cliente Git que trabalha com você"
 description: "Um cliente Git de verdade com um assistente de IA que executa ações reais no repo, só depois que você aprova. Grátis e de código aberto, para Windows, macOS e Linux."
 skip: "Ir para o conteúdo"
 languages: "Idioma"
@@ -41,7 +41,7 @@ client:
     - { name: "Suas chaves ficam com você", text: "Os tokens do GitHub e as chaves de IA são cifrados com uma chave guardada pelo sistema operacional. Nunca são gravados no repo." }
     - { name: "GitHub e GitHub Enterprise", text: "Entre pelo navegador ou com um token de acesso pessoal. O mesmo login vale para clone, fetch, pull e push." }
     - { name: "Sync guiado", text: "Merge, rebase visual, fetch, pull e push, com o app mostrando o que a sua branch precisa em seguida." }
-    - { name: "Confortável de olhar", text: "Temas escuro, claro e de alto contraste, que acompanham o sistema. Em português, inglês e espanhol." }
+    - { name: "Confortável de olhar", text: "Temas escuro, claro e de alto contraste, que acompanham o sistema. Em chinês simplificado, português, inglês e espanhol." }
 assistant:
   title: "Peça. Aprove. Pronto."
   lead: "O Gitin, o assistente, funciona como uma branch lateral: ele prepara o trabalho, e só o que você aprova chega ao seu repo."
@@ -73,7 +73,7 @@ install:
   notes_title: "Bom saber"
   notes:
     - "O app ainda não tem assinatura de código. O Windows pode mostrar um aviso do SmartScreen: escolha Mais informações e depois Executar assim mesmo."
-    - "No Windows e no Linux, o app se atualiza sozinho. No macOS, por enquanto, você instala cada versão nova à mão."
+    - "O app não se atualiza sozinho. Baixe cada versão nova no Releases."
   guide: "Guia de instalação completo"
 close:
   title: "Abra o repo. Peça o próximo passo. Aprove. Envie."
@@ -81,4 +81,5 @@ footer:
   readme: "README.pt-BR.md"
   links: { readme: "Documentação", contributing: "Como contribuir", security: "Segurança", license: "Licença GPLv2", coffee: "Me pague um café" }
   made: "Feito por"
-  trademarks: "Os nomes de terceiros aparecem só para mostrar com quais ferramentas o app funciona e pertencem aos seus respectivos donos. O OpenGitDesktop é um projeto independente, sem vínculo, patrocínio ou endosso de nenhum deles."
+  upstream: "Bifurcação independente de"
+  trademarks: "Os nomes de terceiros aparecem só para mostrar com quais ferramentas o app funciona e pertencem aos seus respectivos donos. O Gitloom é um projeto independente, sem vínculo, patrocínio ou endosso de nenhum deles."

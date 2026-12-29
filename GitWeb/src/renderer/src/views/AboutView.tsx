@@ -226,7 +226,7 @@ function AboutView(): JSX.Element {
 
         <div className="mx-auto flex w-full max-w-xl flex-col items-center px-6 pb-14">
           <h1 className="rise-in mt-2 text-display font-semibold text-primary-text" style={stagger(1)}>
-            {locale === 'zh-CN' ? 'Gitloom' : 'Gitloom'}
+            Gitloom
           </h1>
           <p className="rise-in mt-3 text-center text-body text-secondary-text" style={stagger(1)}>
             {t.tagline}
@@ -251,7 +251,7 @@ function AboutView(): JSX.Element {
               </p>
               <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 text-caption">
                 <dt className="text-tertiary-text">{t.author}</dt>
-                <dd className="text-secondary-text">nobugd · OpenGitDesktop / CariSoftwareBR</dd>
+                <dd className="text-secondary-text">nobugd · Gitloom · based on OpenGitDesktop / CariSoftwareBR</dd>
                 <dt className="text-tertiary-text">{t.builtAt}</dt>
                 <dd className="tabular-nums text-secondary-text">{buildLabel}</dd>
                 <dt className="text-tertiary-text">{t.license}</dt>

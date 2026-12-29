@@ -42,7 +42,7 @@ jobs:
         run: cat install.sh | bash
       - name: Check
         run: |
-          dpkg -s open-git-desktop | grep -E '^(Status|Version):'
+          dpkg -s gitloom | grep -E '^(Status|Version):'
           command -v gitloom
 
   appimage:

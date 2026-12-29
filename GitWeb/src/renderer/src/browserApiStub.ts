@@ -21,6 +21,7 @@ import { resolveLocale } from '../../shared/i18n/locales'
 import type {
   BranchInfo,
   CommitDetails,
+  CommitFile,
   CommitSummary,
   FileBlame,
   GitResult,
@@ -35,7 +36,7 @@ import type {
 } from '../../shared/git'
 import type { UpdateStatus } from '../../shared/updates'
 
-const DEMO_PATH = 'C:\\Demo\\OpenGitDesktop'
+const DEMO_PATH = 'C:\\Demo\\Gitloom'
 
 const AI_DEFAULTS: AiSettings = {
   activeProvider: 'ollama',
@@ -68,6 +69,7 @@ const AI_DEFAULTS: AiSettings = {
 let appSettings: AppSettings = {
   ...DEFAULT_APP_SETTINGS,
   language: 'zh-CN',
+  colorScheme: 'dark',
   lastRepositoryPath: DEMO_PATH,
   cloneBaseFolders: ['C:\\Demo']
 }
@@ -122,8 +124,8 @@ let demoNotifications = [
     kind: 'PullRequest',
     reason: 'review_requested',
     title: 'Corrige o cálculo de frete',
-    repoFullName: 'demo/gitweb',
-    htmlUrl: 'https://github.com/demo/gitweb/pull/42',
+    repoFullName: 'demo/gitloom',
+    htmlUrl: 'https://github.com/demo/gitloom/pull/42',
     updatedAt: new Date(Date.now() - 40 * 60 * 1000).toISOString()
   },
   {
@@ -131,8 +133,8 @@ let demoNotifications = [
     kind: 'Issue',
     reason: 'mention',
     title: 'Erro ao abrir repositório grande',
-    repoFullName: 'demo/gitweb',
-    htmlUrl: 'https://github.com/demo/gitweb/issues/7',
+    repoFullName: 'demo/gitloom',
+    htmlUrl: 'https://github.com/demo/gitloom/issues/7',
     updatedAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
   }
 ]
@@ -154,20 +156,20 @@ let demoInvitations = [
 const hoursAgo = (h: number): string => new Date(Date.now() - h * 3600e3).toISOString()
 
 const DEMO_PRS = [
-  { number: 19, title: 'Redesenha o diálogo Clonar repositório', body: 'O clone aparece como uma **rota** do remoto até a pasta local.\n\n- Lista rica com dono, linguagem e data\n- Filtro por dono', state: 'open' as const, draft: false, merged: false, headRef: 'feature/redesenho-clonar', headSha: 'a1b2c3d', headOwner: 'demo', baseRef: 'feature/grafo-historico', mergeable: null, mergeableState: null, authorLogin: 'demo-dev', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/19', createdAt: hoursAgo(1) },
-  { number: 18, title: 'Grafo do histórico, cards visuais no chat, autoria, tags e nova tela inicial', body: 'Grafo, autoria por linha, tags e uma tela inicial nova.', state: 'open' as const, draft: false, merged: false, headRef: 'feature/grafo-historico', headSha: 'b2c3d4e', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'demo-dev', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/18', createdAt: hoursAgo(5) },
-  { number: 17, title: 'Corrige o tema escuro em alto contraste', body: null, state: 'open' as const, draft: false, merged: false, headRef: 'fix/alto-contraste', headSha: 'c3d4e5f', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'octocat', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/17', createdAt: hoursAgo(30) },
-  { number: 16, title: 'Experimento: atalhos de teclado configuráveis', body: null, state: 'open' as const, draft: true, merged: false, headRef: 'exp/atalhos', headSha: 'd4e5f6a', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'hubot', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/16', createdAt: hoursAgo(80) },
-  { number: 13, title: 'Bump undici from 7.29.1 to 7.30.1', body: null, state: 'closed' as const, draft: false, merged: true, headRef: 'dependabot/undici', headSha: 'e5f6a7b', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'dependabot', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/13', createdAt: hoursAgo(200) },
-  { number: 11, title: 'Tentativa de cache no grafo', body: null, state: 'closed' as const, draft: false, merged: false, headRef: 'exp/cache', headSha: 'f6a7b8c', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'octocat', htmlUrl: 'https://github.com/demo/OpenGitDesktop/pull/11', createdAt: hoursAgo(400) }
+  { number: 19, title: 'Redesenha o diálogo Clonar repositório', body: 'O clone aparece como uma **rota** do remoto até a pasta local.\n\n- Lista rica com dono, linguagem e data\n- Filtro por dono', state: 'open' as const, draft: false, merged: false, headRef: 'feature/redesenho-clonar', headSha: 'a1b2c3d', headOwner: 'demo', baseRef: 'feature/grafo-historico', mergeable: null, mergeableState: null, authorLogin: 'demo-dev', htmlUrl: 'https://github.com/demo/gitloom/pull/19', createdAt: hoursAgo(1) },
+  { number: 18, title: 'Grafo do histórico, cards visuais no chat, autoria, tags e nova tela inicial', body: 'Grafo, autoria por linha, tags e uma tela inicial nova.', state: 'open' as const, draft: false, merged: false, headRef: 'feature/grafo-historico', headSha: 'b2c3d4e', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'demo-dev', htmlUrl: 'https://github.com/demo/gitloom/pull/18', createdAt: hoursAgo(5) },
+  { number: 17, title: 'Corrige o tema escuro em alto contraste', body: null, state: 'open' as const, draft: false, merged: false, headRef: 'fix/alto-contraste', headSha: 'c3d4e5f', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'octocat', htmlUrl: 'https://github.com/demo/gitloom/pull/17', createdAt: hoursAgo(30) },
+  { number: 16, title: 'Experimento: atalhos de teclado configuráveis', body: null, state: 'open' as const, draft: true, merged: false, headRef: 'exp/atalhos', headSha: 'd4e5f6a', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'hubot', htmlUrl: 'https://github.com/demo/gitloom/pull/16', createdAt: hoursAgo(80) },
+  { number: 13, title: 'Bump undici from 7.29.1 to 7.30.1', body: null, state: 'closed' as const, draft: false, merged: true, headRef: 'dependabot/undici', headSha: 'e5f6a7b', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'dependabot', htmlUrl: 'https://github.com/demo/gitloom/pull/13', createdAt: hoursAgo(200) },
+  { number: 11, title: 'Tentativa de cache no grafo', body: null, state: 'closed' as const, draft: false, merged: false, headRef: 'exp/cache', headSha: 'f6a7b8c', headOwner: 'demo', baseRef: 'main', mergeable: null, mergeableState: null, authorLogin: 'octocat', htmlUrl: 'https://github.com/demo/gitloom/pull/11', createdAt: hoursAgo(400) }
 ]
 
 const DEMO_PR_FILES = [
-  { filename: 'GitWeb/src/renderer/src/components/CloneModal.tsx', status: 'modified', additions: 590, deletions: 206, patch: '@@ -1,4 +1,6 @@ import\n-import { KeyRound } from \'lucide-react\'\n+import { ArrowDownToLine, KeyRound } from \'lucide-react\'\n+import { relativeTime } from \'../lib/relativeTime\'\n import Github from \'./icons/Github\'\n import { useRepoStore } from \'../store/repoStore\'' },
-  { filename: 'GitWeb/src/renderer/src/styles/global.css', status: 'modified', additions: 242, deletions: 0, patch: '@@ -1520,3 +1520,8 @@\n }\n+\n+.clone-sheet {\n+  animation: clone-sheet-in 320ms;\n+}' },
-  { filename: 'GitWeb/src/shared/i18n/messages/clone.ts', status: 'modified', additions: 66, deletions: 3, patch: '@@ -36,3 +36,5 @@\n-  baseFoldersAria: \'Pastas-base cadastradas\'\n+  baseFoldersAria: \'Pastas-base cadastradas\',\n+  subtitle: \'Traga um repositório para a sua bancada.\'' },
-  { filename: 'GitWeb/src/shared/github.ts', status: 'modified', additions: 7, deletions: 0, patch: '@@ -15,3 +15,8 @@\n   private: boolean\n+  description?: string | null\n+  language?: string | null' },
-  { filename: 'GitWeb/test/cloneRoute.test.ts', status: 'added', additions: 48, deletions: 0, patch: '@@ -0,0 +1,3 @@\n+import { describe } from \'vitest\'\n+\n+describe(\'route\', () => {})' }
+  { filename: 'src/renderer/src/components/CloneModal.tsx', status: 'modified', additions: 590, deletions: 206, patch: '@@ -1,4 +1,6 @@ import\n-import { KeyRound } from \'lucide-react\'\n+import { ArrowDownToLine, KeyRound } from \'lucide-react\'\n+import { relativeTime } from \'../lib/relativeTime\'\n import Github from \'./icons/Github\'\n import { useRepoStore } from \'../store/repoStore\'' },
+  { filename: 'src/renderer/src/styles/global.css', status: 'modified', additions: 242, deletions: 0, patch: '@@ -1520,3 +1520,8 @@\n }\n+\n+.clone-sheet {\n+  animation: clone-sheet-in 320ms;\n+}' },
+  { filename: 'src/shared/i18n/messages/clone.ts', status: 'modified', additions: 66, deletions: 3, patch: '@@ -36,3 +36,5 @@\n-  baseFoldersAria: \'Pastas-base cadastradas\'\n+  baseFoldersAria: \'Pastas-base cadastradas\',\n+  subtitle: \'Traga um repositório para a sua bancada.\'' },
+  { filename: 'src/shared/github.ts', status: 'modified', additions: 7, deletions: 0, patch: '@@ -15,3 +15,8 @@\n   private: boolean\n+  description?: string | null\n+  language?: string | null' },
+  { filename: 'test/cloneRoute.test.ts', status: 'added', additions: 48, deletions: 0, patch: '@@ -0,0 +1,3 @@\n+import { describe } from \'vitest\'\n+\n+describe(\'route\', () => {})' }
 ]
 
 const DEMO_PR_COMMENTS = [
@@ -183,14 +185,221 @@ const demoStatus: RepoStatus = {
   mergeInProgress: false,
   operation: null,
   entries: [
-    { path: 'README.md', index: ' ', worktree: 'M' },
-    { path: 'src/app.ts', index: 'A', worktree: ' ' }
+    { path: 'src/renderer/src/views/ChangesView.tsx', index: 'M', worktree: ' ' },
+    { path: 'src/main/gitProcess.ts', index: ' ', worktree: 'M' },
+    { path: 'README.md', index: ' ', worktree: 'M' }
   ]
 }
 
+// Realistic diffs for the Changes view, keyed by path. The demo repo keeps its
+// content in memory, so these patches are the only source the diff pane reads.
+const DEMO_DIFFS: Record<string, string> = {
+  'src/renderer/src/views/ChangesView.tsx': `diff --git a/src/renderer/src/views/ChangesView.tsx b/src/renderer/src/views/ChangesView.tsx
+index 8c1d4f2..4be9a17 100644
+--- a/src/renderer/src/views/ChangesView.tsx
++++ b/src/renderer/src/views/ChangesView.tsx
+@@ -112,10 +112,14 @@ function FileRow({ entry, selected, onSelect }: FileRowProps): JSX.Element {
+   const status = statusLabel(entry)
+   const staged = entry.index !== ' '
+ 
+   return (
+     <li className={\`file-row \${selected ? 'is-selected' : ''}\`}>
+-      <StatusBadge status={entry.index} />
+-      <span className="file-path">{entry.path}</span>
++      <StatusBadge status={status} staged={staged} />
++      <button type="button" className="flex min-w-0 flex-1 flex-col items-start" onClick={onSelect}>
++        <span className="file-path truncate">{entry.path}</span>
++        <span className="file-dir truncate text-tertiary-text">{dirname(entry.path)}</span>
++      </button>
++      <span className="ml-auto text-meta tabular-nums text-secondary-text">{status}</span>
+     </li>
+   )
+ }
+@@ -148,10 +148,19 @@ function ChangesView(): JSX.Element {
+   const entries = status?.entries ?? []
+   const staged = entries.filter((entry) => entry.index !== ' ')
+   const unstaged = entries.filter((entry) => entry.worktree !== ' ')
++  const totals = useMemo(
++    () => ({
++      changed: entries.length,
++      staged: staged.length,
++      unstaged: unstaged.length
++    }),
++    [entries, staged.length, unstaged.length]
++  )
+ 
+   return (
+     <section className="changes-view">
+       <header className="changes-header">
+         <h1>{t.title}</h1>
+-        <span className="changes-count">{entries.length}</span>
++        <span className="changes-count">{t.changedFiles(totals.changed)}</span>
++        <span className="changes-staged">{t.stagedCount(totals.staged)}</span>
+       </header>
+@@ -182,6 +182,12 @@ function ChangesView(): JSX.Element {
+       <div className="changes-body">
+         <FileList entries={staged} section="staged" />
+         <FileList entries={unstaged} section="unstaged" />
++        <footer className="changes-footer">
++          <span>{t.footerHint}</span>
++          <button type="button" className="btn-secondary h-7" onClick={refresh}>
++            {t.refresh}
++          </button>
++        </footer>
+       </div>
+     </section>
+   )`,
+  'src/main/gitProcess.ts': `diff --git a/src/main/gitProcess.ts b/src/main/gitProcess.ts
+index 2f4c8a1..c71e0b4 100644
+--- a/src/main/gitProcess.ts
++++ b/src/main/gitProcess.ts
+@@ -42,8 +42,19 @@ export async function runGit(cwd: string, args: string[], options: GitOptions = {}): Promise<GitResult> {
+   const startedAt = Date.now()
+   const child = spawn('git', args, { cwd, windowsHide: true })
+ 
+-  const stdout = await collect(child.stdout)
+-  const stderr = await collect(child.stderr)
++  let timer: NodeJS.Timeout | undefined
++  const timeout = new Promise<never>((_, reject) => {
++    timer = setTimeout(() => {
++      child.kill()
++      reject(new Error(\`git \${args[0]} timed out after \${options.timeoutMs ?? 15000}ms\`))
++    }, options.timeoutMs ?? 15000)
++  })
++
++  const [stdout, stderr] = await Promise.race([
++    Promise.all([collect(child.stdout), collect(child.stderr)]),
++    timeout
++  ])
++  clearTimeout(timer)
+   const exitCode = await new Promise<number>((resolve) => child.on('close', resolve))
+ 
+   return { exitCode, stdout, stderr, durationMs: Date.now() - startedAt }
+@@ -86,5 +86,22 @@ export function describeGitError(result: GitResult): string {
+   const first = result.stderr.split(/\\r?\\n/).find((line) => line.trim())
+   if (!first) return \`git 退出码 \${result.exitCode}\`
+-  if (/not a git repository/i.test(first)) return '当前文件夹不是 Git 仓库。'
++  if (/not a git repository/i.test(first)) return '当前文件夹不是 Git 仓库。'
++  if (/index\\.lock/.test(first)) return '另一个 Git 操作正在进行，请稍后重试。'
++  if (/permission denied|access is denied/i.test(first)) return '没有权限访问仓库文件，请检查文件权限。'
++  if (/could not read from remote repository/i.test(first)) return '无法连接远程仓库，请检查网络与凭据。'
+   return first.replace(/^fatal:\\s*/i, '')
+ }
++
++export async function withGitRetry<T>(task: () => Promise<T>, attempts = 3): Promise<T> {
++  let lastError: unknown
++  for (let i = 0; i < attempts; i++) {
++    try {
++      return await task()
++    } catch (error) {
++      lastError = error
++      if (!/index\\.lock|EAGAIN/.test(String(error))) throw error
++      await new Promise((resolve) => setTimeout(resolve, 120 * (i + 1)))
++    }
++  }
++  throw lastError
++}`,
+  'README.md': `diff --git a/README.md b/README.md
+index 3f2a1c4..9b7d2e1 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,5 @@
+ # Gitloom
+ 
+-Gitloom 是 OpenGitDesktop 的独立分支，使用 GPL-2.0 许可。
++Gitloom 是 [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) 的独立开发分支，沿用 GPL-2.0 许可。
+ 首次打开默认使用简体中文，在设置中可以更换语言或跟随系统。
+ 应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。`
+}
+
+// Another commit-sized patch for the History detail view (commit a1f3c90).
+const DEMO_COMMIT_DIFFS: Record<string, string> = {
+  'src/renderer/src/views/HistoryView.tsx': `diff --git a/src/renderer/src/views/HistoryView.tsx b/src/renderer/src/views/HistoryView.tsx
+index 3c81f2a..d94b7e5 100644
+--- a/src/renderer/src/views/HistoryView.tsx
++++ b/src/renderer/src/views/HistoryView.tsx
+@@ -1,4 +1,5 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+ import { useRepoStore } from '../store/repoStore'
++import { computeGraphLayout } from '../lib/commitGraph'
+ import { useT } from '../lib/i18n'
+ 
+@@ -46,7 +46,9 @@ export default function HistoryView(): JSX.Element {
+   const { t } = useT().history
+   const rows = useMemo(
+     () => computeGraphLayout(commits),
+-    [commits]
++    [commits, logScope]
+   )
++  const lanes = rows.reduce((max, row) => Math.max(max, row.lane), 0) + 1
++  const firstRow = rows[0]
+ 
+   return (
+@@ -118,5 +118,11 @@ export default function HistoryView(): JSX.Element {
+           {rows.map((row) => (
+-            <li key={row.hash} className="history-row">
+-              <span className="history-summary">{row.subject}</span>
++            <li key={row.hash} className="history-row" data-lane={row.lane}>
++              <CommitGraphCell row={row} width={24} />
++              <div className="min-w-0 flex-1">
++                <span className="history-summary truncate">{row.subject}</span>
++                <span className="history-meta">
++                  {row.author} · {row.shortHash} · {formatDate(row.date)}
++                </span>
++              </div>
+             </li>
+           ))}`,
+  'src/renderer/src/lib/commitGraph.ts': `diff --git a/src/renderer/src/lib/commitGraph.ts b/src/renderer/src/lib/commitGraph.ts
+new file mode 100644
+index 0000000..f81a2d4
+--- /dev/null
++++ b/src/renderer/src/lib/commitGraph.ts
+@@ -0,0 +1,23 @@
++export interface GraphRow {
++  hash: string
++  lane: number
++  color: number
++  parents: string[]
++}
++
++export function computeGraphLayout(commits: GraphCommit[]): GraphRow[] {
++  let lanes: string[] = []
++  return commits.map((commit) => {
++    const lane = Math.max(0, lanes.indexOf(commit.hash))
++    const next = lanes.slice()
++    if (next.length === 0) next.push(commit.hash)
++    else next[lane] = commit.hash
++    if (commit.parents.length === 0) {
++      next.splice(lane, 1)
++    } else {
++      for (const parent of commit.parents) if (!next.includes(parent)) next.push(parent)
++    }
++    lanes = next
++    return { hash: commit.hash, lane, color: lane % 6, parents: commit.parents }
++  })
++}`,
+  'README.md': `diff --git a/README.md b/README.md
+index 3f2a1c4..9b7d2e1 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,5 @@
+ # Gitloom
+ 
+-Gitloom 是 OpenGitDesktop 的独立分支，使用 GPL-2.0 许可。
++Gitloom 是 [OpenGitDesktop](https://github.com/CariSoftwareBR/OpenGitDesktop) 的独立开发分支，沿用 GPL-2.0 许可。
+ 首次打开默认使用简体中文，在设置中可以更换语言或跟随系统。
+ 应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。`
+}
+
+const DEMO_COMMIT_FILES: CommitFile[] = [
+  { status: 'M', path: 'src/renderer/src/views/HistoryView.tsx' },
+  { status: 'A', path: 'src/renderer/src/lib/commitGraph.ts' },
+  { status: 'M', path: 'README.md' }
+]
+
 const demoUpdateStatus: RepoUpdateStatus = {
   state: 'behind',
-  message: '3 commit(s) atrás de origin/main.',
+  message: '落后 origin/main 3 个提交。',
   branch: 'main',
   defaultBranch: 'main',
   behindDefault: 3,
@@ -262,18 +471,18 @@ function demoYear(): CommitSummary[] {
   return commits
 }
 
-const DEMO_ROOT = DEMO_PATH.replace(/OpenGitDesktop$/, '')
+const DEMO_ROOT = DEMO_PATH.replace(/Gitloom$/, '')
 const recentGroups: RepoGroup[] = []
 // Not derived from the list length: that reissues an id after a delete.
 let lastGroupId = 0
 const recent: RecentRepository[] = [
-  { path: DEMO_PATH, name: 'OpenGitDesktop', groupId: null, missing: false },
-  { path: `${DEMO_ROOT}api-pagamentos`, name: 'api-pagamentos', groupId: null, missing: false },
-  { path: `${DEMO_ROOT}site-institucional`, name: 'site-institucional', groupId: null, missing: false },
+  { path: DEMO_PATH, name: 'Gitloom', groupId: null, missing: false },
+  { path: `${DEMO_ROOT}payments-api`, name: 'payments-api', groupId: null, missing: false },
+  { path: `${DEMO_ROOT}marketing-site`, name: 'marketing-site', groupId: null, missing: false },
   { path: `${DEMO_ROOT}design-tokens`, name: 'design-tokens', groupId: null, missing: false },
-  { path: `${DEMO_ROOT}scripts-locais`, name: 'scripts-locais', groupId: null, missing: false },
-  { path: `${DEMO_ROOT}legado-erp`, name: 'legado-erp', groupId: null, missing: false },
-  { path: `${DEMO_ROOT}prototipo-antigo`, name: 'prototipo-antigo', groupId: null, missing: true }
+  { path: `${DEMO_ROOT}local-scripts`, name: 'local-scripts', groupId: null, missing: false },
+  { path: `${DEMO_ROOT}legacy-erp`, name: 'legacy-erp', groupId: null, missing: false },
+  { path: `${DEMO_ROOT}old-prototype`, name: 'old-prototype', groupId: null, missing: true }
 ]
 
 // One recent repository per state the start screen can draw.
@@ -284,22 +493,22 @@ function demoRepoStatus(path: string): RepoUpdateStatus {
     ahead: 0,
     behind: 0,
     refreshing: false,
-    lastCommit: { subject: 'Ajusta o espaçamento do cabeçalho', date: new Date(Date.now() - 3 * 3600_000).toISOString() }
+    lastCommit: { subject: '调整页头间距与图标对齐', date: new Date(Date.now() - 3 * 3600_000).toISOString() }
   }
-  if (path.endsWith('api-pagamentos')) {
-    return { ...base, state: 'diverged', branch: 'develop', defaultBranch: 'main', localDefaultAhead: 2, localDefaultBehind: 5, behindDefault: 5, canFastForward: false, message: 'main local divergiu de origin/main.' }
+  if (path.endsWith('payments-api')) {
+    return { ...base, state: 'diverged', branch: 'develop', defaultBranch: 'main', localDefaultAhead: 2, localDefaultBehind: 5, behindDefault: 5, canFastForward: false, message: '本地 main 已与 origin/main 分叉。' }
   }
-  if (path.endsWith('site-institucional')) {
-    return { ...base, state: 'upToDate', branch: 'main', behindDefault: 0, localDefaultBehind: 0, aheadOfDefault: 0, canFastForward: false, message: 'Em dia com origin/main.' }
+  if (path.endsWith('marketing-site')) {
+    return { ...base, state: 'upToDate', branch: 'main', behindDefault: 0, localDefaultBehind: 0, aheadOfDefault: 0, canFastForward: false, message: '已与 origin/main 保持同步。' }
   }
   if (path.endsWith('design-tokens')) {
-    return { ...base, state: 'upToDate', branch: 'feature/tema-claro', behindDefault: 0, localDefaultBehind: 0, ahead: 3, localChanges: 4, canFastForward: false, message: 'Em dia com origin/main.' }
+    return { ...base, state: 'upToDate', branch: 'feature/light-theme', behindDefault: 0, localDefaultBehind: 0, ahead: 3, localChanges: 4, canFastForward: false, message: '已与 origin/main 保持同步。' }
   }
-  if (path.endsWith('scripts-locais')) {
-    return { ...base, state: 'noRemote', branch: 'main', defaultBranch: null, behindDefault: 0, localDefaultBehind: 0, ahead: 2, localChanges: 1, canFastForward: false, message: 'Sem remote configurado.' }
+  if (path.endsWith('local-scripts')) {
+    return { ...base, state: 'noRemote', branch: 'main', defaultBranch: null, behindDefault: 0, localDefaultBehind: 0, ahead: 2, localChanges: 1, canFastForward: false, message: '尚未配置远程仓库。' }
   }
-  if (path.endsWith('legado-erp')) {
-    return { ...base, state: 'failed', branch: 'master', behindDefault: 0, canFastForward: false, message: 'fatal: could not read from remote repository.' }
+  if (path.endsWith('legacy-erp')) {
+    return { ...base, state: 'failed', branch: 'master', behindDefault: 0, canFastForward: false, message: 'fatal: 无法读取远程仓库。' }
   }
   return demoUpdateStatus
 }
@@ -339,27 +548,27 @@ function demoCommit(
 }
 
 const demoGraph: GraphCommit[] = [
-  demoCommit('a1f3c90', 'Adiciona grafo de commits ao Histórico', 'Ana Souza', 1, ['b27d4e1'], [
+  demoCommit('a1f3c90', '历史记录新增提交图谱', '林夏', 1, ['b27d4e1'], [
     { name: 'main', kind: 'local', current: true }
   ]),
-  demoCommit('c4e81aa', 'Cards visuais para resultados do agente', 'Diego Lima', 3, ['d9b2f07'], [
+  demoCommit('c4e81aa', '为助手执行结果加入可视化卡片', '周远', 3, ['d9b2f07'], [
     { name: 'feature/agent-cards', kind: 'local' },
     { name: 'origin/feature/agent-cards', kind: 'remote' }
   ]),
-  demoCommit('b27d4e1', 'Corrige rolagem do histórico virtualizado', 'Ana Souza', 5, ['e55a0c3'], [
+  demoCommit('b27d4e1', '修复虚拟滚动历史列表的滚动问题', '林夏', 5, ['e55a0c3'], [
     { name: 'origin/main', kind: 'remote' }
   ]),
-  demoCommit('e55a0c3', "Merge branch 'feature/blame'", 'Paula Reis', 9, ['f0c7d21', '7aa9e34']),
-  demoCommit('7aa9e34', 'Blame colorido pela idade da linha', 'Paula Reis', 12, ['18bd5f2']),
-  demoCommit('d9b2f07', 'Esqueleto do componente ToolVisual', 'Diego Lima', 14, ['f0c7d21']),
-  demoCommit('18bd5f2', 'Timeline de arquivo com +/−', 'Paula Reis', 20, ['f0c7d21']),
-  demoCommit('f0c7d21', 'Prepara release 0.1.0', 'Ana Souza', 30, ['3e9c6b8'], [{ name: 'v0.1.0', kind: 'tag' }]),
-  demoCommit('9d04e5b', 'Experimento de tema claro', 'Rafa Prado', 34, ['3e9c6b8'], [
+  demoCommit('e55a0c3', "合并分支 'feature/blame'", '许墨', 9, ['f0c7d21', '7aa9e34']),
+  demoCommit('7aa9e34', '按代码存续时间着色逐行追溯', '许墨', 12, ['18bd5f2']),
+  demoCommit('d9b2f07', '搭建 ToolVisual 组件骨架', '周远', 14, ['f0c7d21']),
+  demoCommit('18bd5f2', '文件时间线显示增删行数', '许墨', 20, ['f0c7d21']),
+  demoCommit('f0c7d21', '准备 0.1.0 版本发布', '林夏', 30, ['3e9c6b8'], [{ name: 'v0.1.0', kind: 'tag' }]),
+  demoCommit('9d04e5b', '浅色主题实验', '顾南', 34, ['3e9c6b8'], [
     { name: 'origin/experiment/light', kind: 'remote' }
   ]),
-  demoCommit('3e9c6b8', 'Painel de PR com etapas', 'Diego Lima', 40, ['2c5aa10']),
-  demoCommit('2c5aa10', 'Stage por hunk no diff', 'Ana Souza', 52, ['0b1e2f3']),
-  demoCommit('0b1e2f3', 'Commit inicial', 'Ana Souza', 80, [])
+  demoCommit('3e9c6b8', '带阶段进度的拉取请求面板', '周远', 40, ['2c5aa10']),
+  demoCommit('2c5aa10', '在差异视图中按区块暂存', '林夏', 52, ['0b1e2f3']),
+  demoCommit('0b1e2f3', '初始提交', '林夏', 80, [])
 ]
 
 function demoBlame(path: string): FileBlame {
@@ -406,7 +615,7 @@ const demoAiLog: AiActionEntry[] = [
   {
     id: 'demo-3',
     at: new Date(Date.now() - 4 * 60_000).toISOString(),
-    repoPath: 'C:/Users/demo/projetos/gitweb-demo',
+    repoPath: 'C:/Users/demo/projetos/gitloom-demo',
     tool: 'push',
     headline: 'Enviar main para origin',
     severity: 'danger',
@@ -417,7 +626,7 @@ const demoAiLog: AiActionEntry[] = [
   {
     id: 'demo-2',
     at: new Date(Date.now() - 38 * 60_000).toISOString(),
-    repoPath: 'C:/Users/demo/projetos/gitweb-demo',
+    repoPath: 'C:/Users/demo/projetos/gitloom-demo',
     tool: 'commit',
     headline: 'Commit: corrige validação do formulário',
     severity: 'write',
@@ -428,7 +637,7 @@ const demoAiLog: AiActionEntry[] = [
   {
     id: 'demo-1',
     at: new Date(Date.now() - 26 * 3600_000).toISOString(),
-    repoPath: 'C:/Users/demo/projetos/gitweb-demo',
+    repoPath: 'C:/Users/demo/projetos/gitloom-demo',
     tool: 'delete_merged_branches',
     headline: 'Apagar 3 branches já integradas',
     severity: 'danger',
@@ -493,11 +702,13 @@ function installBrowserApiStub(): void {
       stage: async () => undefined,
       unstage: async () => undefined,
       discard: async () => undefined,
-      diff: async () => 'diff --git a/README.md b/README.md\n@@ -1 +1 @@\n-old\n+new\n',
-      diffStagedAll: async () => '',
-      diffUnstagedAll: async () => 'diff --git a/README.md b/README.md\n@@ -1 +1 @@\n-old\n+new\n',
+      diff: async (path) => DEMO_DIFFS[path.replace(/\\/g, '/')] ?? '',
+      diffStagedAll: async () =>
+        [DEMO_DIFFS['src/renderer/src/views/ChangesView.tsx']].join('\n'),
+      diffUnstagedAll: async () =>
+        [DEMO_DIFFS['src/main/gitProcess.ts'], DEMO_DIFFS['README.md']].join('\n'),
       branchDiff: async () => '',
-      revisionDiff: async () => 'diff --git a/README.md b/README.md\n@@ -1 +1 @@\n-old\n+new\n',
+      revisionDiff: async () => DEMO_DIFFS['src/renderer/src/views/ChangesView.tsx'] ?? '',
       commit: async () => undefined,
       commitTarget: async (_cwd, paths) => ({ branch: 'main', head: 'demo-head', tree: 'demo-tree', paths }),
       applyPatch: async () => undefined,
@@ -515,11 +726,11 @@ function installBrowserApiStub(): void {
         return worktreePath ? { switched: false, worktreePath } : { switched: true }
       },
       log: async () => (demoGithub() ? demoYear() : demoLog),
-      commitFiles: async () => [],
-      commitDiff: async () => '',
-      commitDetails: async () => demoCommitDetails,
-      commitPatch: async () => '',
-      remoteUrl: async () => 'https://github.com/demo/OpenGitDesktop.git',
+      commitFiles: async () => DEMO_COMMIT_FILES,
+      commitDiff: async (_hash, path) => DEMO_COMMIT_DIFFS[path] ?? '',
+      commitDetails: async () => ({ ...demoGraph[0], parents: demoGraph[0].parents }),
+      commitPatch: async () => DEMO_COMMIT_DIFFS['src/renderer/src/views/HistoryView.tsx'] ?? '',
+      remoteUrl: async () => 'https://github.com/demo/gitloom.git',
       getIdentity: async () => ({ local: { name: 'Demo', email: 'demo@example.com' }, global: { name: null, email: null } }),
       setIdentity: async () => undefined,
       listFiles: async () =>
@@ -637,8 +848,8 @@ function installBrowserApiStub(): void {
       workingTreeStats: async () => ({
         staged: [{ path: 'src/renderer/src/views/ChangesView.tsx', additions: 48, deletions: 12, binary: false }],
         unstaged: [
-          { path: 'src/main/gitProcess.ts', additions: 31, deletions: 4, binary: false },
-          { path: 'README.md', additions: 2, deletions: 2, binary: false }
+          { path: 'src/main/gitProcess.ts', additions: 32, deletions: 4, binary: false },
+          { path: 'README.md', additions: 1, deletions: 1, binary: false }
         ]
       }),
       branchOverview: async () => [
@@ -774,13 +985,13 @@ function installBrowserApiStub(): void {
         demoGithub()
           ? (
               [
-                ['ana-souza', 'demo/gitweb', 3],
-                ['bruno-lima', 'demo/gitweb', 28],
+                ['ana-souza', 'demo/gitloom', 3],
+                ['bruno-lima', 'demo/gitloom', 28],
                 ['carla-dev', 'demo/api-pagamentos', 74],
-                ['dmitri-k', 'demo/gitweb', 150],
+                ['dmitri-k', 'demo/gitloom', 150],
                 ['elisa-m', 'demo/site', 240],
                 ['fabio-r', 'demo/api-pagamentos', 410],
-                ['gabi-tech', 'demo/gitweb', 600]
+                ['gabi-tech', 'demo/gitloom', 600]
               ] as const
             ).map(([login, repoFullName, hours]) => ({
               repoFullName,
@@ -1020,22 +1231,45 @@ function installBrowserApiStub(): void {
       listModels: async () => ['llama3.2', 'qwen2.5'],
       abortChatRequest: async () => undefined,
       detectHarnesses: async () => [],
-      sendToolAwareChatRequest: async () => ({
-        ok: true,
-        response: {
-          content:
-            'Modo preview no browser — as ações reais de Git só rodam no Electron. Use a aba IA para revisar o layout.',
-          toolCalls: [],
-          truncated: false
+      // Browser preview: a branch request comes back as a real pending tool
+      // call so the approval card (and its approve/cancel buttons) can be
+      // reviewed without an AI provider.
+      sendToolAwareChatRequest: async (_config, _apiKey, messages) => {
+        const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? ''
+        const branchMatch = /名为\s*([A-Za-z0-9._/-]+)\s*的分支/.exec(lastUser)
+        if (branchMatch || /branch/i.test(lastUser)) {
+          const branchName = branchMatch?.[1] ?? 'feature/agent-cards'
+          return {
+            ok: true,
+            response: {
+              content: `好的，我来新建分支 \`${branchName}\` 并切换过去，请确认：`,
+              toolCalls: [
+                {
+                  id: 'demo-call-create-branch',
+                  name: 'create_branch',
+                  arguments: { branch_name: branchName, checkout: 'true' }
+                }
+              ],
+              truncated: false
+            }
+          }
         }
-      })
+        return {
+          ok: true,
+          response: {
+            content: '这是浏览器预览模式，真实的 Git 操作请在桌面版中体验。',
+            toolCalls: [],
+            truncated: false
+          }
+        }
+      }
     }
   }
 
   window.api = api
   window.assistantApi = api
   document.documentElement.dataset.browserPreview = 'true'
-  console.info('[OpenGitDesktop] Browser preview stub active — Git/AI IPC is mocked.')
+  console.info('[Gitloom] Browser preview stub active — Git/AI IPC is mocked.')
 }
 
 installBrowserApiStub()

@@ -1,11 +1,11 @@
 # Como contribuir
 
-Obrigado pelo interesse em melhorar o OpenGitDesktop! Este guia explica como
+Obrigado pelo interesse em melhorar o Gitloom! Este guia explica como
 propor mudanças sem atrito.
 
 ## Antes de começar
 
-- **Bugs e ideias:** abra uma [issue](https://github.com/CariSoftwareBR/OpenGitDesktop/issues)
+- **Bugs e ideias:** abra uma [issue](https://github.com/nobugd/OpenGitDesktop/issues)
   usando um dos modelos. Para mudanças grandes, discuta na issue antes de
   escrever código — evita retrabalho dos dois lados.
 - **Falhas de segurança:** não abra issue pública. Siga o [`SECURITY.md`](SECURITY.md).
@@ -46,7 +46,7 @@ Estrutura do código e detalhes técnicos: [`GitWeb/README.md`](GitWeb/README.md
   princípio central do projeto.
 - **O token do GitHub não sai do backend em Rust.** Chamadas autenticadas ficam
   em `GitWeb/src-tauri`; a interface nunca recebe o token. A exceção são as chaves de
-  provedores de IA (prefixo `GitWeb/AI/`), que o formulário de Configurações lê
+  provedores de IA (prefixo `Gitloom/AI/`), que o formulário de Configurações lê
   de volta para o usuário editar.
 - Siga o estilo do código ao redor (TypeScript estrito, nomes e comentários no
   mesmo padrão do arquivo).
@@ -55,12 +55,12 @@ Estrutura do código e detalhes técnicos: [`GitWeb/README.md`](GitWeb/README.md
 
 ## Traduções
 
-O app fala **pt-BR**, **en** e **es**. Interface, mensagens do backend e
-respostas da IA usam um único idioma, escolhido em Configurações (o padrão segue
-o sistema operacional).
+O app fala **zh-CN**, **pt-BR**, **en** e **es**. Interface, mensagens do
+backend e respostas da IA usam um único idioma, escolhido em Configurações (na
+primeira execução o padrão é o chinês simplificado).
 
 - **Dicionários:** `GitWeb/src/shared/i18n/messages/<namespace>.ts`. Cada arquivo
-  traz as três traduções lado a lado; `en` e `es` são tipados a partir do objeto
+  traz as traduções lado a lado; as demais são tipadas a partir do objeto
   `ptBR`, então uma chave faltando ou sobrando quebra o `npm run typecheck`.
   Textos com variáveis ou plural são funções (`(n: number) => …`).
 - **Usar no renderer:** `const t = useT().<namespace>` em componentes;
@@ -70,7 +70,7 @@ o sistema operacional).
   mensagem de `messages/main.ts`; `GitWeb/src/tauri/bridge.ts` a mostra no
   idioma do usuário, e `test/rustMessages.test.ts` confere chave e argumentos.
   A saída crua do `git` (stderr) não é traduzida.
-- **Nova chave:** adicione-a nas três traduções do namespace. Para um namespace
+- **Nova chave:** adicione-a em todas as traduções do namespace. Para um namespace
   novo, crie o arquivo e registre-o em `GitWeb/src/shared/i18n/index.ts`.
 - **IA:** prompts em `GitWeb/src/shared/aiPrompts.ts` (cada texto com uma
   versão por idioma) e skills em `GitWeb/src/renderer/src/lib/ai/skills/<idioma>/`.

@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    opengitdesktop_lib::run()
+    gitloom_lib::run()
 }

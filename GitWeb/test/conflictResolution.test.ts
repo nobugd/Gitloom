@@ -323,7 +323,7 @@ describe('generateConflictResolution', () => {
 
   it('refuses an answer that would write the placeholder of masked content into the file', async () => {
     const masked = JSON.stringify({
-      decisions: [{ id: 0, choice: 'custom', text: ['  porta: 8080,', '  token: [conteúdo sensível omitido pelo OpenGitDesktop]'] }],
+      decisions: [{ id: 0, choice: 'custom', text: ['  porta: 8080,', '  token: [conteúdo sensível omitido pelo Gitloom]'] }],
       summary: 'x'
     })
     sendChatRequest.mockResolvedValueOnce({ content: masked, toolCalls: [] })
@@ -411,7 +411,7 @@ describe('proposeFileFix', () => {
   beforeEach(() => sendChatRequest.mockReset())
 
   it('refuses a fix that would write the placeholder of masked content into the file', async () => {
-    sendChatRequest.mockResolvedValueOnce({ content: JSON.stringify({ content: 'KEY=[sensitive content omitted by OpenGitDesktop]\n' }), toolCalls: [] })
+    sendChatRequest.mockResolvedValueOnce({ content: JSON.stringify({ content: 'KEY=[sensitive content omitted by Gitloom]\n' }), toolCalls: [] })
     const input = { config, apiKey: '', language: 'en', finding: { id: 'f', path: '.env', claim: 'secret' }, fileContent: 'KEY=x\n' }
     await expect(proposeFileFix(input as never)).rejects.toThrow(/by hand/)
   })

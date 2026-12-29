@@ -1743,7 +1743,7 @@ pub async fn run_local_rebase(cwd: &Path, steps: &[RebaseStep], expected_head: O
     let new_head = rebase_git(cwd, &["rev-parse", "HEAD"]).await?.stdout.trim().to_string();
     let target = format!("refs/heads/{branch}");
     let update =
-        rebase_git(cwd, &["update-ref", "-m", "OpenGitDesktop: reorganize local commits", &target, &new_head, &head]).await?;
+        rebase_git(cwd, &["update-ref", "-m", "Gitloom: reorganize local commits", &target, &new_head, &head]).await?;
     if !update.ok() {
         restore_branch(cwd, &branch).await?;
         check(update, &["update-ref"])?;

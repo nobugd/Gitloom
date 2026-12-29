@@ -72,7 +72,7 @@ pub fn graphql_url_for_host(host: &str) -> AppResult<String> {
 
 /// Where a host's GitHub token (PAT or OAuth) is kept in the secret store.
 pub fn credential_key(host: &str) -> AppResult<String> {
-    Ok(format!("GitWeb/GitHub/{}", normalize_host(host)?))
+    Ok(format!("Gitloom/GitHub/{}", normalize_host(host)?))
 }
 
 /// The rel="next" target of a GitHub `Link` header, or None on the last page.

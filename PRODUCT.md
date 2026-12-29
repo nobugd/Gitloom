@@ -14,13 +14,13 @@ Developers in the general open-source community who want a free, cross-platform 
 
 ## Product Purpose
 
-OpenGitDesktop is a cross-platform (Windows/macOS/Linux) desktop Git client — an alternative to GitHub Desktop — covering the core Git workflow (changes/stage/commit, history, branches, stash, sync) plus GitHub Pull Request and collaborator management (signed in via OAuth Device Flow or a Personal Access Token), with an integrated AI chat assistant that can read repository state and execute Git actions on the user's behalf.
+Gitloom is a cross-platform (Windows/macOS/Linux) open-source desktop Git client — based on OpenGitDesktop — covering the core Git workflow (changes/stage/commit, history, branches, stash, sync) plus GitHub Pull Request and collaborator management (signed in via OAuth Device Flow or a Personal Access Token), with an integrated AI chat assistant that can read repository state and execute Git actions on the user's behalf.
 
 Success means a developer can complete their everyday Git workflow (stage → commit → sync, branch, resolve conflicts, manage PRs) without dropping to the terminal, and can optionally hand routine or exploratory steps to the AI assistant while staying in control of what actually happens to their repository.
 
 ## Positioning
 
-The differentiating mechanism is the AI chat assistant's tool-calling with mandatory human approval: the assistant can propose and execute real Git/GitHub actions (create/switch/merge branch, commit, push/pull/fetch, stash, list/create PR) via natural language, but every action that changes something requires explicit user approval before it runs; read-only lookups run without a prompt. This is what a plain Git GUI (GitHub Desktop, Fork, GitKraken, Sourcetree) cannot offer, and what a bare AI coding agent cannot offer safely — OpenGitDesktop sits at the intersection of "full Git GUI" and "supervised AI operator," never letting the assistant act unsupervised on the user's repository.
+The differentiating mechanism is the AI chat assistant's tool-calling with mandatory human approval: the assistant can propose and execute real Git/GitHub actions (create/switch/merge branch, commit, push/pull/fetch, stash, list/create PR) via natural language, but every action that changes something requires explicit user approval before it runs; read-only lookups run without a prompt. This is what a plain Git GUI (GitHub Desktop, Fork, GitKraken, Sourcetree) cannot offer, and what a bare AI coding agent cannot offer safely — Gitloom sits at the intersection of "full Git GUI" and "supervised AI operator," never letting the assistant act unsupervised on the user's repository.
 
 ## Operating Context
 
@@ -28,7 +28,7 @@ The differentiating mechanism is the AI chat assistant's tool-calling with manda
 - Everyday workflows: reviewing working-tree changes and diffs, staging/unstaging/discarding files, writing and committing (optionally AI-generated) commit messages, browsing commit history and per-commit diffs, creating/switching/merging branches, resolving merge conflicts, managing stashes, and fetch/pull/push/publish based on ahead/behind/upstream state.
 - GitHub integration: connecting via OAuth Device Flow or a Personal Access Token (github.com or GitHub Enterprise), listing/creating/merging/closing Pull Requests, viewing PR files and comments.
 - AI assistant: one active provider at a time (OpenAI, Claude, OpenRouter, Ollama, LM Studio, or a local OpenAI-compatible endpoint; or, with no API key, an agent CLI installed on the machine: Claude Code, Codex, opencode, Cursor, GitHub Copilot or Antigravity), working on the currently open repository and, for a few batch tools, across the recent repositories (check, fetch, pull). Tool calls that change something must be approved individually before execution; read-only ones run immediately.
-- Sibling project: **GitDesktop**, a WinUI 3 (Windows-only) app covering similar ground, developed and maintained in parallel by the same author, outside this repository. OpenGitDesktop is not a replacement or successor to it — the two coexist, and product decisions here should not assume GitDesktop will be deprecated or folded in.
+- Sibling project: **GitDesktop**, a WinUI 3 (Windows-only) app covering similar ground, developed and maintained in parallel by the same upstream author, outside this repository. Gitloom is not a replacement or successor to it — the two coexist, and product decisions here should not assume GitDesktop will be deprecated or folded in.
 
 ## Capabilities and Constraints
 
@@ -41,8 +41,8 @@ The differentiating mechanism is the AI chat assistant's tool-calling with manda
 
 ## Brand Commitments
 
-- Product name is **OpenGitDesktop** (installers, window title, in-app copy, Releases). `GitWeb` is the name of the app's folder in this repository and survives in a few internals (the app-data folder and secret-key prefixes are pinned to it so existing settings and logins keep working). The WinUI sibling, **GitDesktop**, is a separate project maintained outside this repository.
-- Author: CariSoftwareBR.
+- Product name is **Gitloom** (installers, window title, in-app copy, Releases). `GitWeb` is the name of the app's folder in this repository and survives as a directory path (including the workflow file names). The app-data folder and secret-key prefixes use `Gitloom`; legacy `GitWeb/` secret keys are migrated on load. Gitloom is an independent fork of **OpenGitDesktop** by CariSoftwareBR, under GPL-2.0. The WinUI sibling, **GitDesktop**, is a separate project maintained outside this repository.
+- Author: nobugd (fork); upstream OpenGitDesktop by CariSoftwareBR.
 
 ## Evidence on Hand
 

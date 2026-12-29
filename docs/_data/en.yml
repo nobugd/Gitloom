@@ -1,4 +1,4 @@
-title: "OpenGitDesktop: the Git client that works with you"
+title: "Gitloom: the Git client that works with you"
 description: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve. Free and open source, for Windows, macOS and Linux."
 skip: "Skip to content"
 languages: "Language"
@@ -41,7 +41,7 @@ client:
     - { name: "Your keys stay with you", text: "GitHub tokens and AI keys are encrypted with a key kept by your operating system. They are never written to the repo." }
     - { name: "GitHub and GitHub Enterprise", text: "Sign in through the browser or with a personal access token. The same login covers clone, fetch, pull and push." }
     - { name: "Guided sync", text: "Merge, visual rebase, fetch, pull and push, with the app telling you what your branch needs next." }
-    - { name: "Comfortable to look at", text: "Dark, light and high contrast themes that follow your system. In English, Portuguese and Spanish." }
+    - { name: "Comfortable to look at", text: "Dark, light and high contrast themes that follow your system. In Simplified Chinese, English, Portuguese and Spanish." }
 assistant:
   title: "Ask. Approve. Done."
   lead: "Gitin, the assistant, works like a side branch: it prepares the work, and only what you approve reaches your repo."
@@ -73,7 +73,7 @@ install:
   notes_title: "Good to know"
   notes:
     - "The app is not code-signed yet. Windows may show a SmartScreen warning: choose More info, then Run anyway."
-    - "On Windows and Linux the app updates itself. On macOS, for now, you install each new version by hand."
+    - "The app does not update itself. Download each new version from Releases."
   guide: "Full install guide"
 close:
   title: "Open the repo. Ask for the next step. Approve. Push."
@@ -81,4 +81,5 @@ footer:
   readme: "README.md"
   links: { readme: "Documentation", contributing: "Contributing", security: "Security", license: "GPLv2 license", coffee: "Buy me a coffee" }
   made: "Made by"
-  trademarks: "Third-party names appear only to show which tools the app works with, and belong to their respective owners. OpenGitDesktop is an independent project, not affiliated with, sponsored or endorsed by any of them."
+  upstream: "Independent fork of"
+  trademarks: "Third-party names appear only to show which tools the app works with, and belong to their respective owners. Gitloom is an independent project, not affiliated with, sponsored or endorsed by any of them."

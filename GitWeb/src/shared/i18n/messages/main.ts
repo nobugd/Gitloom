@@ -161,7 +161,7 @@ const ptBR = {
       `${branch} está protegida nas regras da IA (Configurações › Ações da IA): o assistente não pode commitar, enviar, fazer merge nem reescrever commits nela. Crie outra branch e troque para ela antes.`,
     protectedBranchDeleteBlocked: (branches: string) =>
       `Protegida nas regras da IA (Configurações › Ações da IA), não pode ser apagada pelo assistente: ${branches}. Tire essas branches da lista.`,
-    sensitiveOmitted: '[conteúdo sensível omitido pelo OpenGitDesktop]',
+    sensitiveOmitted: '[conteúdo sensível omitido pelo Gitloom]',
     localBaseUrlRequired: 'Configure a URL base para o provedor local nas configurações de IA.',
     invalidBaseUrl: (url: string) => `A URL base "${url}" é inválida: use um endereço http:// ou https:// nas configurações de IA.`,
     listModelsFailed: (status: number) => `Não foi possível listar modelos (HTTP ${status}).`,
@@ -392,7 +392,7 @@ const en: MainMessages = {
       `${branch} is protected in the AI rules (Settings › AI actions): the assistant cannot commit, push, merge into or rewrite commits on it. Create another branch and switch to it first.`,
     protectedBranchDeleteBlocked: (branches) =>
       `Protected in the AI rules (Settings › AI actions), the assistant cannot delete: ${branches}. Leave these branches out of the list.`,
-    sensitiveOmitted: '[sensitive content omitted by OpenGitDesktop]',
+    sensitiveOmitted: '[sensitive content omitted by Gitloom]',
     localBaseUrlRequired: 'Set the base URL for the local provider in the AI settings.',
     invalidBaseUrl: (url) => `The base URL "${url}" is invalid: use an http:// or https:// address in the AI settings.`,
     listModelsFailed: (status) => `Could not list models (HTTP ${status}).`,
@@ -620,7 +620,7 @@ const es: MainMessages = {
       `${branch} está protegida en las reglas de la IA (Configuración › Acciones de la IA): el asistente no puede hacer commit, push, merge ni reescribir commits en ella. Crea otra rama y cambia a ella antes.`,
     protectedBranchDeleteBlocked: (branches) =>
       `Protegida en las reglas de la IA (Configuración › Acciones de la IA), el asistente no puede borrarla: ${branches}. Deja esas ramas fuera de la lista.`,
-    sensitiveOmitted: '[contenido sensible omitido por OpenGitDesktop]',
+    sensitiveOmitted: '[contenido sensible omitido por Gitloom]',
     localBaseUrlRequired: 'Configura la URL base del proveedor local en la configuración de IA.',
     invalidBaseUrl: (url) => `La URL base "${url}" no es válida: usa una dirección http:// o https:// en la configuración de IA.`,
     listModelsFailed: (status) => `No se pudieron listar los modelos (HTTP ${status}).`,

@@ -6111,7 +6111,7 @@
 .wb-group-pill:disabled { opacity: .4; }
 .wb-file-row {
   height: 27px; margin-block: 1px; padding: 0 6px 0 38px;
-  border-radius: 5px; box-shadow: none;
+  border-radius: 5px; box-shadow: none; user-select: none;
 }
 .wb-file-row::before { display: none; }
 .wb-file-row:hover { background: var(--color-hover-overlay); }

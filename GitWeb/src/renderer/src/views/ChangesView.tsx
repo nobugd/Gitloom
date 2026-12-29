@@ -322,8 +322,8 @@ function FileRow({
   selected: boolean
   focused: boolean
   stat?: FileLineStat
-  onToggle: () => void
-  onSelect: () => void
+  onToggle: (shiftKey?: boolean) => void
+  onSelect: (shiftKey?: boolean) => void
   onStageAction?: () => void
   onDiscard?: () => void
   onContextMenu: (e: React.MouseEvent) => void
@@ -334,6 +334,7 @@ function FileRow({
   const isChecked = rowChecked ?? staged
   const labelId = labelIdFor(kind, entry.path)
   const { name, dir } = splitPath(entry.path)
+  const shiftClickRef = useRef(false)
   return (
     <li
       id={rowId(kind, entry.path)}
@@ -348,11 +349,18 @@ function FileRow({
           type="checkbox"
           checked={isChecked}
           aria-labelledby={labelId}
-          onChange={onToggle}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            shiftClickRef.current = e.shiftKey
+          }}
+          onChange={() => {
+            const shift = shiftClickRef.current
+            shiftClickRef.current = false
+            onToggle(shift)
+          }}
           className="file-check"
         />
-        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+        <button type="button" onClick={(e) => onSelect(e.shiftKey)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           {dense ? (isCodeFile(entry.path) ? <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden /> : <FileText size={13} className="shrink-0 text-tertiary-text" aria-hidden />) : <StatusBadge code={statusCode(entry, staged)} />}
           <span id={labelId} className="sr-only">
             {entry.path}
@@ -606,9 +614,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     x: number
     y: number
     target: FileContextMenuTarget
+    discardPaths?: string[]
     fullPath: string | null
     fileExists: boolean
   } | null>(null)
+  const checkAnchorRef = useRef<{ kind: 'staged' | 'unstaged'; path: string } | null>(null)
   const draggingRef = useRef(false)
   const commitPanelDraggingRef = useRef(false)
 
@@ -984,12 +994,43 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     }
   }
 
-  function toggleChecked(kind: 'staged' | 'unstaged', path: string): void {
-    const key = `${kind}:${path}`
+  function applyCheckedRange(kind: 'staged' | 'unstaged', targetPath: string, nextChecked: boolean): void {
+    const list = kind === 'staged' ? filteredStaged : filteredUnstaged
+    const targetIdx = list.findIndex((e) => e.path === targetPath)
+    const anchor = checkAnchorRef.current
+    const anchorIdx = anchor?.kind === kind ? list.findIndex((e) => e.path === anchor.path) : -1
     setCheckedState((prev) => {
       const next = new Set(prev.repo === currentRepoPath ? prev.keys : EMPTY_CHECKED_KEYS)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
+      if (anchorIdx !== -1 && targetIdx !== -1) {
+        const start = Math.min(anchorIdx, targetIdx)
+        const end = Math.max(anchorIdx, targetIdx)
+        for (let i = start; i <= end; i++) {
+          const key = `${kind}:${list[i].path}`
+          if (nextChecked) next.add(key)
+          else next.delete(key)
+        }
+      } else {
+        const key = `${kind}:${targetPath}`
+        if (nextChecked) next.add(key)
+        else next.delete(key)
+      }
+      return { repo: currentRepoPath, keys: next }
+    })
+    if (anchorIdx === -1) checkAnchorRef.current = { kind, path: targetPath }
+  }
+
+  function toggleChecked(kind: 'staged' | 'unstaged', path: string, shiftKey = false): void {
+    const key = `${kind}:${path}`
+    const nextChecked = !activeCheckedKeys.has(key)
+    if (shiftKey && checkAnchorRef.current?.kind === kind) {
+      applyCheckedRange(kind, path, nextChecked)
+      return
+    }
+    checkAnchorRef.current = { kind, path }
+    setCheckedState((prev) => {
+      const next = new Set(prev.repo === currentRepoPath ? prev.keys : EMPTY_CHECKED_KEYS)
+      if (nextChecked) next.add(key)
+      else next.delete(key)
       return { repo: currentRepoPath, keys: next }
     })
   }
@@ -1044,11 +1085,20 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     requestDiscard(filteredUnstaged.map((e) => e.path))
   }
 
-  async function openFileContextMenu(e: React.MouseEvent, entry: StatusEntry): Promise<void> {
+  async function openFileContextMenu(
+    e: React.MouseEvent,
+    entry: StatusEntry,
+    kind?: 'staged' | 'unstaged'
+  ): Promise<void> {
     e.preventDefault()
     e.stopPropagation()
     const untracked = entry.index === '?' && entry.worktree === '?'
     const conflicted = isConflicted(entry)
+    let discardPaths: string[] | undefined
+    if (inWorkbench && kind && activeCheckedKeys.has(`${kind}:${entry.path}`)) {
+      const groupChecked = kind === 'unstaged' ? checkedUnstagedPaths : checkedStagedPaths
+      if (groupChecked.length > 1) discardPaths = groupChecked
+    }
     let fullPath: string | null = null
     let fileExists = false
     if (currentRepoPath) {
@@ -1064,6 +1114,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       x: e.clientX,
       y: e.clientY,
       target: { path: entry.path, conflicted, untracked },
+      discardPaths,
       fullPath,
       fileExists
     })
@@ -1119,13 +1170,20 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     await handleUnstageSubset(filteredStaged.map((e) => e.path))
   }
 
-  function selectFlat(index: number): void {
+  function selectFlat(index: number, shiftKey = false): void {
     const item = flatEntries[index]
     if (!item) return
     setFocusIndex(index)
     workbench?.onSelectFile?.()
-    if (item.kind === 'conflict') selectFile(item.entry.path, false)
-    else if (item.kind === 'staged') selectFile(item.entry.path, true)
+    if (item.kind === 'conflict') {
+      selectFile(item.entry.path, false)
+      return
+    }
+    if (inWorkbench) {
+      if (shiftKey) applyCheckedRange(item.kind, item.entry.path, true)
+      else checkAnchorRef.current = { kind: item.kind, path: item.entry.path }
+    }
+    if (item.kind === 'staged') selectFile(item.entry.path, true)
     else selectFile(item.entry.path, false)
   }
 
@@ -1133,12 +1191,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     if (e.target !== e.currentTarget || flatEntries.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      selectFlat(Math.min(focusIndex + 1, flatEntries.length - 1))
+      selectFlat(Math.min(focusIndex + 1, flatEntries.length - 1), e.shiftKey)
       return
     }
     if (e.key === 'ArrowUp') {
       e.preventDefault()
-      selectFlat(Math.max(focusIndex - 1, 0))
+      selectFlat(Math.max(focusIndex - 1, 0), e.shiftKey)
       return
     }
     if (e.key === ' ' || e.key === 'Enter') {
@@ -1296,10 +1354,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             rowChecked={inWorkbench ? activeCheckedKeys.has(`${kind}:${entry.path}`) : undefined}
             selected={selectedFile?.path === entry.path && selectedFile.staged === stagedRow}
             focused={isRowFocused(kind, entry.path)} stat={lineStats?.[kind].get(entry.path)}
-            onToggle={() => (inWorkbench ? toggleChecked(kind, entry.path) : toggleStage(entry))}
+            onToggle={(shiftKey) => (inWorkbench ? toggleChecked(kind, entry.path, shiftKey) : toggleStage(entry))}
             onStageAction={inWorkbench ? () => toggleStage(entry) : undefined}
-            onSelect={() => selectFlat(flatIdx)}
-            onDiscard={() => requestDiscard(entry.path)} onContextMenu={(e) => void openFileContextMenu(e, entry)} />
+            onSelect={(shiftKey) => selectFlat(flatIdx, shiftKey)}
+            onDiscard={inWorkbench ? undefined : () => requestDiscard(entry.path)}
+            onContextMenu={(e) => void openFileContextMenu(e, entry, kind)} />
         </ul>
       )
     }
@@ -1319,7 +1378,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     const stageActionLabel = checked
       ? (hasSelection ? t.unstageSelected(selectedPaths.length) : t.unstageAll)
       : (hasSelection ? t.stageSelected(selectedPaths.length) : t.stageAll)
-    const discardActionLabel = hasSelection ? t.discardSelected(selectedPaths.length) : t.discardGroupTitle
     return (
       <div role="row" aria-label={checked ? t.stagedRow(row.count) : t.unstagedRow(row.count)} className={inWorkbench ? 'wb-group' : 'px-2.5 py-1.5'}>
         <div role="gridcell" className={inWorkbench ? 'wb-group-row' : 'flex items-center justify-between gap-1'}>
@@ -1357,18 +1415,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 <span className="count tabular-nums">{hasSelection ? `${selectedPaths.length}/${row.count}` : row.count}</span>
               </button>
               <span className="ml-auto flex shrink-0 items-center gap-0.5">
-                {!checked && (
-                  <button
-                    type="button"
-                    aria-label={discardActionLabel}
-                    title={discardActionLabel}
-                    disabled={!row.count || isBusy || !!bulkAction}
-                    onClick={() => (hasSelection ? requestDiscard(selectedPaths) : requestDiscardAll())}
-                    className="wb-group-icon"
-                  >
-                    <RotateCcw size={13} aria-hidden />
-                  </button>
-                )}
                 <button
                   type="button"
                   className={hasSelection ? 'wb-group-pill' : 'wb-group-icon'}
@@ -2082,10 +2128,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         x={contextMenu?.x ?? 0}
         y={contextMenu?.y ?? 0}
         target={contextMenu?.target ?? null}
+        discardPaths={contextMenu?.discardPaths}
+        discardLabel={contextMenu?.discardPaths ? t.discardSelected(contextMenu.discardPaths.length) : undefined}
         fullPath={contextMenu?.fullPath ?? null}
         fileExists={contextMenu?.fileExists ?? false}
         onClose={() => setContextMenu(null)}
-        onDiscard={(path) => requestDiscard(path)}
+        onDiscard={(paths) => requestDiscard(paths)}
         onIgnore={(patterns, paths, stopTracking) => void ignorePatterns(patterns, paths, stopTracking)}
         onCopy={(text) => void handleCopyPath(text)}
         onShowInExplorer={(path) => void handleShowInExplorer(path)}

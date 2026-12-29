@@ -16,8 +16,10 @@ interface FileContextMenuProps {
   x: number
   y: number
   target: FileContextMenuTarget | null
+  discardPaths?: string[]
+  discardLabel?: string
   onClose: () => void
-  onDiscard: (path: string) => void
+  onDiscard: (paths: string | string[]) => void
   onIgnore: (patterns: string[], paths: string[], stopTracking: boolean) => void
   onCopy: (text: string) => void
   onShowInExplorer: (path: string) => void
@@ -65,6 +67,8 @@ function FileContextMenu({
   x,
   y,
   target,
+  discardPaths,
+  discardLabel,
   onClose,
   onDiscard,
   onIgnore,
@@ -201,6 +205,8 @@ function FileContextMenu({
     closeTimer.current = setTimeout(() => setFolderOpen(false), 160)
   }
 
+  const batchDiscard = discardPaths && discardPaths.length > 1 ? discardPaths : null
+
   return (
     <div
       ref={ref}
@@ -212,10 +218,10 @@ function FileContextMenu({
         type="button"
         role="menuitem"
         className={ITEM_DANGER}
-        onClick={() => run(() => onDiscard(target.path))}
+        onClick={() => run(() => onDiscard(batchDiscard ?? target.path))}
       >
         <Trash2 size={14} className="shrink-0 opacity-90" aria-hidden />
-        <span>{t.discardChanges}</span>
+        <span>{batchDiscard && discardLabel ? discardLabel : t.discardChanges}</span>
       </button>
 
       {onShowTimeline && !target.untracked && !isDirectory && (

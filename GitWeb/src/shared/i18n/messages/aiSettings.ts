@@ -265,4 +265,5 @@ const zhCN: M = {
   contextAria: '每个子智能体的上下文长度'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

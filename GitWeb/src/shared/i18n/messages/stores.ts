@@ -331,4 +331,5 @@ const zhCN: M = {
     `分支“${branch}”所在的工作树已锁定，无法访问其文件夹（${path}）。git worktree prune 会跳过已锁定的工作树。请重新连接该文件夹所在的驱动器。如果驱动器不再可用，请运行 git worktree unlock "${path}"。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -453,4 +453,5 @@ const zhCN: M = {
   lineBy: (line) => `第 ${line} 行`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

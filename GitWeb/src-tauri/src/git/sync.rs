@@ -13,6 +13,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use super::fast::{self, Kind};
 use super::{ref_exists, assert_not_option, auth_env, check, cwd_arg, exec, lock, queue_key, read, read_with, run, GitOptions, GitResult, FS};
 use crate::ctx::Ctx;
 use crate::error::{AppError, AppResult, Msg};
@@ -447,6 +448,9 @@ pub async fn sync_with_upstream(ctx: &Ctx, cwd: &Path) -> AppResult<UpstreamSync
 /// remembers the answer must not take for "no remote".
 pub async fn get_remote_url(cwd: &Path, remote_name: &str, strict: bool) -> AppResult<Option<String>> {
     assert_not_option(remote_name, msg!("git.optionLabel.remoteName"))?;
+    if let Some(url) = fast::resolve_git_dirs(cwd).and_then(|d| d.url(remote_name)) {
+        return Ok(Some(url));
+    }
     let result = read(&["remote", "get-url", remote_name], cwd).await?;
     if strict && !result.ok() && result.exit_code != Some(2) {
         let stderr = result.stderr.trim();
@@ -583,12 +587,15 @@ pub async fn pull(ctx: &Ctx, cwd: &Path) -> AppResult<GitResult> {
 // offline can still resolve later).
 static DEFAULT_BRANCHES: Cache<String> = LazyLock::new(Default::default);
 
-async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
-    let result = read(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd).await?;
-    if !result.ok() {
-        return Ok(None);
-    }
-    let value = result.stdout.trim(); // "origin/main"
+pub(super) async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
+    let value = if let Some(value) = fast::resolve_git_dirs(cwd).and_then(|d| d.origin_head()) {
+        value
+    } else {
+        let result = read(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd).await?;
+        if !result.ok() { return Ok(None); }
+        result.stdout.trim().to_owned()
+    };
+    let value = value.as_str();
     // The remote renamed its default branch: after a --prune this still names
     // the old one, which is gone.
     if !ref_exists(cwd, &format!("refs/remotes/{value}")).await? {
@@ -667,49 +674,22 @@ pub fn first_error_line(value: &str, fallback: Msg) -> Value {
 
 // --- Update status (the Start screen) -----------------------------------------------
 
-// The Start screen re-checks every recent repository every few seconds. Two of
-// its git calls rarely change between ticks, so they are kept briefly:
-// - the origin URL, until .git/config changes (adding, removing or re-pointing
-//   a remote always rewrites it; a worktree, whose .git is a file, is simply
-//   not cached);
-// - the ahead/behind counts, keyed by the exact commits compared and computed
-//   from those same object ids: one for-each-ref replaces three
-//   rev-list/rev-parse calls until any of those refs moves.
-// git status itself is never cached: it is what sees files edited elsewhere.
-/// Remote URL and the .git/config stamp it was read at.
-static REMOTE_URLS: Cache<(Option<String>, String)> = LazyLock::new(Default::default);
 /// Comparison and the ref fingerprint it was counted at.
 static COMPARISONS: Cache<(String, DefaultComparison)> = LazyLock::new(Default::default);
 
-#[derive(Clone, Copy, Debug)]
-struct DefaultComparison {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct DefaultComparison {
     vs_head: Option<Counts>,
     has_local_default: bool,
     vs_local_default: Option<Counts>,
 }
 
+// 轮询直接读取配置，避免仅按本地配置时间缓存而漏掉全局 URL 改写。
 pub async fn get_remote_url_for_polling(cwd: &Path) -> AppResult<Option<String>> {
-    let key = queue_key(cwd);
-    let stamp = std::fs::metadata(cwd.join(".git").join("config")).ok().map(|meta| {
-        let modified = meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).unwrap_or_default();
-        format!("{}:{}", modified.as_nanos(), meta.len())
-    });
-    if let Some(stamp) = &stamp {
-        if let Some((url, cached)) = locked(&REMOTE_URLS).get(&key) {
-            if cached == stamp {
-                return Ok(url.clone());
-            }
-        }
-    }
-    let url = get_remote_url(cwd, "origin", false).await?;
-    match stamp {
-        Some(stamp) => locked(&REMOTE_URLS).insert(key, (url.clone(), stamp)),
-        None => locked(&REMOTE_URLS).remove(&key),
-    };
-    Ok(url)
+    get_remote_url(cwd, "origin", false).await
 }
 
-async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_ref: &str, remote_ref: &str) -> AppResult<DefaultComparison> {
+pub(super) async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_ref: &str, remote_ref: &str) -> AppResult<DefaultComparison> {
     let cache_key = queue_key(cwd);
     let head_ref = current_branch.filter(|b| !b.is_empty() && *b != "HEAD").map(|b| format!("refs/heads/{b}"));
     let mut snapshot: Option<(HashMap<String, String>, String)> = None;
@@ -720,20 +700,18 @@ async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_re
                 refs.push(r);
             }
         }
-        let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
-        args.extend(&refs);
-        let listed = read(&args, cwd).await?;
-        if listed.ok() {
-            // for-each-ref matches by prefix, so keep exact names only.
-            let mut found = HashMap::new();
-            for line in listed.stdout.split('\n') {
-                let mut fields = line.trim().split(' ');
-                if let (Some(name), Some(id)) = (fields.next(), fields.next()) {
-                    if !name.is_empty() && !id.is_empty() && refs.contains(&name) {
-                        found.insert(name.to_string(), id.to_string());
-                    }
-                }
-            }
+        let found = if let Some(ids) = fast::resolve_git_dirs(cwd).and_then(|d| d.ids(&refs)) {
+            Some(ids)
+        } else {
+            let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
+            args.extend(&refs);
+            let listed = read(&args, cwd).await?;
+            listed.ok().then(|| listed.stdout.lines().filter_map(|line| {
+                let (name, id) = line.trim().split_once(' ')?;
+                (refs.contains(&name) && !id.is_empty()).then(|| (name.to_owned(), id.to_owned()))
+            }).collect::<HashMap<_, _>>())
+        };
+        if let Some(found) = found {
             // Unborn current branch: nothing stable to key on.
             if found.contains_key(head_ref) {
                 let fingerprint = [head_ref.as_str(), local_ref, remote_ref]
@@ -779,7 +757,7 @@ async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_re
     Ok(DefaultComparison { vs_head, has_local_default, vs_local_default: if has_local_default { vs_local_raw } else { None } })
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LastCommit {
     pub date: String,
@@ -787,15 +765,22 @@ pub struct LastCommit {
 }
 
 /// HEAD's subject and committer date, or None on an unborn branch.
-async fn read_last_commit(cwd: &Path) -> AppResult<Option<LastCommit>> {
-    let result = read(&["log", "-1", "--format=%cI%x00%s", "HEAD", "--"], cwd).await?;
+pub(super) async fn read_last_commit(cwd: &Path) -> AppResult<Option<LastCommit>> {
+    let key = fast::resolve_git_dirs(cwd).and_then(|d| d.last_key());
+    if let Some(last) = fast::get(Kind::Last, &key) { return Ok(Some(last)); }
+    // 用键中的提交号查询，避免切换分支时把新提交写入旧键。
+    let id = key.as_ref().map_or("HEAD", |k| k.revision.as_ref());
+    let result = read(&["log", "-1", "--format=%cI%x00%s", id, "--"], cwd).await?;
     if !result.ok() {
         return Ok(None);
     }
     let mut fields = result.stdout.trim().split('\0');
     let date = fields.next().unwrap_or_default();
     let subject = fields.next().unwrap_or_default();
-    Ok((!date.is_empty()).then(|| LastCommit { date: date.to_string(), subject: subject.to_string() }))
+    if date.is_empty() { return Ok(None); }
+    let last = LastCommit { date: date.to_string(), subject: subject.to_string() };
+    fast::put(Kind::Last, key, &last);
+    Ok(Some(last))
 }
 
 #[derive(Debug, Serialize)]
@@ -1627,6 +1612,9 @@ async fn read_config_value(cwd: &Path, key: &str, scope: &str) -> AppResult<Opti
 }
 
 pub async fn get_git_identity(cwd: &Path) -> AppResult<GitIdentities> {
+    if config_env().is_empty() {
+        if let Some(dirs) = fast::resolve_git_dirs(cwd) { return Ok(dirs.identities()); }
+    }
     let (local_name, local_email, global_name, global_email) = tokio::try_join!(
         read_config_value(cwd, "user.name", "local"),
         read_config_value(cwd, "user.email", "local"),

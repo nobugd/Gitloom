@@ -661,4 +661,5 @@ const zhCN: M = {
   fileStatus: { added: '已添加', removed: '已移除', modified: '已修改', renamed: '已重命名', copied: '已复制', changed: '已更改' } as Record<string, string>
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

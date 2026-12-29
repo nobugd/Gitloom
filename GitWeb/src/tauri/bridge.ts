@@ -6,15 +6,17 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { effectiveLocale, getMessages, resolveLocale, type LanguagePreference, type Locale, type Messages } from '../shared/i18n'
+import { effectiveLocale, resolveLocale, type LanguagePreference, type Locale } from '../shared/i18n/locales'
+import { getMainMessages } from '../shared/i18n/mainOnly'
+import type { MainMessages } from '../shared/i18n/messages/main'
 import type { AppSettings } from '../shared/settings'
 
 // --- Language ------------------------------------------------------------------
 
 let locale: Locale = 'zh-CN'
 
-function tMain(): Messages['main'] {
-  return getMessages(locale).main
+function tMain(): MainMessages {
+  return getMainMessages(locale)
 }
 
 /** The OS language list first; navigator.language covers platforms that give none. */
@@ -60,7 +62,7 @@ export function renderMessages<T>(value: T): T {
  * message, what replaces a secret sent to an AI provider): the argument index
  * the Rust side reads it from (src-tauri/src/git/repo.rs, src-tauri/src/ai/mod.rs).
  */
-const LOCALIZED_ARGS: Record<string, [number, (t: Messages['main']) => string]> = {
+const LOCALIZED_ARGS: Record<string, [number, (t: MainMessages) => string]> = {
   'git:initialCommit': [1, (t) => t.publish.initialCommitMessage],
   'ai:sendChatRequest': [5, (t) => t.ai.sensitiveOmitted],
   'ai:sendToolAwareChatRequest': [5, (t) => t.ai.sensitiveOmitted]

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { effectiveLocale, getMessages, resolveLocale, SUPPORTED_LOCALES } from '../src/shared/i18n'
+import { catalogs, loadLocale } from '../src/renderer/src/lib/catalog'
 import { selectScmSkills } from '../src/shared/aiPrompts'
 
 const user = (content: string) => ({ role: 'user' as const, content })
@@ -57,6 +58,17 @@ describe('message dictionaries', () => {
     const out = new Map<string, string>()
     walk(getMessages(locale), locale, out)
     return { locale, entries: new Map([...out].map(([key, text]) => [key.slice(locale.length), text])) }
+  })
+
+  it('loads the same strings and message functions through each renderer chunk', async () => {
+    // 绕过测试预置的同步字典，逐个验证真实分包的命名空间、键和值。
+    for (const { locale, entries } of flattened) {
+      catalogs.delete(locale)
+      await loadLocale(locale)
+      const loaded = new Map<string, string>()
+      walk(catalogs.get(locale), '', loaded)
+      expect(loaded, locale).toEqual(entries)
+    }
   })
 
   it('have the same keys in every locale', () => {

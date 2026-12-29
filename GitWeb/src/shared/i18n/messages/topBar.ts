@@ -825,4 +825,5 @@ const zhCN: M = {
     `已将上游的 ${count} 个提交整合到 ${branch}。此仓库未配置 origin，无法推送。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

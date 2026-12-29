@@ -1363,4 +1363,5 @@ const zhCN: M = {
   followsSystem: '跟随操作系统'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

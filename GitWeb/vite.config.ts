@@ -33,7 +33,13 @@ export default defineConfig({
     outDir: resolve(__dirname, 'out/renderer'),
     emptyOutDir: true,
     // Top-level await installs window.api before the UI (src/renderer/src/boot.ts).
-    target: 'es2022'
+    target: 'es2022',
+    // 视图拆分后，多个页面共用的图标会产生数十个小请求，合并为一个图标包。
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'icons', test: /node_modules[\\/]lucide-react/ }] }
+      }
+    }
   },
   plugins: [react(), tailwindcss()]
 })

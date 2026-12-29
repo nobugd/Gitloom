@@ -269,4 +269,5 @@ const zhCN: M = {
   localMarker: '（仅本地，尚未推送）'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

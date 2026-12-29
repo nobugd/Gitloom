@@ -260,7 +260,8 @@ function PushReviewSheet(): JSX.Element | null {
   const remoteHostLabel = cleanRemoteLabel(remoteUrl)
 
   return createPortal(
-    <AnimatePresence>
+    // 外层按需卸载弹窗时，仍让遮罩和面板完成退出动画。
+    <AnimatePresence propagate>
       {pushPreview && (
         <m.div
           key="push-sheet-backdrop"

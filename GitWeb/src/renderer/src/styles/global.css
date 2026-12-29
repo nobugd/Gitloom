@@ -1,9 +1,94 @@
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
 @import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/inter/files/inter-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/inter/files/inter-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/inter/files/inter-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/inter/files/inter-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(@fontsource/inter/files/inter-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(@fontsource/inter/files/inter-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* Design tokens sourced from DESIGN.md (Gitloom design system) —
    colors, typography, radius, and elevation are copied from that file.
@@ -980,82 +1065,7 @@
     background: radial-gradient(1200px 520px at 50% -10%, color-mix(in srgb, var(--color-command-blue) 7%, transparent), transparent 70%), var(--color-midnight-base);
   }
 
-  /* Start-screen action tiles. Two pointer-tracked layers sit under the
-     content: a soft Command Blue spotlight on the face, and a one-pixel edge
-     light (a masked border ring) that brightens only near the cursor. Both
-     are hover feedback, not ambient glow, and fade out when the pointer
-     leaves. The tiles also arrive in a short stagger. */
-  .action-tile {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-color: var(--color-default-border);
-    background-color: var(--color-obsidian-panel);
-    transition:
-      transform 300ms var(--ease-out-expo),
-      border-color 200ms ease-out,
-      background-color 200ms ease-out;
-    animation: rise-in 560ms var(--ease-out-expo) backwards;
-  }
-  .action-tile:nth-child(2) {
-    animation-delay: 50ms;
-  }
-  .action-tile:nth-child(3) {
-    animation-delay: 100ms;
-  }
-  .action-tile:nth-child(4) {
-    animation-delay: 150ms;
-  }
-  .action-tile::before,
-  .action-tile::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 300ms ease-out;
-  }
-  .action-tile::before {
-    inset: 0;
-    z-index: -1;
-    background: radial-gradient(
-      280px circle at var(--mx, 50%) var(--my, 0%),
-      var(--color-command-blue-soft),
-      transparent 70%
-    );
-  }
-  .action-tile::after {
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: radial-gradient(
-      160px circle at var(--mx, 50%) var(--my, 0%),
-      color-mix(in srgb, var(--color-command-blue) 45%, transparent),
-      transparent 70%
-    );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-  }
-  .action-tile:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--color-primary-text) 14%, transparent);
-  }
-  .action-tile:hover:not(:disabled)::before,
-  .action-tile:hover:not(:disabled)::after,
-  .action-tile.is-active::before {
-    opacity: 1;
-  }
-  .action-tile.is-active {
-    border-color: color-mix(in srgb, var(--color-command-blue) 60%, transparent);
-    background-color: var(--color-active-overlay);
-  }
-  .action-tile:active:not(:disabled) {
-    transform: translateY(0) scale(0.99);
-  }
-
-  /* Recent-repository cards: hover tints the edge and the icon tile toward
+  /* Recent-repository cards: hover tints the edge toward
      Command Blue (the card opens the repo). No overflow clipping here — the
      "move to folder" menu is absolutely positioned inside the card. */
   .repo-card {
@@ -1069,22 +1079,6 @@
   .repo-card:hover {
     border-color: color-mix(in srgb, var(--color-command-blue) 35%, transparent);
     background-color: color-mix(in srgb, var(--color-command-blue) 4%, var(--color-obsidian-panel));
-  }
-  .repo-card-icon {
-    border-color: var(--color-default-border);
-    background-color: var(--color-coal-raised);
-    color: var(--color-secondary-text);
-    transition:
-      background-color 250ms ease-out,
-      border-color 250ms ease-out,
-      color 250ms ease-out,
-      transform 300ms var(--ease-out-expo);
-  }
-  .repo-card:hover .repo-card-icon {
-    border-color: color-mix(in srgb, var(--color-command-blue) 40%, transparent);
-    background-color: var(--color-command-blue-soft);
-    color: var(--color-command-blue);
-    transform: scale(1.05);
   }
 
   /* "Gerar com Agente" — the one control that hands a field to the AI. A
@@ -1568,10 +1562,6 @@
     animation: graph-node-pulse 1.4s ease-out 3;
     transform-box: fill-box;
     transform-origin: center;
-  }
-
-  .plus-minus-bar {
-    @apply flex h-1.5 w-full overflow-hidden rounded-pill bg-default-border;
   }
 }
 
@@ -4387,9 +4377,6 @@
     color: var(--color-obsidian-panel);
     background: var(--tone);
   }
-  .merge-box-actions {
-    border-top: 1px solid color-mix(in oklab, var(--tone) 18%, transparent);
-  }
 
   .pr-comment {
     background: var(--color-hover-overlay);
@@ -4553,25 +4540,6 @@
   .branch-row-icon.is-current {
     color: var(--color-command-blue);
     background: var(--color-command-blue-soft);
-  }
-
-  .recent-spine {
-    position: absolute;
-    top: 18px;
-    bottom: 18px;
-    left: 13.5px;
-    width: 1px;
-    background: var(--color-default-border);
-  }
-  .recent-row {
-    transition: background-color 120ms var(--ease-out-expo);
-  }
-  .recent-row:hover {
-    background: var(--color-hover-overlay);
-  }
-  .recent-row:focus-visible {
-    outline: 2px solid var(--color-command-blue);
-    outline-offset: -2px;
   }
 }
 
@@ -5695,12 +5663,6 @@
     pointer-events: none;
   }
 
-  .nl-pill-active {
-    background: var(--color-action-surface);
-    color: var(--color-action-ink);
-    font-weight: 600;
-  }
-
   /* Unified high-clarity tree rows shared by BranchTree & ProjectExplorer.
      Fixed 5-column grid ensures folder icons and sibling leaf icons sit on
      the exact same vertical axis, and hover actions never steal label width. */
@@ -6108,9 +6070,6 @@
 .wb-tree-pane { overflow-y: auto; }
 .wb-tree-pane > section { flex-shrink: 0; }
 .wb-tree-pane > [role='grid'] { min-height: 48px; padding-top: 4px; padding-bottom: 6px; }
-.wb-file-filter { padding: 4px 12px; border: 0; }
-.wb-file-filter .field { background: transparent; padding-inline: 6px; border-radius: 4px; }
-.wb-file-filter [role='tooltip'] { max-width: min(256px, 68vw); }
 .wb-tree-pane [role='presentation'] { padding-inline: 8px; }
 .wb-tree-pane > [role='grid']:has(.wb-file-row) { overscroll-behavior: contain; }
 

@@ -192,4 +192,5 @@ const zhCN: M = {
   aiPublished: (fullName, url, branch) => `已在 GitHub 上创建仓库 ${fullName}（${url}）并将其设为 origin，已推送 ${branch} 分支并设置上游分支。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

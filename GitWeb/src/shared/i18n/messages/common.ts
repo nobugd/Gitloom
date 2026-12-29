@@ -125,4 +125,5 @@ const zhCN: M = {
   }
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

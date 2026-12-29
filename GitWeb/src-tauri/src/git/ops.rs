@@ -92,28 +92,23 @@ pub async fn merge_branch(branch_name: &str, cwd: &Path) -> AppResult<GitResult>
 /// conflicts, usually), or None. A rebase is told by its folder only: git
 /// leaves REBASE_HEAD behind after the rebase is over.
 pub async fn get_operation_in_progress(cwd: &Path) -> AppResult<Option<&'static str>> {
-    // One git call, then plain file checks: the status poll runs this every
-    // few seconds. The per-worktree git dir is where these files live.
-    let git_dir = read(&["rev-parse", "--absolute-git-dir"], cwd).await?;
-    if !git_dir.ok() {
-        return Ok(None);
+    // 操作标记属于各工作树自己的 git_dir，不能到共享目录查找。
+    let git_dir = if let Some(dirs) = super::fast::resolve_worktree_only(cwd) {
+        dirs.git_dir
+    } else {
+        let result = read(&["rev-parse", "--absolute-git-dir"], cwd).await?;
+        if !result.ok() { return Ok(None); }
+        PathBuf::from(js::trim(&result.stdout))
+    };
+    // 这里只检查固定数量的标记，不为每次轮询额外调度阻塞任务。
+    let exists = |file: &str| git_dir.join(file).exists();
+    if exists("rebase-merge") || (exists("rebase-apply") && !exists("rebase-apply/applying")) {
+        return Ok(Some("rebase"));
     }
-    let git_dir = PathBuf::from(js::trim(&git_dir.stdout));
-    Ok(blocking(move || {
-        let exists = |parts: &[&str]| path_exists(&text(&parts.iter().fold(git_dir.clone(), |path, part| path.join(part))));
-        if exists(&["rebase-merge"]) {
-            return Some("rebase");
-        }
-        // rebase-apply is also `git am`'s folder; this app neither starts nor continues one.
-        if exists(&["rebase-apply"]) && !exists(&["rebase-apply", "applying"]) {
-            return Some("rebase");
-        }
-        [("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")]
-            .into_iter()
-            .find(|(file, _)| exists(&[file]))
-            .map(|(_, operation)| operation)
-    })
-    .await)
+    Ok([("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")]
+        .into_iter()
+        .find(|(file, _)| exists(file))
+        .map(|(_, operation)| operation))
 }
 
 /// Aborts the operation in progress, back to where it started (`git <operation> --abort`).

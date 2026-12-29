@@ -317,4 +317,5 @@ const zhCN: M = {
   reloadUi: '重新加载界面'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -370,4 +370,5 @@ const zhCN: M = {
   emptyBody: '打开存放仓库的文件夹，从 GitHub 克隆仓库，或新建一个仓库。这里会显示每个仓库与远程仓库的同步状态。'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

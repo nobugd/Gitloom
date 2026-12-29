@@ -356,4 +356,5 @@ const zhCN: M = {
   upstreamFailed: (reason) => `已克隆派生仓库，但未能将原仓库设为 upstream。原因是 ${reason}`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

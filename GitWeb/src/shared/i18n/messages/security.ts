@@ -176,4 +176,5 @@ const zhCN: M = {
     `安全检查（设置 › 安全）已阻止提交：${list}。请建议用户从本次提交中移除这些文件（对 .env 等文件使用 ignore_files），或删除代码中的敏感信息。切勿复述敏感信息的具体值。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

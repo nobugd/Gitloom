@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { useAppSettingsStore } from '../store/appSettingsStore'
-import {
-  effectiveLocale,
-  getFormatters,
-  getMessages,
-  type Formatters,
-  type Locale,
-  type Messages
-} from '../../../shared/i18n'
+import type { Messages } from '../../../shared/i18n'
+import { effectiveLocale, type Locale } from '../../../shared/i18n/locales'
+import { getFormatters, type Formatters } from '../../../shared/i18n/formatters'
+import { catalogs } from './catalog'
+
+function getMessages(locale: Locale): Messages {
+  const messages = catalogs.get(locale)
+  if (!messages) throw new Error(`语言资源尚未加载：${locale}`)
+  return messages
+}
 
 type AppSettingsSnapshot = ReturnType<typeof useAppSettingsStore.getState>
 

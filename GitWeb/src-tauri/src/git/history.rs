@@ -14,6 +14,7 @@ use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use super::fast::{self, Kind};
 use super::{literal_path, ref_exists, assert_not_option, check, cwd_arg, GitOptions, GitResult, FS, RS};
 use crate::ctx::Ctx;
 use crate::error::{AppError, AppResult, Msg};
@@ -99,7 +100,7 @@ impl SwitchBranchResult {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct CommitSummary {
@@ -112,7 +113,7 @@ pub struct CommitSummary {
     pub body: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct CommitDetails {
     #[serde(flatten)]
@@ -120,7 +121,7 @@ pub struct CommitDetails {
     pub parents: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct CommitFile {
@@ -187,7 +188,7 @@ pub struct FileTimelineEntry {
     pub deletions: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct CommitFileStat {
     pub path: String,
@@ -905,6 +906,11 @@ fn parse_stat_records(stdout: &str) -> Vec<(CommitSummary, String)> {
 // --- Branches and worktrees --------------------------------------------------
 
 pub async fn get_branches(cwd: &Path) -> AppResult<Vec<BranchInfo>> {
+    if let Some(branches) = fast::resolve_git_dirs(cwd).and_then(|d| d.branches()) { return Ok(branches); }
+    git_branches(cwd).await
+}
+
+pub(super) async fn git_branches(cwd: &Path) -> AppResult<Vec<BranchInfo>> {
     // %(worktreepath) names the folder each branch is checked out in: this one
     // for the current branch, another worktree's for a branch git will refuse
     // to check out here.
@@ -928,19 +934,16 @@ pub async fn get_branches(cwd: &Path) -> AppResult<Vec<BranchInfo>> {
             (name, head == "*", fields.next().unwrap_or("").to_string())
         })
         .collect();
-    Ok(blocking(move || {
-        rows.into_iter()
-            .map(|(name, is_current, worktree)| {
-                if is_current || worktree.is_empty() {
-                    return BranchInfo { name, is_current, worktree_path: None, worktree_missing: None };
-                }
-                let path = paths::normalize(&worktree);
-                let missing = !Path::new(&path).exists();
-                BranchInfo { name, is_current, worktree_path: Some(path), worktree_missing: Some(missing) }
-            })
-            .collect()
-    })
-    .await)
+    Ok(blocking(move || rows.into_iter().map(|(name, current, path)| BranchInfo::new(name, current, &path)).collect()).await)
+}
+
+impl BranchInfo {
+    // 两条路径共用工作树的规范化和缺失判断，当前分支不显示工作树路径。
+    pub(super) fn new(name: String, is_current: bool, worktree: &str) -> Self {
+        let worktree_path = (!is_current && !worktree.is_empty()).then(|| paths::normalize(worktree));
+        let worktree_missing = worktree_path.as_ref().map(|path| !Path::new(path).exists());
+        Self { name, is_current, worktree_path, worktree_missing }
+    }
 }
 
 /// Every worktree of the repository open at `cwd`, the main one first.
@@ -998,6 +1001,7 @@ pub async fn create_branch(name: &str, cwd: &Path, checkout: bool, from: Option<
 /// Remote-tracking branches (origin/foo), minus the symbolic origin/HEAD. Used
 /// to offer branches that exist on the remote but were never checked out here.
 pub async fn get_remote_branches(cwd: &Path) -> AppResult<Vec<String>> {
+    if let Some(branches) = fast::resolve_git_dirs(cwd).and_then(|d| d.remote_branches()) { return Ok(branches); }
     let result = super::read(&["branch", "-r", "--format=%(refname:lstrip=2)%09%(symref)"], cwd).await?;
     let result = check(result, &["branch", "-r"])?;
     Ok(result
@@ -1216,6 +1220,8 @@ pub async fn get_commit_details(cwd: &Path, reference: &str) -> AppResult<Option
     // The AI agent's read_commit tool passes a model-chosen ref here with no
     // approval step, and `git show --output=<file>` writes an arbitrary file.
     assert_not_option(reference, msg!("git.labels.commitRef"))?;
+    let key = fast::commit_key(cwd, reference, "");
+    if let Some(value) = fast::get(Kind::Details, &key) { return Ok(Some(value)); }
     let pretty = format!("--pretty=format:{}{RS}", log_format(&["%P"]));
     // ^{commit}: an annotated tag would print its own message first.
     let result = super::read(&["show", "-s", pretty.as_str(), &format!("{reference}^{{commit}}")], cwd).await?;
@@ -1229,7 +1235,9 @@ pub async fn get_commit_details(cwd: &Path, reference: &str) -> AppResult<Option
         return Ok(None);
     }
     let (commit, fields) = split_commit(record);
-    Ok(Some(CommitDetails { commit, parents: parents_of(fields.get(7)) }))
+    let details = CommitDetails { commit, parents: parents_of(fields.get(7)) };
+    fast::put(Kind::Details, key, &details);
+    Ok(Some(details))
 }
 
 // `git show` on a merge commit produces no diff/name-status by default:
@@ -1249,32 +1257,46 @@ async fn run_show_with_merge_diff(args: &[&str], cwd: &Path) -> AppResult<GitRes
 
 pub async fn get_commit_files(hash: &str, cwd: &Path) -> AppResult<Vec<CommitFile>> {
     assert_not_option(hash, msg!("git.labels.commitRef"))?;
+    let key = fast::commit_key(cwd, hash, "");
+    if let Some(value) = fast::get(Kind::Files, &key) { return Ok(value); }
     // -z: names come raw (no "a\303\247..." quoting of non-ASCII) and a rename
     // is three records (status, old, new) instead of one tab-joined line.
     let result = check(run_show_with_merge_diff(&["--name-status", "-z", "--pretty=format:", &format!("{hash}^{{commit}}")], cwd).await?, &["show"])?;
-    let parts: Vec<&str> = result.stdout.split('\0').collect();
-    let part = |i: usize| parts.get(i).copied().unwrap_or("").to_string();
-    let mut files = Vec::new();
-    let mut i = 0;
-    while i < parts.len() {
-        let status = parts[i].trim();
-        if status.is_empty() {
-            i += 1;
-        } else if status.starts_with('R') || status.starts_with('C') {
-            files.push(CommitFile { status: status.into(), old_path: Some(part(i + 1)), path: part(i + 2) });
-            i += 3;
-        } else {
-            files.push(CommitFile { status: status.into(), old_path: None, path: part(i + 1) });
-            i += 2;
-        }
-    }
+    let (files, _) = parse_commit_files(&result.stdout);
+    fast::put(Kind::Files, key, &files);
     Ok(files)
 }
 
+// --name-status 和 --raw -z 的路径布局相同，后者在状态前多出模式和对象号。
+// 按记录消费，避免把名称中酷似统计行的数字或制表符当成 numstat。
+fn parse_commit_files(mut rest: &str) -> (Vec<CommitFile>, &str) {
+    let mut files = Vec::new();
+    while let Some((header, tail)) = rest.split_once('\0') {
+        if NUMSTAT_ROW.is_match(header) { break; }
+        rest = tail;
+        let Some(status) = header.split_whitespace().last() else { continue };
+        let (first, tail) = rest.split_once('\0').unwrap_or((rest, ""));
+        rest = tail;
+        let old_path = status.starts_with(['R', 'C']).then(|| first.to_owned());
+        let path = if old_path.is_some() {
+            let (second, tail) = rest.split_once('\0').unwrap_or((rest, ""));
+            rest = tail;
+            second
+        } else { first };
+        files.push(CommitFile { status: status.into(), old_path, path: path.into() });
+    }
+    (files, rest)
+}
+
+
 pub async fn get_commit_patch(cwd: &Path, reference: &str) -> AppResult<String> {
     assert_not_option(reference, msg!("git.labels.commitRef"))?;
+    let key = fast::commit_key(cwd, reference, "");
+    if let Some(value) = fast::get(Kind::Text, &key) { return Ok(value); }
     let result = run_show_with_merge_diff(&["-U3", "--pretty=format:", &format!("{reference}^{{commit}}")], cwd).await?;
-    Ok(check(result, &["show"])?.stdout)
+    let text = check(result, &["show"])?.stdout;
+    fast::put(Kind::Text, key, &text);
+    Ok(text)
 }
 
 pub async fn get_commit_diff(hash: &str, path: &str, cwd: &Path) -> AppResult<String> {
@@ -1282,8 +1304,12 @@ pub async fn get_commit_diff(hash: &str, path: &str, cwd: &Path) -> AppResult<St
     // Same first-parent handling as get_commit_patch/get_commit_files: a plain
     // `git show` on a merge commit prints no diff at all.
     let path = literal_path(path);
+    let key = fast::commit_key(cwd, hash, &path);
+    if let Some(value) = fast::get(Kind::Text, &key) { return Ok(value); }
     let result = run_show_with_merge_diff(&["-U3", "--pretty=format:", hash, "--", &path], cwd).await?;
-    Ok(check(result, &["show"])?.stdout)
+    let text = check(result, &["show"])?.stdout;
+    fast::put(Kind::Text, key, &text);
+    Ok(text)
 }
 
 // --- History graph, stats, blame, tags, local reorganization -----------------
@@ -1292,16 +1318,26 @@ pub async fn get_commit_diff(hash: &str, path: &str, cwd: &Path) -> AppResult<St
 /// reaches. Asked of git directly: the graph may show only the current branch,
 /// whose log need not contain any remote ref to reason from. None when there
 /// is no remote, or git could not answer.
-async fn get_unpublished_hashes(cwd: &Path) -> AppResult<Option<HashSet<String>>> {
-    let remotes = super::read(&["remote"], cwd).await?;
-    if !remotes.ok() || remotes.stdout.trim().is_empty() {
-        return Ok(None);
-    }
+pub(super) async fn get_unpublished_hashes(cwd: &Path) -> AppResult<Option<HashSet<String>>> {
+    let snapshot = || fast::resolve_git_dirs(cwd).and_then(|d| d.unpublished());
+    let key = match snapshot() {
+        Some(None) => return Ok(None),
+        Some(key) => key,
+        None => {
+            let remotes = super::read(&["remote"], cwd).await?;
+            if !remotes.ok() || remotes.stdout.trim().is_empty() { return Ok(None); }
+            None
+        }
+    };
+    if let Some(hashes) = fast::get(Kind::Unpublished, &key) { return Ok(Some(hashes)); }
     let result = super::read(&["rev-list", "HEAD", "--branches", "--not", "--remotes"], cwd).await?;
     if !result.ok() {
         return Ok(None);
     }
-    Ok(Some(result.stdout.split('\n').map(str::trim).filter(|line| !line.is_empty()).map(String::from).collect()))
+    let hashes = result.stdout.lines().map(str::trim).filter(|line| !line.is_empty()).map(String::from).collect();
+    // rev-list 使用活动引用，执行期间若发生 fetch 或切换分支则不写缓存。
+    if key.is_some() && snapshot().flatten() == key { fast::put(Kind::Unpublished, key, &hashes); }
+    Ok(Some(hashes))
 }
 
 /// History graph source. By default only what is reachable from HEAD: the
@@ -1366,32 +1402,36 @@ pub async fn get_log_with_stats(cwd: &Path, limit: i64) -> AppResult<Vec<CommitS
 /// Per-file +/− of one commit (merges diffed against their first parent).
 pub async fn get_commit_file_stats(cwd: &Path, reference: &str) -> AppResult<Vec<CommitFileStat>> {
     assert_not_option(reference, msg!("git.labels.commitRef"))?;
+    let key = fast::commit_key(cwd, reference, "");
+    if let Some(value) = fast::get(Kind::Stats, &key) { return Ok(value); }
     let commit = format!("{reference}^{{commit}}");
-    let numstat_args = ["--numstat", "--pretty=format:", &commit];
-    let (numstat, files) = tokio::join!(run_show_with_merge_diff(&numstat_args, cwd), get_commit_files(reference, cwd));
-    let (numstat, files) = (numstat?, files?);
-    let numstat = check(numstat, &["show", "--numstat"])?;
-    Ok(numstat
-        .stdout
-        .split('\n')
-        .filter(|line| NUMSTAT_ROW.is_match(line))
-        .enumerate()
-        .map(|(index, line)| {
-            let mut columns = line.split('\t');
-            let (adds, dels) = (columns.next().unwrap_or(""), columns.next().unwrap_or(""));
-            let rest: Vec<&str> = columns.collect();
-            let binary = adds == "-";
-            let count = |text: &str| if binary { 0 } else { text.parse().unwrap_or(0) };
-            let listed = files.get(index);
-            CommitFileStat {
-                path: listed.map_or_else(|| rest.join("\t"), |file| file.path.clone()),
-                status: listed.map_or_else(|| "M".to_string(), |file| file.status.clone()),
-                additions: count(adds),
-                deletions: count(dels),
-                binary,
-            }
-        })
-        .collect())
+    let cached: Option<Vec<CommitFile>> = fast::get(Kind::Files, &key);
+    // 冷启动用 raw 取得与 name-status 相同的状态和路径，后半段复用已有的 numstat 解析。
+    let result = if cached.is_some() {
+        run_show_with_merge_diff(&["--numstat", "-z", "--pretty=format:", &commit], cwd).await?
+    } else {
+        run_show_with_merge_diff(&["--raw", "--numstat", "-z", "--pretty=format:", &commit], cwd).await?
+    };
+    let result = check(result, &["show", "--numstat"])?;
+    let (files, rest) = match cached {
+        Some(files) => (files, result.stdout.as_str()),
+        None => {
+            let (files, rest) = parse_commit_files(&result.stdout);
+            fast::put(Kind::Files, key.clone(), &files);
+            (files, rest)
+        }
+    };
+    let rows = parse_numstat_z(rest);
+    let stats = rows.into_iter().enumerate().map(|(i, row)| {
+        let listed = files.get(i);
+        CommitFileStat {
+            path: listed.map_or(row.path, |file| file.path.clone()),
+            status: listed.map_or_else(|| "M".to_string(), |file| file.status.clone()),
+            additions: row.additions, deletions: row.deletions, binary: row.binary,
+        }
+    }).collect();
+    fast::put(Kind::Stats, key, &stats);
+    Ok(stats)
 }
 
 /// Commits on `head` missing from `base`, newest first. With `base` None the

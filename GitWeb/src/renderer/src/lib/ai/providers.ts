@@ -1,6 +1,6 @@
 import type { ResolvedAiConfig } from '../../../../shared/ai'
 import type { ChatMessage, ChatRequestOutcome, ChatResponse, ToolDefinition } from '../../../../shared/aiChat'
-import { allTranslations } from '../../../../shared/i18n'
+import { allMainTranslations } from '../../../../shared/i18n/mainOnly'
 import { getT } from '../i18n'
 
 export type { ChatMessage, ChatRequestOutcome, ChatResponse, ToolCallRequest, ToolDefinition } from '../../../../shared/aiChat'
@@ -46,7 +46,7 @@ export function wholeContent(response: ChatResponse): string {
  * sensitive content: written into a file, it would replace the real value.
  */
 export function hasMaskedContent(text: string): boolean {
-  return allTranslations((messages) => messages.main.ai.sensitiveOmitted).some((placeholder) => text.includes(placeholder))
+  return allMainTranslations((messages) => messages.ai.sensitiveOmitted).some((placeholder) => text.includes(placeholder))
 }
 
 export async function listModels(config: ResolvedAiConfig, apiKey: string): Promise<string[]> {

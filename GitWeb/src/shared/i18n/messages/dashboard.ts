@@ -360,4 +360,5 @@ const zhCN: M = {
   churnTruncated: (n) => `变动量根据最近 ${n} 次提交统计。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

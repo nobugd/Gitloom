@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Command } from 'cmdk'
 import { AnimatePresence, m } from 'motion/react'
@@ -31,12 +30,7 @@ import { openSettings, type SettingsTab } from '../lib/openAiSettings'
 import { resolveTheme } from '../lib/theme'
 import { useT } from '../lib/i18n'
 
-const OPEN_EVENT = 'gitloom:open-command-palette'
 const MOD_KEY = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'
-
-export function openCommandPalette(): void {
-  window.dispatchEvent(new CustomEvent(OPEN_EVENT))
-}
 
 const SETTINGS_ITEMS: { id: SettingsTab; icon: typeof SlidersHorizontal }[] = [
   { id: 'general', icon: SlidersHorizontal },
@@ -49,8 +43,7 @@ const SETTINGS_ITEMS: { id: SettingsTab; icon: typeof SlidersHorizontal }[] = [
   { id: 'diagnostics', icon: Stethoscope }
 ]
 
-export default function CommandPalette(): JSX.Element | null {
-  const [open, setOpen] = useState(false)
+export default function CommandPalette({ open, close }: { open: boolean; close: () => void }): JSX.Element | null {
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const recentRepos = useRepoStore((s) => s.recentRepos)
   const branches = useRepoStore((s) => s.branches)
@@ -77,29 +70,8 @@ export default function CommandPalette(): JSX.Element | null {
   const topBar = all.topBar
   const settingsTabs = all.settings.tabs
 
-  const close = useCallback(() => setOpen(false), [])
-
-  useEffect(() => {
-    const onOpen = (): void => setOpen(true)
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setOpen((v) => !v)
-      } else if (e.key === 'Escape' && open) {
-        e.preventDefault()
-        setOpen(false)
-      }
-    }
-    window.addEventListener(OPEN_EVENT, onOpen)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener(OPEN_EVENT, onOpen)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
   function run(action: () => void): void {
-    setOpen(false)
+    close()
     action()
   }
 

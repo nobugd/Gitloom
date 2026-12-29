@@ -68,4 +68,5 @@ const zhCN: M = {
   continueGithub: '继续使用 GitHub 登录'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

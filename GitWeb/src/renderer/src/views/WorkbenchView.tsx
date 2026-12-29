@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Archive,
   ChevronDown,
@@ -21,8 +21,7 @@ import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import { useT } from '../lib/i18n'
 import ChangesView from './ChangesView'
-import HistoryView from './HistoryView'
-import StashesView from './StashesView'
+import { HistoryView, StashesView } from './workbenchTabs'
 import DiffViewer from '../components/DiffViewer'
 import EmptyState from '../components/EmptyState'
 import ProjectExplorer from '../components/ProjectExplorer'
@@ -434,7 +433,7 @@ function WorkbenchView(): JSX.Element {
     activeTool === 'project' ? (
       <ProjectExplorer key={currentRepoPath ?? ''} />
     ) : activeTool === 'stash' ? (
-      <StashesView key={currentRepoPath ?? ''} embedded />
+      <Suspense fallback={null}><StashesView key={currentRepoPath ?? ''} embedded /></Suspense>
     ) : undefined
 
   const overrideDiffNode = showStashDiff ? (
@@ -619,14 +618,16 @@ function WorkbenchView(): JSX.Element {
             )}
 
             {/* Bottom-Center + Bottom-Right: Commit Log/Graph + Selected Commit Details */}
-            <HistoryView
-              workbench={{
-                detailWidth: panes.detailWidth,
-                onDetailWidthChange: (detailWidth) => updatePanes({ detailWidth }),
-                detailCollapsed: panes.detailCollapsed,
-                onOpenCommitFile: () => setActiveDiffSource('commit')
-              }}
-            />
+            <Suspense fallback={<div className="flex-1 bg-midnight-base" aria-busy="true" />}>
+              <HistoryView
+                workbench={{
+                  detailWidth: panes.detailWidth,
+                  onDetailWidthChange: (detailWidth) => updatePanes({ detailWidth }),
+                  detailCollapsed: panes.detailCollapsed,
+                  onOpenCommitFile: () => setActiveDiffSource('commit')
+                }}
+              />
+            </Suspense>
           </div>
         )}
       </section>

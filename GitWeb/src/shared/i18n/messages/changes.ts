@@ -744,4 +744,5 @@ const zhCN: M = {
   lastCommitLine: (summary, when) => `最近一次提交：${summary} · ${when}`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

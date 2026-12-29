@@ -136,4 +136,5 @@ const zhCN: M = {
   selectFileHint: '展开左侧任意贮藏并选择文件，即可在此预览差异。'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

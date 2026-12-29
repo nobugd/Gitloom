@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, Archive, CheckCircle2, X } from 'lucide-react'
 import { useRepoStore, type ViewName } from './store/repoStore'
 import { usePullRequestStore } from './store/pullRequestStore'
@@ -13,28 +14,30 @@ import { prefersReducedMotion } from './lib/disintegrate'
 import { circleRevealFrames, SHEET_CLOSE_EASE, SHEET_EXPO, SHEET_SPRING } from './lib/sheetReveal'
 import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/useMediaQuery'
 import InitialView from './views/InitialView'
-import WelcomeView from './views/WelcomeView'
 import ChangesView from './views/ChangesView'
-import HistoryView from './views/HistoryView'
-import FileInsightPanel from './components/FileInsightPanel'
-import RebasePlannerDialog from './components/RebasePlannerDialog'
-import PushReviewSheet from './components/PushReviewSheet'
-import StashesView from './views/StashesView'
-import PullRequestsView from './views/PullRequestsView'
-import CollaboratorsView from './views/CollaboratorsView'
-import ActionsView from './views/ActionsView'
-import DashboardView from './views/DashboardView'
-import MessagesView from './views/MessagesView'
-import AiChatView from './views/AiChatView'
 import AssistantEdge from './components/AssistantEdge'
-import SettingsView from './views/SettingsView'
-import AboutView from './views/AboutView'
 import TopBar, { WorkbenchIconRail } from './components/TopBar'
 import WorkbenchView from './views/WorkbenchView'
 import UpdateBadge from './components/UpdateBadge'
 import ErrorExplainButton from './components/ErrorExplainButton'
 import { useDocumentLanguage, useT } from './lib/i18n'
 import { AI_CHAT_MIN_WIDTH } from './lib/chatLayout'
+import { HistoryView, StashesView } from './views/workbenchTabs'
+
+const WelcomeView = lazy(() => import('./views/WelcomeView'))
+const FileInsightPanel = lazy(() => import('./components/FileInsightPanel'))
+const RebasePlannerDialog = lazy(() => import('./components/RebasePlannerDialog'))
+const PushReviewSheet = lazy(() => import('./components/PushReviewSheet'))
+const PullRequestsView = lazy(() => import('./views/PullRequestsView'))
+const CollaboratorsView = lazy(() => import('./views/CollaboratorsView'))
+const ActionsView = lazy(() => import('./views/ActionsView'))
+const DashboardView = lazy(() => import('./views/DashboardView'))
+const MessagesView = lazy(() => import('./views/MessagesView'))
+const AiChatView = lazy(() => import('./views/AiChatView'))
+const SettingsView = lazy(() => import('./views/SettingsView'))
+const AboutView = lazy(() => import('./views/AboutView'))
+
+const canvas = <div className="h-full w-full flex-1 bg-midnight-base" aria-busy="true" />
 
 // Shown after switching onto a branch whose changes were parked in a stash
 // (typically by the blocked-switch dialog), so getting them back is one click.
@@ -158,7 +161,9 @@ function App(): JSX.Element {
   const project = useProjectHosting()
   const githubUrl = project.provider === 'github' ? project.webUrl : null
   const [restored, setRestored] = useState(false)
-  const loadAppSettings = useAppSettingsStore((s) => s.loadSettings)
+  const fileInsightOpen = useRepoStore((s) => s.fileInsight !== null)
+  const rebasePlannerOpen = useRepoStore((s) => s.rebasePlannerOpen)
+  const pushPreviewOpen = useRepoStore((s) => s.pushPreview !== null)
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
   const welcomePending = useAppSettingsStore((s) => s.settings?.welcomePending ?? false)
   useResolvedTheme(colorScheme)
@@ -211,25 +216,27 @@ function App(): JSX.Element {
   )
 
   useEffect(() => {
-    loadAppSettings()
     void useAiStore.getState().loadSettings()
-    window.api.settings.get().then(async ({ lastRepositoryPath }) => {
+    async function restore(): Promise<void> {
+      const lastRepositoryPath = useAppSettingsStore.getState().settings?.lastRepositoryPath
       if (lastRepositoryPath) await openRepository(lastRepositoryPath)
       if (document.documentElement.dataset.browserPreview === 'true') {
         setPanelOpen(true)
       }
-    }).finally(() => setRestored(true))
+    }
+    void restore().finally(() => setRestored(true))
     // Runs once on startup to restore the last-opened repository, mirroring
     // RepositoryService's behavior in the WinUI app. The dependencies are store
     // actions, whose references never change.
-  }, [loadAppSettings, openRepository, setPanelOpen])
+  }, [openRepository, setPanelOpen])
 
   useEffect(() => {
     void refreshProject(currentRepoPath)
   }, [currentRepoPath])
 
   useLayoutEffect(() => {
-    if (githubUrl) void detectRemote()
+    // 两个本地仓库可共用同一远端，切换路径时也要重建 PR 会话。
+    if (currentRepoPath && githubUrl) void detectRemote()
     else usePullRequestStore.getState().reset()
   }, [currentRepoPath, githubUrl, detectRemote])
 
@@ -363,10 +370,10 @@ function App(): JSX.Element {
     }
   }, [inboxEnabled, refreshInbox])
 
-  if (welcomePending) return <WelcomeView />
+  if (welcomePending) return <Suspense fallback={canvas}><WelcomeView /></Suspense>
 
   if (view === 'about') {
-    return <AboutView />
+    return <Suspense fallback={canvas}><AboutView /></Suspense>
   }
 
   // The chat's left edge resizes it, docked or out over the work.
@@ -399,16 +406,16 @@ function App(): JSX.Element {
   const assistantEdge = (open: boolean): JSX.Element => (
     <AssistantEdge open={open} width={Math.min(Math.max(MIN_CHAT_WIDTH, chatWidth), window.innerWidth - 16)} label={t.aiChat}>
       {resizeHandle('absolute inset-y-0 left-0 z-10')}
-      <AiChatView />
+      <Suspense fallback={canvas}><AiChatView /></Suspense>
     </AssistantEdge>
   )
 
   if (!currentRepoPath) {
-    if (view === 'settings') return <SettingsView />
+    if (view === 'settings') return <Suspense fallback={canvas}><SettingsView /></Suspense>
     if (view === 'messages') {
       return (
         <div className="h-screen bg-midnight-base">
-          <MessagesView />
+          <Suspense fallback={canvas}><MessagesView /></Suspense>
         </div>
       )
     }
@@ -483,11 +490,11 @@ function App(): JSX.Element {
           <div className="relative flex min-h-0 flex-1">
             <main className="view-enter relative min-w-0 flex-1 overflow-hidden">
               <div className="h-full w-full" inert={settingsOpen || undefined}>
-                <FileInsightPanel />
+                {fileInsightOpen && <Suspense fallback={null}><FileInsightPanel /></Suspense>}
                 {showWorkbench ? (
                   <WorkbenchView />
                 ) : (
-                  <>
+                  <Suspense fallback={canvas}>
                     {baseView === 'changes' && <ChangesView />}
                     {baseView === 'history' && <HistoryView />}
                     {baseView === 'stash' && <StashesView />}
@@ -496,10 +503,10 @@ function App(): JSX.Element {
                     {baseView === 'collaborators' && <CollaboratorsView />}
                     {baseView === 'dashboard' && <DashboardView />}
                     {baseView === 'messages' && <MessagesView />}
-                  </>
+                  </Suspense>
                 )}
               </div>
-              <SettingsSheet open={settingsOpen} />
+              <Suspense fallback={null}><SettingsSheet open={settingsOpen} /></Suspense>
             </main>
 
             {dockedChat && (
@@ -510,7 +517,7 @@ function App(): JSX.Element {
                   style={{ width: Math.max(MIN_CHAT_WIDTH, chatWidth), minWidth: MIN_CHAT_WIDTH }}
                   aria-label={t.aiChat}
                 >
-                  <AiChatView />
+                  <Suspense fallback={canvas}><AiChatView /></Suspense>
                 </aside>
               </>
             )}
@@ -520,8 +527,10 @@ function App(): JSX.Element {
         </div>
       </div>
 
-      <RebasePlannerDialog />
-      <PushReviewSheet />
+      {rebasePlannerOpen && <Suspense fallback={null}><RebasePlannerDialog /></Suspense>}
+      <Suspense fallback={null}>
+        <AnimatePresence>{pushPreviewOpen && <PushReviewSheet />}</AnimatePresence>
+      </Suspense>
     </div>
   )
 }

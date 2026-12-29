@@ -139,7 +139,7 @@ function UpstreamSyncCard({ compact, variant = 'bar' }: { compact: boolean; vari
     ) : compact ? (
       <button
         type="button"
-        className="flex h-[38px] w-[38px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+        className="flex h-full w-7 items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
         onClick={onActivate}
         disabled={isBusy || working}
         title={`${label} — ${subtitle}`}

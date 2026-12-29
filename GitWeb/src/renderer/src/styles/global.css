@@ -5610,6 +5610,41 @@
     color: var(--color-action-ink);
     font-weight: 600;
   }
+
+  /* Unified high-clarity tree rows shared by BranchTree & ProjectExplorer.
+     Fixed 5-column grid ensures folder icons and sibling leaf icons sit on
+     the exact same vertical axis, and hover actions never steal label width. */
+  .nl-tree-row {
+    display: grid;
+    grid-template-columns: 16px 16px minmax(0, 1fr) auto 22px;
+    align-items: center;
+    column-gap: 4px;
+    height: 24px;
+    border-radius: 5px;
+    padding-right: 2px;
+    transition: background-color 110ms ease, color 110ms ease;
+  }
+  .nl-tree-row:hover {
+    background-color: var(--color-hover-overlay);
+  }
+  .nl-tree-row.is-active {
+    background-color: var(--color-active-overlay);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-text) 9%, transparent);
+  }
+  .nl-tree-group {
+    position: relative;
+  }
+  .nl-tree-guide {
+    position: absolute;
+    top: 2px;
+    bottom: 4px;
+    width: 1px;
+    background-color: color-mix(in srgb, var(--color-primary-text) 9%, transparent);
+    pointer-events: none;
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .nl-tree-guide {
+    background-color: color-mix(in srgb, var(--color-primary-text) 11%, transparent);
+  }
 }
 
 /* Header sync segment: while origin waits on a step (push, publish, pull,

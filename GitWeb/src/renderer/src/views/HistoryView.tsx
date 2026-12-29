@@ -468,7 +468,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
 
   const commitList = (
     <div
-      className={`${workbench ? 'min-w-0 flex-1' : narrow ? 'w-full' : 'shrink-0 border-r border-default-border'} flex flex-col`}
+      className={`${workbench ? 'min-w-[240px] flex-1' : narrow ? 'w-full' : 'shrink-0 border-r border-default-border'} flex flex-col`}
       style={listWidth ? { width: listWidth } : undefined}
     >
       <div className={`flex shrink-0 ${workbench ? 'flex-wrap items-center gap-1.5 border-b border-default-border px-2 py-1.5' : 'flex-col gap-1.5 p-2'}`}>
@@ -892,7 +892,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                   {/* Lower: commit summary, metadata, body & quick actions */}
                   <div className="max-h-[48%] shrink-0 overflow-y-auto border-t border-default-border bg-obsidian-panel px-2.5 py-2">
                     <div className="flex items-start gap-1.5">
-                      <h2 className="min-w-0 flex-1 text-caption font-semibold leading-snug text-primary-text">
+                      <h2 className="min-w-0 flex-1 text-caption font-semibold leading-snug text-primary-text [overflow-wrap:anywhere]">
                         {selectedCommitInfo.summary}
                       </h2>
                       <button

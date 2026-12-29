@@ -1,15 +1,22 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Archive,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  FileClock,
+  FileCode2,
   FileDiff,
+  Folder,
+  FolderOpen,
   GitBranch,
   GitCommitHorizontal,
+  Loader2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
-  RotateCcw
+  RotateCcw,
+  X
 } from 'lucide-react'
 import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
@@ -18,31 +25,205 @@ import ChangesView from './ChangesView'
 import HistoryView from './HistoryView'
 import StashesView from './StashesView'
 import DiffViewer from '../components/DiffViewer'
+import EmptyState from '../components/EmptyState'
+import ProjectExplorer from '../components/ProjectExplorer'
 import { BranchCard } from '../components/TopBar'
+
+const MAX_PREVIEW_BYTES = 256 * 1024
+const MIN_UPPER_HEIGHT = 220
 
 function fileBase(path: string): string {
   const idx = path.lastIndexOf('/')
   return idx < 0 ? path : path.slice(idx + 1)
 }
 
+function isLikelyBinary(text: string): boolean {
+  const sample = text.slice(0, 4096)
+  return sample.includes('\u0000')
+}
+
+interface PreviewState {
+  path: string
+  loading: boolean
+  content: string
+  binary: boolean
+  truncated: boolean
+  error: string | null
+}
+
+function ProjectFilePreview({ repoPath, filePath }: { repoPath: string; filePath: string }): JSX.Element {
+  const openFileInsight = useRepoStore((s) => s.openFileInsight)
+  const t = useT().topBar
+  const reqRef = useRef(0)
+  const [state, setState] = useState<PreviewState>({
+    path: filePath,
+    loading: true,
+    content: '',
+    binary: false,
+    truncated: false,
+    error: null
+  })
+
+  useEffect(() => {
+    const reqId = ++reqRef.current
+    let active = true
+    window.api.fs
+      .readRepoFile(repoPath, filePath, MAX_PREVIEW_BYTES)
+      .then((content) => {
+        if (!active || reqId !== reqRef.current) return
+        const binary = isLikelyBinary(content)
+        const truncated = new TextEncoder().encode(content).length >= MAX_PREVIEW_BYTES - 16
+        setState({
+          path: filePath,
+          loading: false,
+          content: binary ? '' : content,
+          binary,
+          truncated,
+          error: null
+        })
+      })
+      .catch((err) => {
+        if (!active || reqId !== reqRef.current) return
+        setState({
+          path: filePath,
+          loading: false,
+          content: '',
+          binary: false,
+          truncated: false,
+          error: err instanceof Error ? err.message : String(err)
+        })
+      })
+    return () => {
+      active = false
+    }
+  }, [repoPath, filePath])
+
+  const loading = state.loading || state.path !== filePath
+
+  return (
+    <>
+      <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
+        <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={filePath}>
+          {filePath}
+        </span>
+        {!loading && state.truncated && (
+          <span className="shrink-0 rounded-pill bg-warning-amber-soft px-2 py-px text-meta text-warning-amber">
+            {t.truncatedFileNote}
+          </span>
+        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => openFileInsight(filePath)}
+            title={t.fileTimeline}
+            aria-label={t.fileTimeline}
+            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+          >
+            <FileClock size={13} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => void window.api.shell.showItemInFolder(repoPath, filePath)}
+            title={t.showInExplorer}
+            aria-label={t.showInExplorer}
+            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+          >
+            <FolderOpen size={13} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => void window.api.shell.openPath(repoPath, filePath)}
+            title={t.openFileDefault}
+            aria-label={t.openFileDefault}
+            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+          >
+            <ExternalLink size={13} aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {loading ? (
+          <div className="flex h-full items-center justify-center gap-2 text-caption text-tertiary-text">
+            <Loader2 size={14} className="animate-spin" aria-hidden />
+            {t.loadingFile}
+          </div>
+        ) : state.error ? (
+          <EmptyState icon={FileCode2} tone="danger" title={fileBase(filePath)} hint={state.error} className="h-full justify-center" />
+        ) : state.binary ? (
+          <EmptyState icon={FileCode2} title={fileBase(filePath)} hint={t.binaryFilePreview} className="h-full justify-center" />
+        ) : (
+          <DiffViewer diffText={state.content} raw />
+        )}
+      </div>
+    </>
+  )
+}
+
 function WorkbenchView(): JSX.Element {
+  const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
   const selectedCommit = useRepoStore((s) => s.selectedCommit)
   const commitDiffText = useRepoStore((s) => s.commitDiffText)
   const log = useRepoStore((s) => s.log)
   const stashCount = useRepoStore((s) => s.stashes.length)
-  const view = useRepoStore((s) => s.view)
   const setView = useRepoStore((s) => s.setView)
 
   const panes = useWorkbenchLayoutStore((s) => s.panes)
+  const activeTool = useWorkbenchLayoutStore((s) => s.activeTool)
+  const setActiveTool = useWorkbenchLayoutStore((s) => s.setActiveTool)
+  const toggleLeftTool = useWorkbenchLayoutStore((s) => s.toggleLeftTool)
   const updatePanes = useWorkbenchLayoutStore((s) => s.updatePanes)
   const resetPanes = useWorkbenchLayoutStore((s) => s.resetPanes)
   const activeDiffSource = useWorkbenchLayoutStore((s) => s.activeDiffSource)
   const setActiveDiffSource = useWorkbenchLayoutStore((s) => s.setActiveDiffSource)
+  const selectedProjectFile = useWorkbenchLayoutStore((s) => s.selectedProjectFile)
+  const setSelectedProjectFile = useWorkbenchLayoutStore((s) => s.setSelectedProjectFile)
 
   const t = useT().topBar
-  const leftTab: 'changes' | 'stash' = view === 'stash' ? 'stash' : 'changes'
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [maxBottomHeight, setMaxBottomHeight] = useState<number>(WORKBENCH_BOUNDS.bottomHeight.max)
+
+  // Clear project file selection when switching repositories.
+  const prevRepoRef = useRef(currentRepoPath)
+  useEffect(() => {
+    if (prevRepoRef.current !== currentRepoPath) {
+      prevRepoRef.current = currentRepoPath
+      setSelectedProjectFile(null)
+    }
+  }, [currentRepoPath, setSelectedProjectFile])
+
+  // Keep bottom dock height safely bounded relative to the actual window height
+  // so dragging or resizing the window can never collapse the upper workspace.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    function syncBounds(): void {
+      const h = el?.clientHeight ?? 0
+      if (h <= 0) return
+      const allowed = Math.min(WORKBENCH_BOUNDS.bottomHeight.max, Math.max(WORKBENCH_BOUNDS.bottomHeight.min, h - MIN_UPPER_HEIGHT))
+      setMaxBottomHeight(allowed)
+    }
+    syncBounds()
+    const observer = new ResizeObserver(syncBounds)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Alt+1 toggles the Project file explorer, matching IDEA's shortcut.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent): void {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === '1') {
+        e.preventDefault()
+        toggleLeftTool('project')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [toggleLeftTool])
+
+  const effectiveBottomHeight = Math.min(panes.bottomHeight, maxBottomHeight)
 
   // Vertical resize: top half vs bottom Git dock.
   const bottomDraggingRef = useRef(false)
@@ -51,16 +232,17 @@ function WorkbenchView(): JSX.Element {
       e.preventDefault()
       bottomDraggingRef.current = true
       const startY = e.clientY
-      const startHeight = panes.bottomHeight
+      const startHeight = effectiveBottomHeight
+      const maxAllowed = Math.min(
+        WORKBENCH_BOUNDS.bottomHeight.max,
+        Math.max(WORKBENCH_BOUNDS.bottomHeight.min, (containerRef.current?.clientHeight ?? 760) - MIN_UPPER_HEIGHT)
+      )
       document.body.style.cursor = 'row-resize'
       document.body.style.userSelect = 'none'
 
       function onMove(moveEvent: PointerEvent): void {
         if (!bottomDraggingRef.current) return
-        const next = Math.min(
-          WORKBENCH_BOUNDS.bottomHeight.max,
-          Math.max(WORKBENCH_BOUNDS.bottomHeight.min, startHeight - (moveEvent.clientY - startY))
-        )
+        const next = Math.min(maxAllowed, Math.max(WORKBENCH_BOUNDS.bottomHeight.min, startHeight - (moveEvent.clientY - startY)))
         updatePanes({ bottomHeight: next })
       }
       function onUp(): void {
@@ -75,7 +257,7 @@ function WorkbenchView(): JSX.Element {
       document.addEventListener('pointerup', onUp)
       document.addEventListener('pointercancel', onUp)
     },
-    [panes.bottomHeight, updatePanes]
+    [effectiveBottomHeight, updatePanes]
   )
 
   // Horizontal resize: bottom-left branches tree width.
@@ -116,17 +298,36 @@ function WorkbenchView(): JSX.Element {
   const currentBranch = status?.branch ?? 'HEAD'
   const selectedCommitInfo = selectedCommit ? log.find((c) => c.hash === selectedCommit.hash) : undefined
   const showCommitDiff = activeDiffSource === 'commit' && selectedCommit !== null
+  const showProjectFile = activeDiffSource === 'file' && selectedProjectFile !== null && currentRepoPath !== null
 
   const leftHeader = (
     <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-default-border bg-obsidian-panel px-2 select-none">
-      <div className="flex items-center gap-0.5" role="tablist">
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto" role="tablist">
         <button
           type="button"
           role="tab"
-          aria-selected={leftTab === 'changes'}
-          onClick={() => setView('changes')}
-          className={`flex h-6 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
-            leftTab === 'changes'
+          aria-selected={activeTool === 'project'}
+          onClick={() => setActiveTool('project')}
+          title={`${t.projectFiles} (Alt+1)`}
+          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
+            activeTool === 'project'
+              ? 'bg-active-overlay text-primary-text'
+              : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+          }`}
+        >
+          <Folder size={11.5} aria-hidden />
+          {t.projectFiles}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTool === 'changes'}
+          onClick={() => {
+            setActiveTool('changes')
+            setView('changes')
+          }}
+          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
+            activeTool === 'changes'
               ? 'bg-active-overlay text-primary-text'
               : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
           }`}
@@ -138,10 +339,10 @@ function WorkbenchView(): JSX.Element {
         <button
           type="button"
           role="tab"
-          aria-selected={leftTab === 'stash'}
-          onClick={() => setView('stash')}
-          className={`flex h-6 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
-            leftTab === 'stash'
+          aria-selected={activeTool === 'stash'}
+          onClick={() => setActiveTool('stash')}
+          className={`flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-meta font-medium transition-colors ${
+            activeTool === 'stash'
               ? 'bg-active-overlay text-primary-text'
               : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
           }`}
@@ -156,7 +357,7 @@ function WorkbenchView(): JSX.Element {
         onClick={() => updatePanes({ commitCollapsed: true })}
         title={t.toggleCommitPane}
         aria-label={t.toggleCommitPane}
-        className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+        className="shrink-0 rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
       >
         <PanelLeftClose size={13} aria-hidden />
       </button>
@@ -181,7 +382,7 @@ function WorkbenchView(): JSX.Element {
           type="button"
           onClick={() => setActiveDiffSource('working')}
           className={`flex h-6 max-w-[220px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-meta font-medium transition-colors ${
-            !showCommitDiff
+            !showCommitDiff && !showProjectFile
               ? 'border border-default-border bg-active-overlay text-primary-text'
               : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
           }`}
@@ -190,6 +391,33 @@ function WorkbenchView(): JSX.Element {
           <FileDiff size={11} className="shrink-0" aria-hidden />
           <span className="truncate">{selectedFile ? fileBase(selectedFile.path) : t.workingTreeDiff}</span>
         </button>
+        {selectedProjectFile && (
+          <div
+            className={`flex h-6 max-w-[240px] shrink-0 items-center rounded-sm transition-colors ${
+              showProjectFile
+                ? 'border border-default-border bg-active-overlay text-primary-text'
+                : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveDiffSource('file')}
+              className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-meta font-medium"
+              title={selectedProjectFile}
+            >
+              <FileCode2 size={11} className="shrink-0 text-command-blue" aria-hidden />
+              <span className="truncate">{fileBase(selectedProjectFile)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedProjectFile(null)}
+              aria-label={t.projectFilePreview}
+              className="flex size-5 shrink-0 items-center justify-center rounded-sm text-tertiary-text hover:text-primary-text"
+            >
+              <X size={10} aria-hidden />
+            </button>
+          </div>
+        )}
         {selectedCommit && (
           <button
             type="button"
@@ -220,7 +448,16 @@ function WorkbenchView(): JSX.Element {
     </div>
   )
 
-  const commitDiffNode = showCommitDiff ? (
+  const leftOverrideNode =
+    activeTool === 'project' ? (
+      <ProjectExplorer key={currentRepoPath ?? ''} />
+    ) : activeTool === 'stash' ? (
+      <StashesView />
+    ) : undefined
+
+  const overrideDiffNode = showProjectFile ? (
+    <ProjectFilePreview repoPath={currentRepoPath} filePath={selectedProjectFile} />
+  ) : showCommitDiff ? (
     <>
       {selectedCommit?.selectedPath && (
         <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
@@ -244,8 +481,8 @@ function WorkbenchView(): JSX.Element {
   ) : undefined
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Upper Half: Commit/Stash + Primary Diff Canvas */}
+    <div ref={containerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+      {/* Upper Half: Project / Changes / Stash + Shared Primary Diff/Code Canvas */}
       <div className="min-h-0 flex-1 overflow-hidden">
         <ChangesView
           workbench={{
@@ -253,9 +490,9 @@ function WorkbenchView(): JSX.Element {
             onWidthChange: (commitWidth) => updatePanes({ commitWidth }),
             collapsed: panes.commitCollapsed,
             leftHeader,
-            leftOverride: leftTab === 'stash' ? <StashesView /> : undefined,
+            leftOverride: leftOverrideNode,
             rightTopBar,
-            overrideDiff: commitDiffNode,
+            overrideDiff: overrideDiffNode,
             onSelectFile: () => setActiveDiffSource('working')
           }}
         />
@@ -268,18 +505,18 @@ function WorkbenchView(): JSX.Element {
           aria-orientation="horizontal"
           aria-label={t.toggleBottomDock}
           aria-valuemin={WORKBENCH_BOUNDS.bottomHeight.min}
-          aria-valuemax={WORKBENCH_BOUNDS.bottomHeight.max}
-          aria-valuenow={panes.bottomHeight}
+          aria-valuemax={maxBottomHeight}
+          aria-valuenow={effectiveBottomHeight}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ARIA window splitter
           tabIndex={0}
           onPointerDown={handleBottomResizeStart}
           onKeyDown={(e) => {
             if (e.key === 'ArrowUp') {
               e.preventDefault()
-              updatePanes({ bottomHeight: Math.min(WORKBENCH_BOUNDS.bottomHeight.max, panes.bottomHeight + 16) })
+              updatePanes({ bottomHeight: Math.min(maxBottomHeight, effectiveBottomHeight + 16) })
             } else if (e.key === 'ArrowDown') {
               e.preventDefault()
-              updatePanes({ bottomHeight: Math.max(WORKBENCH_BOUNDS.bottomHeight.min, panes.bottomHeight - 16) })
+              updatePanes({ bottomHeight: Math.max(WORKBENCH_BOUNDS.bottomHeight.min, effectiveBottomHeight - 16) })
             }
           }}
           className="touch-none h-1 shrink-0 cursor-row-resize border-t border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
@@ -289,7 +526,7 @@ function WorkbenchView(): JSX.Element {
       {/* Bottom Dock: Git Log Header + 3 Columns (Branches Tree | Commit Graph | Commit Details) */}
       <section
         className={`flex shrink-0 flex-col overflow-hidden bg-obsidian-panel ${panes.bottomCollapsed ? 'border-t border-default-border' : ''}`}
-        style={panes.bottomCollapsed ? undefined : { height: panes.bottomHeight }}
+        style={panes.bottomCollapsed ? undefined : { height: effectiveBottomHeight }}
         aria-label="Git"
       >
         <header className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-default-border bg-obsidian-panel px-2.5 select-none">

@@ -1025,7 +1025,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     }
   }
 
+  const shortcutsBlocked = Boolean(workbench?.collapsed || workbench?.leftOverride)
+
   useEffect(() => {
+    if (shortcutsBlocked) return
     function onGlobalKey(e: KeyboardEvent): void {
       if (confirm) return
       const target = e.target as HTMLElement | null
@@ -1054,7 +1057,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     return () => window.removeEventListener('keydown', onGlobalKey)
     // Intentional: handlers close over latest state via this effect's deps of the values they read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirm, summary, description, finalMessage, generating, staged.length, filteredUnstaged, filteredStaged, commitAndPush, currentBranch, currentRepoPath, canConcludeMerge, sequenceOperation, sensitiveCheck, sensitiveCheckMode])
+  }, [shortcutsBlocked, confirm, summary, description, finalMessage, generating, staged.length, filteredUnstaged, filteredStaged, commitAndPush, currentBranch, currentRepoPath, canConcludeMerge, sequenceOperation, sensitiveCheck, sensitiveCheckMode])
 
   async function handleContinue(skip: boolean): Promise<void> {
     if (!sequenceOperation) return
@@ -1544,10 +1547,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         <div
           ref={setCommitPanelNode}
           className="flex shrink-0 flex-col gap-1.5 overflow-y-auto border-t border-default-border bg-obsidian-panel p-2.5"
-          // A floor, not a fixed height: when the summary wraps or the hint
-          // shows, the panel grows (the file list above gives way) instead of
-          // scrolling the commit button off its bottom edge.
-          style={{ minHeight: commitPanelHeight }}
+          // In workbench mode cap max-height so the file list above is never completely crushed.
+          style={
+            workbench
+              ? { minHeight: Math.min(commitPanelHeight, 152), maxHeight: '55%' }
+              : { minHeight: commitPanelHeight }
+          }
         >
           <div className="flex shrink-0 items-center justify-between gap-2">
             <h2 className="text-caption font-semibold text-secondary-text">{t.commitHeading}</h2>

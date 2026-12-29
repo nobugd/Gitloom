@@ -12,6 +12,7 @@ import {
   FileDiff,
   Folder,
   FolderGit2,
+  FolderOpen,
   GitBranch,
   GitMerge,
   GitPullRequest,
@@ -20,17 +21,21 @@ import {
   LayoutDashboard,
   LayoutPanelTop,
   Loader2,
+  MoreHorizontal,
   PanelLeft,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Settings2,
+  Star,
+  Tag,
   Trash2,
   UploadCloud,
   Users
 } from 'lucide-react'
 import { basename, displayFolder } from '../lib/path'
+import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
 import DeleteBranchDialog from './DeleteBranchDialog'
 import { sanitizeBranchInput, validateBranchName } from '../lib/branchName'
 import { useClickOutside } from '../lib/useClickOutside'
@@ -64,6 +69,8 @@ function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
 
 const STATUS_TRIGGER =
   'flex h-[38px] items-center gap-2.5 px-3 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
+const COMPACT_STATUS_TRIGGER =
+  'flex h-full items-center gap-1.5 px-2 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
 const CHEVRON = 'ml-1 shrink-0 text-tertiary-text transition-transform duration-200'
 const MENU_PANEL =
   'fixed z-30 min-w-[224px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
@@ -92,100 +99,11 @@ function readSavedRailWidth(): number {
   return DEFAULT_RAIL_WIDTH
 }
 
-type BranchTreeFolder<T> = {
-  kind: 'folder'
-  name: string
-  path: string
-  count: number
-  containsCurrent: boolean
-  children: BranchTreeNode<T>[]
-}
+const DEFAULT_BRANCH_NAMES = new Set(['main', 'master'])
 
-type BranchTreeLeaf<T> = {
-  kind: 'leaf'
-  name: string
-  fullName: string
-  isCurrent: boolean
-  item: T
-}
-
-type BranchTreeNode<T> = BranchTreeFolder<T> | BranchTreeLeaf<T>
-
-function buildBranchTree<T>(
-  items: T[],
-  getName: (item: T) => string,
-  isCurrentFn?: (item: T) => boolean
-): BranchTreeNode<T>[] {
-  type Builder = {
-    folders: Map<string, Builder>
-    leaves: BranchTreeLeaf<T>[]
-  }
-  const root: Builder = { folders: new Map(), leaves: [] }
-
-  for (const item of items) {
-    const fullName = getName(item)
-    const parts = fullName.split('/').filter(Boolean)
-    if (parts.length === 0) continue
-    let node = root
-    for (let i = 0; i < parts.length - 1; i++) {
-      const seg = parts[i]
-      let next = node.folders.get(seg)
-      if (!next) {
-        next = { folders: new Map(), leaves: [] }
-        node.folders.set(seg, next)
-      }
-      node = next
-    }
-    node.leaves.push({
-      kind: 'leaf',
-      name: parts[parts.length - 1],
-      fullName,
-      isCurrent: isCurrentFn ? isCurrentFn(item) : false,
-      item
-    })
-  }
-
-  function finalize(builder: Builder, prefix: string): { nodes: BranchTreeNode<T>[]; count: number; containsCurrent: boolean } {
-    const folderNodes: BranchTreeFolder<T>[] = []
-    let count = 0
-    let containsCurrent = false
-
-    for (const [name, childBuilder] of builder.folders.entries()) {
-      const path = prefix ? `${prefix}/${name}` : name
-      const sub = finalize(childBuilder, path)
-      count += sub.count
-      if (sub.containsCurrent) containsCurrent = true
-      folderNodes.push({
-        kind: 'folder',
-        name,
-        path,
-        count: sub.count,
-        containsCurrent: sub.containsCurrent,
-        children: sub.nodes
-      })
-    }
-
-    folderNodes.sort((a, b) => a.name.localeCompare(b.name))
-    const leaves = [...builder.leaves].sort((a, b) => {
-      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1
-      return a.name.localeCompare(b.name)
-    })
-
-    for (const leaf of leaves) {
-      count++
-      if (leaf.isCurrent) containsCurrent = true
-    }
-
-    const currentLeaves = leaves.filter((l) => l.isCurrent)
-    const otherLeaves = leaves.filter((l) => !l.isCurrent)
-    return {
-      nodes: [...currentLeaves, ...folderNodes, ...otherLeaves],
-      count,
-      containsCurrent
-    }
-  }
-
-  return finalize(root, '').nodes
+function isDefaultBranchName(name: string): boolean {
+  const leaf = name.includes('/') ? name.slice(name.lastIndexOf('/') + 1) : name
+  return DEFAULT_BRANCH_NAMES.has(leaf)
 }
 
 function menuPositionFromTrigger(trigger: HTMLElement): MenuPosition {
@@ -243,7 +161,9 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
         className={
           rail
             ? 'flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors duration-100 hover:bg-hover-overlay active:bg-primary-text/10'
-            : `${STATUS_TRIGGER} ${compact ? 'max-w-[140px]' : ''}`
+            : compact
+              ? `${COMPACT_STATUS_TRIGGER} max-w-[156px]`
+              : STATUS_TRIGGER
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -364,21 +284,28 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const [checkTarget, setCheckTarget] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ name: string; force: boolean } | null>(null)
   const [filter, setFilter] = useState('')
-  const [filterOpen, setFilterOpen] = useState(false)
   const [localOpen, setLocalOpen] = useState(true)
-  const [remoteOpen, setRemoteOpen] = useState(false)
+  const [remoteOpen, setRemoteOpen] = useState(true)
   // Stores folder keys whose expand state was toggled from their default.
   const [toggledFolders, setToggledFolders] = useState<Set<string>>(() => new Set())
+  const [rowMenu, setRowMenu] = useState<{
+    branch: (typeof branches)[number]
+    top: number
+    left: number
+  } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const rowMenuRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const filterInputRef = useRef<HTMLInputElement>(null)
   const close = useCallback(() => {
     setOpen(false)
     triggerRef.current?.focus()
   }, [])
+  const closeRowMenu = useCallback(() => setRowMenu(null), [])
   useClickOutside([ref, menuRef], close)
+  useClickOutside([rowMenuRef], closeRowMenu)
   useMenuKeyboard(menuRef, open, close)
+  useMenuKeyboard(rowMenuRef, rowMenu !== null, closeRowMenu)
 
   const currentBranch = branches.find((b) => b.isCurrent)?.name ?? status?.branch ?? '—'
   const query = filter.trim().toLowerCase()
@@ -391,15 +318,14 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     [remoteBranches, query]
   )
   const localTree = useMemo(
-    () => buildBranchTree(visibleLocal, (b) => b.name, (b) => b.isCurrent),
+    () => buildPathTree(visibleLocal, (b) => b.name, { isPinned: (b) => b.isCurrent || isDefaultBranchName(b.name) }),
     [visibleLocal]
   )
   const remoteTree = useMemo(
-    () => buildBranchTree(visibleRemote, (r) => r),
+    () => buildPathTree(visibleRemote, (r) => r, { isPinned: (r) => isDefaultBranchName(r) }),
     [visibleRemote]
   )
   const singleRemoteRoot = remoteTree.length === 1 && remoteTree[0].kind === 'folder' ? remoteTree[0].path : null
-  // The filter only earns its space once the list stops fitting at a glance.
   const showFilter = branches.length + remoteBranches.length > 6
 
   function isFolderExpanded(key: string, defaultExpanded: boolean): boolean {
@@ -424,30 +350,50 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
 
   function handleNewBranch(): void {
     setOpen(false)
+    setRowMenu(null)
     setNewBranchOpen(true)
   }
 
   function requestMerge(name: string): void {
     setOpen(false)
+    setRowMenu(null)
     setMergeTarget(name)
   }
 
   function requestRename(name: string): void {
     setOpen(false)
+    setRowMenu(null)
     setRenameTarget(name)
   }
 
   function requestDelete(name: string): void {
     setOpen(false)
+    setRowMenu(null)
     setCheckTarget(name)
   }
 
-  function renderLocalNodes(nodes: BranchTreeNode<(typeof branches)[number]>[], depth: number): JSX.Element[] {
+  function openRowActions(branch: (typeof branches)[number], buttonEl: HTMLElement): void {
+    if (rowMenu?.branch.name === branch.name) {
+      setRowMenu(null)
+      return
+    }
+    const rect = buttonEl.getBoundingClientRect()
+    const menuWidth = 176
+    const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8)
+    const top = Math.min(rect.bottom + 4, window.innerHeight - 120)
+    setRowMenu({ branch, top, left })
+  }
+
+  const DEPTH_STEP = 18
+  const BASE_PAD = 8
+
+  function renderLocalNodes(nodes: PathTreeNode<(typeof branches)[number]>[], depth: number): JSX.Element[] {
     return nodes.map((node) => {
-      const padLeft = 10 + depth * 12
+      const padLeft = BASE_PAD + depth * DEPTH_STEP
       if (node.kind === 'folder') {
         const key = `local:${node.path}`
-        const expanded = isFolderExpanded(key, node.containsCurrent)
+        const hasCurrent = node.children.some((c) => (c.kind === 'leaf' ? c.item.isCurrent : c.containsPinned))
+        const expanded = isFolderExpanded(key, hasCurrent)
         return (
           <li key={key}>
             <button
@@ -455,34 +401,51 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
               onClick={() => toggleFolder(key)}
               aria-expanded={expanded}
               style={{ paddingLeft: padLeft }}
-              className="flex h-[26px] w-full items-center gap-1.5 rounded-sm pr-2 text-left text-caption text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+              className="nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text"
             >
-              {expanded ? (
-                <ChevronDown size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              ) : (
-                <ChevronRight size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              )}
-              <Folder size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{node.name}</span>
-              <span className="shrink-0 text-meta tabular-nums text-tertiary-text/75">{node.count}</span>
+              <span className="flex items-center justify-center text-tertiary-text">
+                {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+              </span>
+              <span className="flex items-center justify-center text-tertiary-text">
+                {expanded ? <FolderOpen size={13.5} strokeWidth={1.6} aria-hidden /> : <Folder size={13.5} strokeWidth={1.6} aria-hidden />}
+              </span>
+              <span className="truncate font-normal text-primary-text/90">{node.name}</span>
+              <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
+              <span aria-hidden />
             </button>
-            {expanded && <ul className="flex flex-col gap-px">{renderLocalNodes(node.children, depth + 1)}</ul>}
+            {expanded && (
+              <div className="nl-tree-group">
+                <span className="nl-tree-guide" style={{ left: padLeft + 7 }} aria-hidden />
+                <ul className="flex flex-col">{renderLocalNodes(node.children, depth + 1)}</ul>
+              </div>
+            )}
           </li>
         )
       }
 
       const branch = node.item
+      const isDefault = isDefaultBranchName(branch.name)
+      const menuOpen = rowMenu?.branch.name === branch.name
       return (
         <li
           key={branch.name}
-          className={`group/branch flex items-center rounded-sm transition-colors hover:bg-hover-overlay ${
-            branch.isCurrent ? 'bg-active-overlay/70' : ''
-          }`}
+          style={{ paddingLeft: padLeft }}
+          className={`nl-tree-row group/branch ${branch.isCurrent ? 'is-active' : ''}`}
         >
+          {/* Reserved 16px chevron column keeps branch icons aligned with sibling folder icons */}
+          <span aria-hidden />
+          <span className="flex items-center justify-center">
+            {branch.isCurrent ? (
+              <Tag size={13} strokeWidth={1.8} className="text-warning-amber" aria-hidden />
+            ) : isDefault ? (
+              <Star size={12.5} strokeWidth={1.7} className="fill-warning-amber/80 text-warning-amber" aria-hidden />
+            ) : (
+              <GitBranch size={13} strokeWidth={1.6} className="text-tertiary-text" aria-hidden />
+            )}
+          </span>
           <button
             type="button"
             disabled={isBusy}
-            style={{ paddingLeft: padLeft }}
             title={
               branch.worktreePath
                 ? branch.worktreeMissing
@@ -495,71 +458,63 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
               if (branch.worktreePath && !branch.worktreeMissing) void openWorktree(branch.worktreePath)
               else void switchBranch(branch.name)
             }}
-            className={`flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded-sm pr-1.5 text-left text-caption transition-colors ${
+            className={`min-w-0 truncate text-left text-[12.5px] leading-6 ${
               branch.isCurrent ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
             }`}
           >
-            <GitBranch
-              size={11.5}
-              className={branch.isCurrent ? 'shrink-0 text-warning-amber' : 'shrink-0 text-tertiary-text/80'}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1 truncate">{node.name}</span>
+            {node.name}
+          </button>
+          <span className="flex shrink-0 items-center gap-1 pr-0.5">
+            {branch.isCurrent && status && status.ahead > 0 && (
+              <span className="font-mono text-[10px] font-medium tabular-nums text-success-green" title={t.commitsAhead(status.ahead)}>
+                ↑{status.ahead}
+              </span>
+            )}
+            {branch.isCurrent && status && status.behind > 0 && (
+              <span className="font-mono text-[10px] font-medium tabular-nums text-warning-amber" title={t.commitsBehind(status.behind)}>
+                ↓{status.behind}
+              </span>
+            )}
             {branch.isCurrent ? (
-              <Check size={12} className="shrink-0 text-primary-text" aria-label={t.currentMarker} />
+              <span className="rounded-[4px] bg-warning-amber-soft px-1 py-px text-[9.5px] font-semibold tracking-wide text-warning-amber" aria-label={t.currentMarker}>
+                HEAD
+              </span>
             ) : branch.worktreePath ? (
               <span
-                className={`shrink-0 text-meta ${
-                  branch.worktreeMissing ? 'text-warning-amber' : 'text-command-blue'
+                className={`rounded-[4px] px-1 py-px text-[9.5px] font-medium ${
+                  branch.worktreeMissing
+                    ? 'bg-warning-amber-soft text-warning-amber'
+                    : 'bg-command-blue-soft text-command-blue'
                 }`}
               >
                 wt
               </span>
             ) : null}
-          </button>
-          <span className="hidden shrink-0 items-center pr-1 group-focus-within/branch:flex group-hover/branch:flex">
-            <button
-              type="button"
-              className={ROW_ICON}
-              title={t.renameBranchAria(branch.name)}
-              aria-label={t.renameBranchAria(branch.name)}
-              onClick={() => requestRename(branch.name)}
-            >
-              <Pencil size={11} aria-hidden />
-            </button>
-            {!branch.isCurrent && (
-              <>
-                <button
-                  type="button"
-                  className={ROW_ICON}
-                  title={t.mergeIntoCurrentAria(branch.name)}
-                  aria-label={t.mergeIntoCurrentAria(branch.name)}
-                  onClick={() => requestMerge(branch.name)}
-                >
-                  <GitMerge size={11} aria-hidden />
-                </button>
-                {!branch.worktreePath && (
-                  <button
-                    type="button"
-                    className={`${ROW_ICON} hover:text-danger-red`}
-                    title={t.deleteBranchAria(branch.name)}
-                    aria-label={t.deleteBranchAria(branch.name)}
-                    onClick={() => requestDelete(branch.name)}
-                  >
-                    <Trash2 size={11} aria-hidden />
-                  </button>
-                )}
-              </>
-            )}
           </span>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={t.branchActions}
+            title={t.branchActions}
+            onClick={(e) => {
+              e.stopPropagation()
+              openRowActions(branch, e.currentTarget)
+            }}
+            className={`flex size-[20px] items-center justify-center rounded-sm text-tertiary-text transition-opacity hover:bg-hover-overlay hover:text-primary-text ${
+              menuOpen ? 'opacity-100 bg-hover-overlay text-primary-text' : 'opacity-0 group-focus-within/branch:opacity-100 group-hover/branch:opacity-100'
+            }`}
+          >
+            <MoreHorizontal size={12} aria-hidden />
+          </button>
         </li>
       )
     })
   }
 
-  function renderRemoteNodes(nodes: BranchTreeNode<string>[], depth: number): JSX.Element[] {
+  function renderRemoteNodes(nodes: PathTreeNode<string>[], depth: number): JSX.Element[] {
     return nodes.map((node) => {
-      const padLeft = 10 + depth * 12
+      const padLeft = BASE_PAD + depth * DEPTH_STEP
       if (node.kind === 'folder') {
         const key = `remote:${node.path}`
         const expanded = isFolderExpanded(key, node.path === singleRemoteRoot)
@@ -570,24 +525,31 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
               onClick={() => toggleFolder(key)}
               aria-expanded={expanded}
               style={{ paddingLeft: padLeft }}
-              className="flex h-[26px] w-full items-center gap-1.5 rounded-sm pr-2 text-left text-caption text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+              className="nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text"
             >
-              {expanded ? (
-                <ChevronDown size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              ) : (
-                <ChevronRight size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              )}
-              <Folder size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{node.name}</span>
-              <span className="shrink-0 text-meta tabular-nums text-tertiary-text/75">{node.count}</span>
+              <span className="flex items-center justify-center text-tertiary-text">
+                {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+              </span>
+              <span className="flex items-center justify-center text-tertiary-text">
+                {expanded ? <FolderOpen size={13.5} strokeWidth={1.6} aria-hidden /> : <Folder size={13.5} strokeWidth={1.6} aria-hidden />}
+              </span>
+              <span className="truncate text-primary-text/90">{node.name}</span>
+              <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
+              <span aria-hidden />
             </button>
-            {expanded && <ul className="flex flex-col gap-px">{renderRemoteNodes(node.children, depth + 1)}</ul>}
+            {expanded && (
+              <div className="nl-tree-group">
+                <span className="nl-tree-guide" style={{ left: padLeft + 7 }} aria-hidden />
+                <ul className="flex flex-col">{renderRemoteNodes(node.children, depth + 1)}</ul>
+              </div>
+            )}
           </li>
         )
       }
 
       const remote = node.item
       const localName = remote.slice(remote.indexOf('/') + 1)
+      const isDefault = isDefaultBranchName(remote)
       return (
         <li key={remote}>
           <button
@@ -596,10 +558,19 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             style={{ paddingLeft: padLeft }}
             title={t.checkoutRemoteTitle(localName, remote)}
             onClick={() => void checkoutRemoteBranch(remote)}
-            className="flex h-[26px] w-full items-center gap-1.5 rounded-sm pr-2 text-left text-caption text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+            className="nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text disabled:opacity-40"
           >
-            <GitBranch size={11.5} className="shrink-0 text-tertiary-text/80" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{node.name}</span>
+            <span aria-hidden />
+            <span className="flex items-center justify-center">
+              {isDefault ? (
+                <Star size={12.5} strokeWidth={1.7} className="fill-warning-amber/75 text-warning-amber" aria-hidden />
+              ) : (
+                <GitBranch size={13} strokeWidth={1.6} className="text-tertiary-text" aria-hidden />
+              )}
+            </span>
+            <span className="truncate">{node.name}</span>
+            <span aria-hidden />
+            <span aria-hidden />
           </button>
         </li>
       )
@@ -613,60 +584,35 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     <div className={rail ? 'relative flex min-h-0 flex-1 flex-col' : 'relative shrink-0'} ref={ref}>
       {rail ? (
         <>
-          <div className="mb-1 flex items-center justify-between gap-1 px-1.5">
-            <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-tertiary-text">
-              <span className="truncate">{t.currentBranch}</span>
-              <span className="text-meta tabular-nums text-tertiary-text/80">{branches.length + remoteBranches.length}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5">
-              {showFilter && (
-                <button
-                  type="button"
-                  className={`${ROW_ICON} ${filterOpen || query ? 'bg-hover-overlay text-primary-text' : ''}`}
-                  onClick={() => {
-                    setFilterOpen((v) => {
-                      if (v) setFilter('')
-                      else setTimeout(() => filterInputRef.current?.focus(), 0)
-                      return !v
-                    })
-                  }}
-                  title={t.filterBranches}
-                  aria-label={t.filterBranches}
-                  aria-pressed={filterOpen}
-                >
-                  <Search size={12} aria-hidden />
-                </button>
-              )}
-              <button
-                type="button"
-                className={ROW_ICON}
-                onClick={handleNewBranch}
-                disabled={isBusy}
-                title={t.newBranch}
-                aria-label={t.newBranch}
-              >
-                <Plus size={13} aria-hidden />
-              </button>
-            </span>
-          </div>
-          {filterOpen && (
-            <div className="mb-1.5 px-1">
+          {/* Persistent slim search + new branch header (matches IDEA branch tree) */}
+          <div className="mb-1.5 flex items-center gap-1 px-1">
+            <label className="field flex h-[26px] min-w-0 flex-1 items-center gap-1.5 px-2 py-0">
+              <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
               <input
-                ref={filterInputRef}
                 type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t.filterBranchesPlaceholder}
                 aria-label={t.filterBranches}
-                className="field h-[26px] w-full px-2 py-0 text-caption"
+                className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
               />
-            </div>
-          )}
+            </label>
+            <button
+              type="button"
+              className="flex size-[26px] shrink-0 items-center justify-center rounded-sm border border-default-border bg-coal-raised/70 text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+              onClick={handleNewBranch}
+              disabled={isBusy}
+              title={t.newBranch}
+              aria-label={t.newBranch}
+            >
+              <Plus size={13} aria-hidden />
+            </button>
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
             {visibleLocal.length === 0 && visibleRemote.length === 0 ? (
-              <p className="px-2 py-2 text-meta text-tertiary-text">{t.noBranchFound}</p>
+              <p className="px-2 py-3 text-caption text-tertiary-text">{t.noBranchFound}</p>
             ) : (
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-2">
                 {/* Local section */}
                 {visibleLocal.length > 0 && (
                   <div>
@@ -674,53 +620,108 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                       type="button"
                       onClick={() => setLocalOpen((v) => !v)}
                       aria-expanded={effectiveLocalOpen}
-                      className="flex h-6 w-full items-center gap-1 rounded-sm px-1 text-left text-meta font-semibold text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+                      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1 text-left text-[12px] font-semibold text-primary-text/90 transition-colors hover:bg-hover-overlay"
                     >
                       {effectiveLocalOpen ? (
-                        <ChevronDown size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <ChevronDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
                       ) : (
-                        <ChevronRight size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <ChevronRight size={13} className="shrink-0 text-tertiary-text" aria-hidden />
                       )}
                       <span className="min-w-0 flex-1 truncate">{t.localBranches}</span>
-                      <span className="shrink-0 tabular-nums text-tertiary-text/80">{visibleLocal.length}</span>
+                      <span className="shrink-0 pr-1 text-[10.5px] font-normal tabular-nums text-tertiary-text">
+                        {visibleLocal.length}
+                      </span>
                     </button>
                     {effectiveLocalOpen && (
-                      <ul className="mt-0.5 flex flex-col gap-px">{renderLocalNodes(localTree, 0)}</ul>
+                      <div className="nl-tree-group mt-0.5">
+                        <span className="nl-tree-guide" style={{ left: 9 }} aria-hidden />
+                        <ul className="flex flex-col">{renderLocalNodes(localTree, 1)}</ul>
+                      </div>
                     )}
                   </div>
                 )}
 
-                {/* Remote section — expands directly inline, no popup */}
+                {/* Remote section — expands directly inline, zero popup */}
                 {visibleRemote.length > 0 && (
                   <div>
                     <button
                       type="button"
                       onClick={() => setRemoteOpen((v) => !v)}
                       aria-expanded={effectiveRemoteOpen}
-                      className="flex h-6 w-full items-center gap-1 rounded-sm px-1 text-left text-meta font-semibold text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+                      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1 text-left text-[12px] font-semibold text-primary-text/90 transition-colors hover:bg-hover-overlay"
                     >
                       {effectiveRemoteOpen ? (
-                        <ChevronDown size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <ChevronDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
                       ) : (
-                        <ChevronRight size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <ChevronRight size={13} className="shrink-0 text-tertiary-text" aria-hidden />
                       )}
                       <span className="min-w-0 flex-1 truncate">{t.remotes}</span>
-                      <span className="shrink-0 tabular-nums text-tertiary-text/80">{visibleRemote.length}</span>
+                      <span className="shrink-0 pr-1 text-[10.5px] font-normal tabular-nums text-tertiary-text">
+                        {visibleRemote.length}
+                      </span>
                     </button>
                     {effectiveRemoteOpen && (
-                      <ul className="mt-0.5 flex flex-col gap-px">{renderRemoteNodes(remoteTree, 0)}</ul>
+                      <div className="nl-tree-group mt-0.5">
+                        <span className="nl-tree-guide" style={{ left: 9 }} aria-hidden />
+                        <ul className="flex flex-col">{renderRemoteNodes(remoteTree, 1)}</ul>
+                      </div>
                     )}
                   </div>
                 )}
               </div>
             )}
           </div>
+          {rowMenu &&
+            createPortal(
+              <div
+                ref={rowMenuRef}
+                role="menu"
+                aria-label={t.branchActions}
+                style={{ top: rowMenu.top, left: rowMenu.left }}
+                className="fixed z-40 w-[176px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => requestRename(rowMenu.branch.name)}
+                >
+                  <Pencil size={12.5} className="shrink-0 text-tertiary-text" aria-hidden />
+                  <span className="truncate">{t.renameConfirm}</span>
+                </button>
+                {!rowMenu.branch.isCurrent && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={MENU_ITEM}
+                      onClick={() => requestMerge(rowMenu.branch.name)}
+                    >
+                      <GitMerge size={12.5} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.mergeConfirm}</span>
+                    </button>
+                    {!rowMenu.branch.worktreePath && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
+                        onClick={() => requestDelete(rowMenu.branch.name)}
+                      >
+                        <Trash2 size={12.5} className="shrink-0" aria-hidden />
+                        <span className="truncate">{t.deleteConfirm}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>,
+              document.body
+            )}
         </>
       ) : (
       <button
         ref={triggerRef}
         type="button"
-        className={`${STATUS_TRIGGER} ${compact ? 'max-w-[140px]' : ''}`}
+        className={compact ? `${COMPACT_STATUS_TRIGGER} max-w-[168px]` : STATUS_TRIGGER}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={compact ? t.currentBranchAria(currentBranch) : undefined}
@@ -1110,7 +1111,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
       <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
       <button
         type="button"
-        className="flex h-[38px] w-[38px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+        className="flex h-full w-7 items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
         onClick={() => void onActivate()}
         disabled={isBusy}
         title={`${label} — ${subtitle}`}
@@ -1183,12 +1184,16 @@ function GithubUserCard({ compact, rail = false }: { compact: boolean; rail?: bo
     return (
       <button
         type="button"
-        className="group/account flex h-[38px] shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-95"
+        className="group/account flex h-7 shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-95"
         onClick={() => openSettings('general')}
         title={t.githubAccountTitle(displayName, user.login)}
         aria-label={t.githubAccountAria(displayName)}
       >
-        {avatar}
+        <img
+          src={user.avatarUrl}
+          alt=""
+          className="size-6 rounded-full border border-default-border bg-coal-raised object-cover"
+        />
       </button>
     )
   }
@@ -1681,15 +1686,29 @@ export function WorkbenchIconRail(): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
   const pendingMessages = useInboxStore(pendingMessageCount)
+  const activeTool = useWorkbenchLayoutStore((s) => s.activeTool)
+  const commitCollapsed = useWorkbenchLayoutStore((s) => s.panes.commitCollapsed)
+  const setActiveTool = useWorkbenchLayoutStore((s) => s.setActiveTool)
+  const toggleLeftTool = useWorkbenchLayoutStore((s) => s.toggleLeftTool)
   const t = useT().topBar
   const messagesLabel = useT().inbox.title
 
   const changeCount = status?.entries.length ?? 0
   const hasConflicts = (status?.entries ?? []).some(isConflicted)
   const isCoreWorkbench = view === 'changes' || view === 'history' || view === 'stash'
+  const projectActive = isCoreWorkbench && !commitCollapsed && activeTool === 'project'
+  const changesActive = isCoreWorkbench && !commitCollapsed && (activeTool === 'changes' || activeTool === 'stash')
 
-  const items: { id: typeof view; label: string; icon: typeof Inbox; active: boolean; count?: number; attention?: boolean }[] = [
-    { id: 'changes', label: t.layoutWorkbench, icon: FileDiff, active: isCoreWorkbench, count: changeCount, attention: hasConflicts },
+  function activateTool(tool: 'project' | 'changes'): void {
+    if (!isCoreWorkbench) {
+      setView('changes')
+      setActiveTool(tool)
+      return
+    }
+    toggleLeftTool(tool)
+  }
+
+  const secondaryItems: { id: typeof view; label: string; icon: typeof Inbox; active: boolean; count?: number; attention?: boolean }[] = [
     { id: 'pullRequests', label: t.tabs.pullRequests, icon: GitPullRequest, active: view === 'pullRequests', count: openPrCount },
     { id: 'actions', label: t.tabs.actions, icon: Workflow, active: view === 'actions' },
     { id: 'collaborators', label: t.tabs.collaborators, icon: Users, active: view === 'collaborators' },
@@ -1697,13 +1716,53 @@ export function WorkbenchIconRail(): JSX.Element {
     { id: 'messages', label: messagesLabel, icon: Inbox, active: view === 'messages', count: pendingMessages, attention: pendingMessages > 0 }
   ]
 
+  const railBtn = (active: boolean): string =>
+    `relative flex size-8 items-center justify-center rounded-sm border transition-colors ${
+      active
+        ? 'border-primary-text/15 bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]'
+        : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+    }`
+
   return (
     <aside
       className="nl-sidebar flex h-full w-[42px] shrink-0 flex-col items-center gap-1 border-r border-default-border py-2 select-none"
       aria-label={t.repoViews}
     >
+      {/* Top-left tool windows: Project (Alt+1) above Commit/Changes, matching IDEA */}
       <nav className="flex flex-col items-center gap-1" aria-label={t.repoViews}>
-        {items.map((item) => {
+        <button
+          type="button"
+          onClick={() => activateTool('project')}
+          title={`${t.projectFiles} (Alt+1)`}
+          aria-label={t.projectFiles}
+          aria-pressed={projectActive}
+          className={railBtn(projectActive)}
+        >
+          <Folder size={15} strokeWidth={1.65} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => activateTool('changes')}
+          title={changeCount ? `${t.tabs.changes} (${changeCount})` : t.tabs.changes}
+          aria-label={changeCount ? `${t.tabs.changes} (${changeCount})` : t.tabs.changes}
+          aria-pressed={changesActive}
+          className={railBtn(changesActive)}
+        >
+          <FileDiff size={15} strokeWidth={1.65} aria-hidden />
+          {changeCount > 0 && (
+            <span
+              className={`absolute -right-1 -top-1 flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-none tabular-nums ring-2 ring-obsidian-panel ${
+                hasConflicts ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
+              }`}
+            >
+              {changeCount > 99 ? '•' : changeCount}
+            </span>
+          )}
+        </button>
+
+        <span className="my-1 h-px w-5 bg-default-border" aria-hidden />
+
+        {secondaryItems.map((item) => {
           const Icon = item.icon
           return (
             <button
@@ -1713,20 +1772,16 @@ export function WorkbenchIconRail(): JSX.Element {
               title={item.count ? `${item.label} (${item.count})` : item.label}
               aria-label={item.count ? `${item.label} (${item.count})` : item.label}
               aria-current={item.active ? 'page' : undefined}
-              className={`relative flex size-8 items-center justify-center rounded-sm border transition-colors ${
-                item.active
-                  ? 'border-primary-text/15 bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]'
-                  : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-              }`}
+              className={railBtn(item.active)}
             >
-              <Icon size={15} aria-hidden />
+              <Icon size={15} strokeWidth={1.65} aria-hidden />
               {Boolean(item.count) && (
                 <span
-                  className={`absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums ${
+                  className={`absolute -right-1 -top-1 flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-none tabular-nums ring-2 ring-obsidian-panel ${
                     item.attention ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
                   }`}
                 >
-                  {item.count! > 99 ? '99+' : item.count}
+                  {item.count! > 99 ? '•' : item.count}
                 </span>
               )}
             </button>
@@ -1740,13 +1795,9 @@ export function WorkbenchIconRail(): JSX.Element {
           title={t.tabs.settings}
           aria-label={t.tabs.settings}
           aria-current={view === 'settings' ? 'page' : undefined}
-          className={`flex size-8 items-center justify-center rounded-sm border transition-colors ${
-            view === 'settings'
-              ? 'border-primary-text/15 bg-active-overlay text-primary-text'
-              : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-          }`}
+          className={railBtn(view === 'settings')}
         >
-          <Settings2 size={15} aria-hidden />
+          <Settings2 size={15} strokeWidth={1.65} aria-hidden />
         </button>
       </div>
     </aside>

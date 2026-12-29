@@ -196,8 +196,12 @@ export default function TooltipLayer(): JSX.Element | null {
     if (!tip || !node) return
     const target = tip.target.getBoundingClientRect()
     const { width, height } = node.getBoundingClientRect()
-    const placement = target.top - GAP - height >= VIEWPORT_MARGIN ? 'top' : 'bottom'
-    const top = placement === 'top' ? target.top - GAP - height : target.bottom + GAP
+    const spaceAbove = target.top - GAP - VIEWPORT_MARGIN
+    const spaceBelow = window.innerHeight - target.bottom - GAP - VIEWPORT_MARGIN
+    const placement = spaceAbove >= height || spaceAbove >= spaceBelow ? 'top' : 'bottom'
+    const rawTop = placement === 'top' ? target.top - GAP - height : target.bottom + GAP
+    const maxTop = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN)
+    const top = Math.min(Math.max(rawTop, VIEWPORT_MARGIN), maxTop)
     const center = target.left + target.width / 2
     const left = Math.min(Math.max(center - width / 2, VIEWPORT_MARGIN), window.innerWidth - width - VIEWPORT_MARGIN)
     const arrowX = Math.min(Math.max(center - left, 10), width - 10)

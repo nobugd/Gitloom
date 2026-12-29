@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 
 export type ShellLayoutMode = 'standard' | 'workbench'
+export type WorkbenchLeftTool = 'project' | 'changes' | 'stash'
+export type WorkbenchDiffSource = 'working' | 'commit' | 'file'
 
 export interface WorkbenchPaneSizes {
   commitWidth: number
@@ -79,18 +81,25 @@ function persistPanes(panes: WorkbenchPaneSizes): void {
 interface WorkbenchLayoutState {
   mode: ShellLayoutMode
   panes: WorkbenchPaneSizes
-  activeDiffSource: 'working' | 'commit'
+  activeTool: WorkbenchLeftTool
+  activeDiffSource: WorkbenchDiffSource
+  selectedProjectFile: string | null
   setMode: (mode: ShellLayoutMode) => void
   toggleMode: () => void
   updatePanes: (patch: Partial<WorkbenchPaneSizes>) => void
   resetPanes: () => void
-  setActiveDiffSource: (source: 'working' | 'commit') => void
+  setActiveTool: (tool: WorkbenchLeftTool) => void
+  toggleLeftTool: (tool: WorkbenchLeftTool) => void
+  setActiveDiffSource: (source: WorkbenchDiffSource) => void
+  setSelectedProjectFile: (path: string | null) => void
 }
 
 export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
   mode: loadLayoutMode(),
   panes: loadPaneSizes(),
+  activeTool: 'changes',
   activeDiffSource: 'working',
+  selectedProjectFile: null,
 
   setMode: (mode) => {
     try {
@@ -117,5 +126,28 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     set({ panes: DEFAULT_PANES })
   },
 
-  setActiveDiffSource: (activeDiffSource) => set({ activeDiffSource })
+  setActiveTool: (activeTool) => {
+    if (get().panes.commitCollapsed) {
+      get().updatePanes({ commitCollapsed: false })
+    }
+    set({ activeTool })
+  },
+
+  toggleLeftTool: (tool) => {
+    const { activeTool, panes, updatePanes } = get()
+    if (activeTool === tool && !panes.commitCollapsed) {
+      updatePanes({ commitCollapsed: true })
+    } else {
+      updatePanes({ commitCollapsed: false })
+      set({ activeTool: tool })
+    }
+  },
+
+  setActiveDiffSource: (activeDiffSource) => set({ activeDiffSource }),
+
+  setSelectedProjectFile: (selectedProjectFile) =>
+    set((state) => ({
+      selectedProjectFile,
+      activeDiffSource: selectedProjectFile ? 'file' : state.activeDiffSource === 'file' ? 'working' : state.activeDiffSource
+    }))
 }))

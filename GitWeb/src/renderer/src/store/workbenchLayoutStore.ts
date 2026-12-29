@@ -1,0 +1,121 @@
+import { create } from 'zustand'
+
+export type ShellLayoutMode = 'standard' | 'workbench'
+
+export interface WorkbenchPaneSizes {
+  commitWidth: number
+  bottomHeight: number
+  branchesWidth: number
+  detailWidth: number
+  commitCollapsed: boolean
+  bottomCollapsed: boolean
+  branchesCollapsed: boolean
+  detailCollapsed: boolean
+}
+
+export const WORKBENCH_BOUNDS = {
+  commitWidth: { min: 220, max: 560, fallback: 308 },
+  bottomHeight: { min: 150, max: 560, fallback: 300 },
+  branchesWidth: { min: 160, max: 400, fallback: 220 },
+  detailWidth: { min: 210, max: 520, fallback: 300 }
+} as const
+
+const LAYOUT_MODE_KEY = 'gitloom:layout-mode'
+const WORKBENCH_PANES_KEY = 'gitloom:workbench-panes'
+
+const DEFAULT_PANES: WorkbenchPaneSizes = {
+  commitWidth: WORKBENCH_BOUNDS.commitWidth.fallback,
+  bottomHeight: WORKBENCH_BOUNDS.bottomHeight.fallback,
+  branchesWidth: WORKBENCH_BOUNDS.branchesWidth.fallback,
+  detailWidth: WORKBENCH_BOUNDS.detailWidth.fallback,
+  commitCollapsed: false,
+  bottomCollapsed: false,
+  branchesCollapsed: false,
+  detailCollapsed: false
+}
+
+function clamp(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+function loadLayoutMode(): ShellLayoutMode {
+  try {
+    return localStorage.getItem(LAYOUT_MODE_KEY) === 'workbench' ? 'workbench' : 'standard'
+  } catch {
+    return 'standard'
+  }
+}
+
+function loadPaneSizes(): WorkbenchPaneSizes {
+  try {
+    const raw = localStorage.getItem(WORKBENCH_PANES_KEY)
+    if (!raw) return DEFAULT_PANES
+    const parsed = JSON.parse(raw) as Partial<WorkbenchPaneSizes>
+    return {
+      commitWidth: clamp(parsed.commitWidth, WORKBENCH_BOUNDS.commitWidth.min, WORKBENCH_BOUNDS.commitWidth.max, DEFAULT_PANES.commitWidth),
+      bottomHeight: clamp(parsed.bottomHeight, WORKBENCH_BOUNDS.bottomHeight.min, WORKBENCH_BOUNDS.bottomHeight.max, DEFAULT_PANES.bottomHeight),
+      branchesWidth: clamp(parsed.branchesWidth, WORKBENCH_BOUNDS.branchesWidth.min, WORKBENCH_BOUNDS.branchesWidth.max, DEFAULT_PANES.branchesWidth),
+      detailWidth: clamp(parsed.detailWidth, WORKBENCH_BOUNDS.detailWidth.min, WORKBENCH_BOUNDS.detailWidth.max, DEFAULT_PANES.detailWidth),
+      commitCollapsed: Boolean(parsed.commitCollapsed),
+      bottomCollapsed: Boolean(parsed.bottomCollapsed),
+      branchesCollapsed: Boolean(parsed.branchesCollapsed),
+      detailCollapsed: Boolean(parsed.detailCollapsed)
+    }
+  } catch {
+    return DEFAULT_PANES
+  }
+}
+
+function persistPanes(panes: WorkbenchPaneSizes): void {
+  try {
+    localStorage.setItem(WORKBENCH_PANES_KEY, JSON.stringify(panes))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+interface WorkbenchLayoutState {
+  mode: ShellLayoutMode
+  panes: WorkbenchPaneSizes
+  activeDiffSource: 'working' | 'commit'
+  setMode: (mode: ShellLayoutMode) => void
+  toggleMode: () => void
+  updatePanes: (patch: Partial<WorkbenchPaneSizes>) => void
+  resetPanes: () => void
+  setActiveDiffSource: (source: 'working' | 'commit') => void
+}
+
+export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
+  mode: loadLayoutMode(),
+  panes: loadPaneSizes(),
+  activeDiffSource: 'working',
+
+  setMode: (mode) => {
+    try {
+      localStorage.setItem(LAYOUT_MODE_KEY, mode)
+    } catch {
+      // ignore storage errors
+    }
+    set({ mode })
+  },
+
+  toggleMode: () => {
+    const next: ShellLayoutMode = get().mode === 'workbench' ? 'standard' : 'workbench'
+    get().setMode(next)
+  },
+
+  updatePanes: (patch) => {
+    const next = { ...get().panes, ...patch }
+    persistPanes(next)
+    set({ panes: next })
+  },
+
+  resetPanes: () => {
+    persistPanes(DEFAULT_PANES)
+    set({ panes: DEFAULT_PANES })
+  },
+
+  setActiveDiffSource: (activeDiffSource) => set({ activeDiffSource })
+}))

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -410,7 +410,18 @@ function ChangeMeter({
   )
 }
 
-function ChangesView(): JSX.Element {
+export interface ChangesWorkbenchProps {
+  width: number
+  onWidthChange: (width: number) => void
+  collapsed: boolean
+  leftHeader?: ReactNode
+  leftOverride?: ReactNode
+  rightTopBar?: ReactNode
+  overrideDiff?: ReactNode
+  onSelectFile?: () => void
+}
+
+function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
   const diffText = useRepoStore((s) => s.diffText)
@@ -512,6 +523,15 @@ function ChangesView(): JSX.Element {
   const [aiError, setAiError] = useState<string | null>(null)
   const [liveMessage, setLiveMessage] = useState('')
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH)
+  const effectiveSidebarWidth = workbench ? workbench.width : sidebarWidth
+  const updateSidebarWidth = useCallback(
+    (next: number) => {
+      const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, next))
+      if (workbench) workbench.onWidthChange(clamped)
+      else setSidebarWidth(clamped)
+    },
+    [workbench]
+  )
   const [commitPanelHeight, setCommitPanelHeight] = useState(DEFAULT_COMMIT_PANEL_HEIGHT)
   const [contextMenu, setContextMenu] = useState<{
     x: number
@@ -534,14 +554,14 @@ function ChangesView(): JSX.Element {
       e.preventDefault()
       draggingRef.current = true
       const startX = e.clientX
-      const startWidth = sidebarWidth
+      const startWidth = effectiveSidebarWidth
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'
 
       function onMouseMove(moveEvent: MouseEvent): void {
         if (!draggingRef.current) return
         const next = startWidth + (moveEvent.clientX - startX)
-        setSidebarWidth(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, next)))
+        updateSidebarWidth(next)
       }
       function onMouseUp(): void {
         draggingRef.current = false
@@ -555,7 +575,7 @@ function ChangesView(): JSX.Element {
       document.addEventListener('pointerup', onMouseUp)
       document.addEventListener('pointercancel', onMouseUp)
     },
-    [sidebarWidth]
+    [effectiveSidebarWidth, updateSidebarWidth]
   )
 
   // commitPanelHeight is only a floor: the summary wrapping or the hint can hold
@@ -979,6 +999,7 @@ function ChangesView(): JSX.Element {
     const item = flatEntries[index]
     if (!item) return
     setFocusIndex(index)
+    workbench?.onSelectFile?.()
     if (item.kind === 'conflict') selectFile(item.entry.path, false)
     else if (item.kind === 'staged') selectFile(item.entry.path, true)
     else selectFile(item.entry.path, false)
@@ -1136,16 +1157,24 @@ function ChangesView(): JSX.Element {
           ? t.writeSummary
           : null
 
+  const hideLeftPane = Boolean(workbench?.collapsed)
+
   return (
     <div className="flex h-full">
       <h1 className="sr-only">{t.title}</h1>
+      {!hideLeftPane && (
       <div
         className={`flex flex-col overflow-hidden bg-obsidian-panel ${narrow ? (showFileDetail ? 'hidden' : 'min-w-0 w-full') : 'shrink-0'}`}
-        style={narrow ? undefined : { width: sidebarWidth }}
+        style={narrow ? undefined : { width: effectiveSidebarWidth }}
       >
+        {workbench?.leftHeader}
         <div id={statusRegionId} className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {liveMessage}
         </div>
+        {workbench?.leftOverride ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">{workbench.leftOverride}</div>
+        ) : (
+        <>
 
         {sequenceOperation && (
           <section className="border-b border-warning-amber/20 bg-warning-amber-soft p-3">
@@ -1678,33 +1707,41 @@ function ChangesView(): JSX.Element {
             )}
           </div>
         </div>
+        </>
+        )}
       </div>
+      )}
 
-      {!narrow && (
+      {!narrow && !hideLeftPane && (
         <div
           role="separator"
           aria-orientation="vertical"
           aria-label={t.resizeChangesPanel}
           aria-valuemin={MIN_SIDEBAR_WIDTH}
           aria-valuemax={MAX_SIDEBAR_WIDTH}
-          aria-valuenow={sidebarWidth}
+          aria-valuenow={effectiveSidebarWidth}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an ARIA window splitter (separator with a value): focusable on purpose
           tabIndex={0}
           onPointerDown={handleResizeStart}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {
               e.preventDefault()
-              setSidebarWidth((w) => Math.max(MIN_SIDEBAR_WIDTH, w - 16))
+              updateSidebarWidth(effectiveSidebarWidth - 16)
             } else if (e.key === 'ArrowRight') {
               e.preventDefault()
-              setSidebarWidth((w) => Math.min(MAX_SIDEBAR_WIDTH, w + 16))
+              updateSidebarWidth(effectiveSidebarWidth + 16)
             }
           }}
           className="touch-none w-1 shrink-0 cursor-col-resize border-r border-default-border bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
         />
       )}
 
-      <div className={`min-w-0 flex-1 overflow-auto ${narrow && !showFileDetail ? 'hidden' : 'flex flex-col'}`}>
+      <div className={`min-w-0 flex-1 overflow-hidden ${narrow && !showFileDetail ? 'hidden' : 'flex flex-col'}`}>
+        {workbench?.rightTopBar}
+        {workbench?.overrideDiff ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{workbench.overrideDiff}</div>
+        ) : (
+        <>
         {narrow && selectedFile && (
           <button
             type="button"
@@ -1760,6 +1797,8 @@ function ChangesView(): JSX.Element {
             />
           )}
         </div>
+        </>
+        )}
       </div>
 
       <ProtectedBranchDialog

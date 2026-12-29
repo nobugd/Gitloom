@@ -18,7 +18,9 @@ import {
   Workflow,
   Inbox,
   LayoutDashboard,
+  LayoutPanelTop,
   Loader2,
+  PanelLeft,
   Pencil,
   Plus,
   RefreshCw,
@@ -38,6 +40,7 @@ import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
 import { useRepoStore } from '../store/repoStore'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { usePullRequestStore } from '../store/pullRequestStore'
+import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import ConfirmDialog, { PromptDialog } from './ConfirmDialog'
 import Github from './icons/Github'
@@ -336,7 +339,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   )
 }
 
-function BranchCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
+export function BranchCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
   const branches = useRepoStore((s) => s.branches)
   const remoteBranches = useRepoStore((s) => s.remoteBranches)
   const status = useRepoStore((s) => s.status)
@@ -1327,6 +1330,9 @@ function TopBar(): JSX.Element {
   const messagesLabel = useT().inbox.title
   const pendingMessages = useInboxStore(pendingMessageCount)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
+  const layoutMode = useWorkbenchLayoutStore((s) => s.mode)
+  const setLayoutMode = useWorkbenchLayoutStore((s) => s.setMode)
+  const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const [railWidth, setRailWidth] = useState(readSavedRailWidth)
   const railDraggingRef = useRef(false)
 
@@ -1386,6 +1392,68 @@ function TopBar(): JSX.Element {
     active
       ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-95'
       : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
+
+  if (!narrow && layoutMode === 'workbench') {
+    return (
+      <>
+        <header
+          className="flex h-[38px] shrink-0 items-center gap-2 border-b border-default-border bg-obsidian-panel px-2 select-none"
+          aria-label={t.repoBranchSync}
+        >
+          <div className="flex h-[30px] shrink-0 items-stretch overflow-hidden rounded-sm border border-default-border bg-coal-raised/70">
+            <button
+              type="button"
+              className="flex w-7 shrink-0 items-center justify-center text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+              onClick={() => leaveView(closeRepository)}
+              title={t.backToRecents}
+              aria-label={t.backToRecents}
+            >
+              <ArrowLeft size={13} />
+            </button>
+            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <RepoCard compact />
+            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <BranchCard compact />
+            <span className="w-px self-stretch bg-default-border" aria-hidden />
+            <SyncCard compact />
+            <UpstreamSyncCard compact />
+          </div>
+
+          <span className="min-w-2 flex-1" />
+
+          {/* Quick Standard ⇄ IDE Workbench switcher */}
+          <div className="clone-segmented" role="radiogroup" aria-label={t.layoutWorkbench}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={false}
+              onClick={() => setLayoutMode('standard')}
+              title={t.switchToStandard}
+              className="flex h-[22px] items-center gap-1 rounded-[5px] px-2 text-meta font-medium text-secondary-text transition-colors hover:text-primary-text"
+            >
+              <PanelLeft size={11.5} aria-hidden />
+              {t.layoutStandard}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={true}
+              onClick={() => setLayoutMode('workbench')}
+              className="flex h-[22px] items-center gap-1 rounded-[5px] bg-active-overlay px-2 text-meta font-medium text-primary-text shadow-[var(--shadow-raised)]"
+            >
+              <LayoutPanelTop size={11.5} aria-hidden />
+              {t.layoutWorkbench}
+            </button>
+          </div>
+
+          <GithubUserCard compact />
+          <UpdateIconButton iconBtn={iconBtn} />
+        </header>
+        <SwitchBlockedDialog />
+        <WorktreeBlockedDialog />
+      </>
+    )
+  }
 
   if (!narrow) {
     return (
@@ -1460,10 +1528,19 @@ function TopBar(): JSX.Element {
             <UpstreamSyncCard compact={false} variant="rail" />
           </div>
 
-          {/* Account + back + settings footer — mirrors Northline's bottom bar */}
+          {/* Account + layout toggle + back + settings footer — mirrors Northline's bottom bar */}
           <footer className="flex items-center gap-1 border-t border-default-border px-2 py-2">
             <GithubUserCard compact={false} rail />
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                className={iconBtn(false)}
+                onClick={toggleLayoutMode}
+                title={t.switchToWorkbench}
+                aria-label={t.switchToWorkbench}
+              >
+                <LayoutPanelTop size={14} aria-hidden />
+              </button>
               <button
                 type="button"
                 className={iconBtn(false)}
@@ -1595,6 +1672,84 @@ function TopBar(): JSX.Element {
       <SwitchBlockedDialog />
       <WorktreeBlockedDialog />
     </>
+  )
+}
+
+export function WorkbenchIconRail(): JSX.Element {
+  const view = useRepoStore((s) => s.view)
+  const setView = useRepoStore((s) => s.setView)
+  const status = useRepoStore((s) => s.status)
+  const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
+  const pendingMessages = useInboxStore(pendingMessageCount)
+  const t = useT().topBar
+  const messagesLabel = useT().inbox.title
+
+  const changeCount = status?.entries.length ?? 0
+  const hasConflicts = (status?.entries ?? []).some(isConflicted)
+  const isCoreWorkbench = view === 'changes' || view === 'history' || view === 'stash'
+
+  const items: { id: typeof view; label: string; icon: typeof Inbox; active: boolean; count?: number; attention?: boolean }[] = [
+    { id: 'changes', label: t.layoutWorkbench, icon: FileDiff, active: isCoreWorkbench, count: changeCount, attention: hasConflicts },
+    { id: 'pullRequests', label: t.tabs.pullRequests, icon: GitPullRequest, active: view === 'pullRequests', count: openPrCount },
+    { id: 'actions', label: t.tabs.actions, icon: Workflow, active: view === 'actions' },
+    { id: 'collaborators', label: t.tabs.collaborators, icon: Users, active: view === 'collaborators' },
+    { id: 'dashboard', label: t.tabs.dashboard, icon: LayoutDashboard, active: view === 'dashboard' },
+    { id: 'messages', label: messagesLabel, icon: Inbox, active: view === 'messages', count: pendingMessages, attention: pendingMessages > 0 }
+  ]
+
+  return (
+    <aside
+      className="nl-sidebar flex h-full w-[42px] shrink-0 flex-col items-center gap-1 border-r border-default-border py-2 select-none"
+      aria-label={t.repoViews}
+    >
+      <nav className="flex flex-col items-center gap-1" aria-label={t.repoViews}>
+        {items.map((item) => {
+          const Icon = item.icon
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setView(item.id)}
+              title={item.count ? `${item.label} (${item.count})` : item.label}
+              aria-label={item.count ? `${item.label} (${item.count})` : item.label}
+              aria-current={item.active ? 'page' : undefined}
+              className={`relative flex size-8 items-center justify-center rounded-sm border transition-colors ${
+                item.active
+                  ? 'border-primary-text/15 bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]'
+                  : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+              }`}
+            >
+              <Icon size={15} aria-hidden />
+              {Boolean(item.count) && (
+                <span
+                  className={`absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums ${
+                    item.attention ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
+                  }`}
+                >
+                  {item.count! > 99 ? '99+' : item.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
+      <div className="mt-auto flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setView('settings')}
+          title={t.tabs.settings}
+          aria-label={t.tabs.settings}
+          aria-current={view === 'settings' ? 'page' : undefined}
+          className={`flex size-8 items-center justify-center rounded-sm border transition-colors ${
+            view === 'settings'
+              ? 'border-primary-text/15 bg-active-overlay text-primary-text'
+              : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+          }`}
+        >
+          <Settings2 size={15} aria-hidden />
+        </button>
+      </div>
+    </aside>
   )
 }
 

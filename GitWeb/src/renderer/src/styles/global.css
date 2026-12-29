@@ -6265,6 +6265,13 @@
   color: var(--color-tertiary-text);
 }
 .wb-filter-clear:hover { background: var(--color-hover-overlay); color: var(--color-primary-text); }
+.wb-filter-overflow {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 24px; height: 24px; border-radius: 5px;
+  color: var(--color-secondary-text);
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.wb-filter-overflow:hover { background: var(--color-hover-overlay); color: var(--color-primary-text); }
 .wb-log-filter > div:first-child { min-width: 128px; }
 .wb-log-filter [role='radiogroup'] { border: 0; }
 .wb-log-filter [role='radio'] { height: 26px; padding-inline: 6px; }
@@ -6286,6 +6293,8 @@
 .wb-dock .history-row > span:last-child { gap: 10px !important; padding-left: 7px; }
 .wb-dock .history-row > span:last-child > span:first-child { gap: 6px !important; }
 .wb-dock .history-row .history-refs { max-width: 62%; flex-shrink: 0; }
+.wb-dock .history-row.is-compact > span:last-child { gap: 8px !important; }
+.wb-dock .history-row.is-compact .history-refs { max-width: 44%; }
 .wb-dock .history-row .wb-ref-hist {
   display: inline-flex; align-items: center; gap: 4px;
   min-width: 0; max-width: 100%; height: 18px;

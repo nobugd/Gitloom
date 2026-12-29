@@ -6,6 +6,7 @@ import {
   Bug,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   FileClock,
   FileDiff,
@@ -44,6 +45,8 @@ import type { CommitRef, GraphCommit } from '../../../shared/git'
 const MIN_FILES_WIDTH = 172
 const MAX_FILES_WIDTH = 560
 const DEFAULT_FILES_WIDTH = 236
+const LOG_FILTER_KINDS = ['branch', 'user', 'date', 'paths'] as const
+type LogFilterKind = (typeof LOG_FILTER_KINDS)[number]
 const LOG_ROW_HEIGHT = 26
 const STACKED_ROW_HEIGHT = 42
 const HISTORY_PAGE_SIZE = 18
@@ -87,11 +90,13 @@ function isHeadCommit(commit: GraphCommit): boolean {
 function CommitList({
   commits,
   graph,
+  singleLine = false,
   onSelect,
   onMenu
 }: {
   commits: GraphCommit[]
   graph: { rows: Map<string, GraphRow>; width: number; localOnly: Set<string> } | null
+  singleLine?: boolean
   onSelect: (hash: string) => void
   onMenu: (event: React.MouseEvent, commit: GraphCommit) => void
 }): JSX.Element {
@@ -100,9 +105,14 @@ function CommitList({
   const status = useRepoStore((s) => s.status)
   const [parentRef, width] = useElementWidth<HTMLDivElement>()
   const textWidth = width - Math.min(graph?.width ?? 0, graphColumnWidth(3))
-  const authorColumn = Math.min(148, Math.max(76, Math.round(width * 0.15)))
-  const dateColumn = 106
-  const stacked = textWidth < 520
+  const stacked = !singleLine && textWidth < 460
+  const compactSingleLine = !stacked && textWidth > 0 && textWidth < 440
+  const showAuthor = stacked || textWidth === 0 || textWidth >= 200
+  const showDate = stacked || textWidth === 0 || textWidth >= 285
+  const authorColumn = compactSingleLine
+    ? Math.min(84, Math.max(58, Math.round(textWidth * 0.22)))
+    : Math.min(140, Math.max(76, Math.round(width * 0.15)))
+  const dateColumn = compactSingleLine ? 88 : 106
   const rowHeight = stacked ? STACKED_ROW_HEIGHT : LOG_ROW_HEIGHT
   const t = useT().history
   const g = useT().graph
@@ -177,9 +187,9 @@ function CommitList({
                 aria-current={selected ? 'true' : undefined}
                 title={`${commit.summary} · ${commit.shortHash}`}
                 onContextMenu={(event) => onMenu(event, commit)}
-                className={`history-row flex h-full w-full items-center pr-3 text-left transition-colors duration-100 ${
+                className={`history-row flex h-full w-full items-center pr-2.5 text-left transition-colors duration-100 ${
                   selected ? 'bg-active-overlay' : 'hover:bg-hover-overlay'
-                } ${flashing ? 'graph-focus' : ''}`}
+                } ${compactSingleLine ? 'is-compact' : ''} ${flashing ? 'graph-focus' : ''}`}
               >
                 {graph && graphRow ? (
                   <CommitGraphCell
@@ -191,8 +201,8 @@ function CommitList({
                     focused={flashing}
                   />
                 ) : <span className="w-2 shrink-0" />}
-                <span className={`flex min-w-0 flex-1 pl-1 ${stacked ? 'flex-col gap-px' : 'items-center gap-3'}`}>
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span className={`flex min-w-0 flex-1 pl-1 ${stacked ? 'flex-col gap-px' : compactSingleLine ? 'items-center gap-2' : 'items-center gap-3'}`}>
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className={`min-w-0 flex-1 truncate text-[12px] leading-[18px] text-primary-text ${head ? 'font-medium' : ''}`}>
                       {commit.summary}
                     </span>
@@ -203,24 +213,30 @@ function CommitList({
                       </span>
                     )}
                   </span>
-                  <span className={`flex items-center gap-3 text-caption leading-5 ${stacked ? 'min-w-0 text-secondary-text' : 'shrink-0 text-primary-text'}`}>
-                    <span
-                      className={`truncate ${stacked ? 'min-w-0 flex-1' : 'font-semibold'}`}
-                      style={stacked ? undefined : { width: authorColumn }}
-                      title={commit.authorName}
-                    >
-                      {commit.authorName}
+                  {(showAuthor || showDate) && (
+                    <span className={`flex items-center text-caption leading-5 ${stacked ? 'min-w-0 gap-3 text-secondary-text' : compactSingleLine ? 'shrink-0 gap-2 text-primary-text' : 'shrink-0 gap-3 text-primary-text'}`}>
+                      {showAuthor && (
+                        <span
+                          className={`truncate ${stacked ? 'min-w-0 flex-1' : 'font-semibold'}`}
+                          style={stacked ? undefined : { width: authorColumn }}
+                          title={commit.authorName}
+                        >
+                          {commit.authorName}
+                        </span>
+                      )}
+                      {stacked && textWidth >= 300 && <span className="font-mono text-meta text-tertiary-text">{commit.shortHash}</span>}
+                      {showDate && (
+                        <time
+                          className={`truncate tabular-nums text-secondary-text ${stacked ? 'max-w-[58%]' : ''}`}
+                          style={stacked ? undefined : { width: dateColumn }}
+                          dateTime={commit.date}
+                          title={formatDate(fmt, commit.date)}
+                        >
+                          {commitTimestamp(commit.date, now, days, calendar)}
+                        </time>
+                      )}
                     </span>
-                    {stacked && textWidth >= 300 && <span className="font-mono text-meta text-tertiary-text">{commit.shortHash}</span>}
-                    <time
-                      className={`truncate tabular-nums text-secondary-text ${stacked ? 'max-w-[58%]' : ''}`}
-                      style={stacked ? undefined : { width: dateColumn }}
-                      dateTime={commit.date}
-                      title={formatDate(fmt, commit.date)}
-                    >
-                      {commitTimestamp(commit.date, now, days, calendar)}
-                    </time>
-                  </span>
+                  )}
                 </span>
               </button>
             </li>
@@ -304,10 +320,11 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   })
   const [pathDraft, setPathDraft] = useState('')
   const [openFilterMenu, setOpenFilterMenu] = useState<{
-    kind: 'branch' | 'user' | 'date' | 'paths'
+    kind: 'branch' | 'user' | 'date' | 'paths' | 'overflow'
     left: number
     top: number
   } | null>(null)
+  const [filterBarRef, filterBarWidth] = useElementWidth<HTMLDivElement>()
   const filterMenuRef = useRef<HTMLDivElement>(null)
   const t = useT().history
   const g = useT().graph
@@ -355,7 +372,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     }
   }, [openFilterMenu])
 
-  function toggleFilterMenu(kind: 'branch' | 'user' | 'date' | 'paths', trigger: HTMLElement): void {
+  function toggleFilterMenu(kind: 'branch' | 'user' | 'date' | 'paths' | 'overflow', trigger: HTMLElement): void {
     if (openFilterMenu?.kind === kind) {
       setOpenFilterMenu(null)
       return
@@ -590,17 +607,184 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             ? t.filterDateQuarter
             : null
   const logPathShort = logPath ? logPath.split('/').pop() ?? logPath : null
+  const { visibleFilters, overflowFilters } = useMemo(() => {
+    if (!workbench || filterBarWidth <= 0) {
+      return { visibleFilters: [...LOG_FILTER_KINDS] as LogFilterKind[], overflowFilters: [] as LogFilterKind[] }
+    }
+    const chipWidths: Record<LogFilterKind, number> = {
+      branch: activeBranchDisplay ? Math.min(180, 68 + activeBranchDisplay.length * 6.5) : 76,
+      user: authorFilter ? Math.min(148, 56 + authorFilter.length * 6.5) : 64,
+      date: dateFilterLabel ? Math.min(148, 56 + dateFilterLabel.length * 6.5) : 62,
+      paths: logPathShort ? Math.min(156, 62 + logPathShort.length * 6.5) : 66
+    }
+    const searchAllowance = filterBarWidth < 380 ? 184 : 236
+    const rightAllowance = localOnHead >= 2 ? 52 : 16
+    const totalNeeded = LOG_FILTER_KINDS.reduce((sum, k) => sum + chipWidths[k] + 4, 0)
+    const available = filterBarWidth - searchAllowance - rightAllowance
+    if (totalNeeded <= available) {
+      return { visibleFilters: [...LOG_FILTER_KINDS] as LogFilterKind[], overflowFilters: [] as LogFilterKind[] }
+    }
+    let budget = available - 28
+    const visible: LogFilterKind[] = []
+    const overflow: LogFilterKind[] = []
+    for (const kind of LOG_FILTER_KINDS) {
+      if (overflow.length === 0 && chipWidths[kind] <= budget) {
+        visible.push(kind)
+        budget -= chipWidths[kind] + 4
+      } else {
+        overflow.push(kind)
+      }
+    }
+    return { visibleFilters: visible, overflowFilters: overflow }
+  }, [workbench, filterBarWidth, localOnHead, activeBranchDisplay, authorFilter, dateFilterLabel, logPathShort])
+
+  const hasActiveOverflow = overflowFilters.some(
+    (k) =>
+      (k === 'branch' && Boolean(activeBranchDisplay)) ||
+      (k === 'user' && Boolean(authorFilter)) ||
+      (k === 'date' && Boolean(dateFilterLabel)) ||
+      (k === 'paths' && Boolean(logPath))
+  )
+
+  function renderFilterChip(kind: LogFilterKind): JSX.Element {
+    if (kind === 'branch') {
+      return (
+        <div key="branch" className={`wb-filter-chip ${activeBranchDisplay ? 'is-active' : ''}`}>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={openFilterMenu?.kind === 'branch'}
+            onClick={(e) => toggleFilterMenu('branch', e.currentTarget)}
+            className="wb-filter-trigger"
+            title={activeBranchDisplay ? `${t.filterBranchLabel}: ${activeBranchDisplay}` : t.filterAllBranches}
+          >
+            <span className="text-tertiary-text">{t.filterBranchLabel}{activeBranchDisplay ? ':' : ''}</span>
+            {activeBranchDisplay && <span className="max-w-[140px] truncate text-primary-text">{activeBranchDisplay}</span>}
+            {!activeBranchDisplay && <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />}
+          </button>
+          {activeBranchDisplay && (
+            <button
+              type="button"
+              aria-label={t.filterClear}
+              title={t.filterAllBranches}
+              onClick={() => void setLogScope('all')}
+              className="wb-filter-clear"
+            >
+              <X size={11} aria-hidden />
+            </button>
+          )}
+        </div>
+      )
+    }
+    if (kind === 'user') {
+      return (
+        <div key="user" className={`wb-filter-chip ${authorFilter ? 'is-active' : ''}`}>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={openFilterMenu?.kind === 'user'}
+            onClick={(e) => toggleFilterMenu('user', e.currentTarget)}
+            className="wb-filter-trigger"
+            title={authorFilter ?? t.filterAllUsers}
+          >
+            <span className="text-tertiary-text">{t.filterUserLabel}{authorFilter ? ':' : ''}</span>
+            {authorFilter ? (
+              <span className="max-w-[110px] truncate text-primary-text">{authorFilter}</span>
+            ) : (
+              <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+            )}
+          </button>
+          {authorFilter && (
+            <button
+              type="button"
+              aria-label={t.filterClear}
+              title={t.filterAllUsers}
+              onClick={() => setAuthorFilter(null)}
+              className="wb-filter-clear"
+            >
+              <X size={11} aria-hidden />
+            </button>
+          )}
+        </div>
+      )
+    }
+    if (kind === 'date') {
+      return (
+        <div key="date" className={`wb-filter-chip ${dateFilterLabel ? 'is-active' : ''}`}>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={openFilterMenu?.kind === 'date'}
+            onClick={(e) => toggleFilterMenu('date', e.currentTarget)}
+            className="wb-filter-trigger"
+            title={dateFilterLabel ?? t.filterAllDates}
+          >
+            <span className="text-tertiary-text">{t.filterDateLabel}{dateFilterLabel ? ':' : ''}</span>
+            {dateFilterLabel ? (
+              <span className="max-w-[110px] truncate text-primary-text">{dateFilterLabel}</span>
+            ) : (
+              <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+            )}
+          </button>
+          {dateFilterLabel && (
+            <button
+              type="button"
+              aria-label={t.filterClear}
+              title={t.filterAllDates}
+              onClick={() => setDateFilter({ kind: 'all', cutoffMs: null })}
+              className="wb-filter-clear"
+            >
+              <X size={11} aria-hidden />
+            </button>
+          )}
+        </div>
+      )
+    }
+    return (
+      <div key="paths" className={`wb-filter-chip ${logPath ? 'is-active' : ''}`}>
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={openFilterMenu?.kind === 'paths'}
+          onClick={(e) => toggleFilterMenu('paths', e.currentTarget)}
+          className="wb-filter-trigger"
+          title={logPath ?? t.filterPathsLabel}
+        >
+          <span className="text-tertiary-text">{t.filterPathsLabel}{logPathShort ? ':' : ''}</span>
+          {logPathShort ? (
+            <span className="max-w-[120px] truncate text-primary-text">{logPathShort}</span>
+          ) : (
+            <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+          )}
+        </button>
+        {logPath && (
+          <button
+            type="button"
+            aria-label={t.filterClear}
+            title={t.filterClear}
+            onClick={() => void setLogPath(null)}
+            className="wb-filter-clear"
+          >
+            <X size={11} aria-hidden />
+          </button>
+        )}
+      </div>
+    )
+  }
 
   const commitList = (
     <div
       className={`${workbench ? 'min-w-[240px] flex-1' : narrow ? 'w-full' : 'shrink-0 border-r border-default-border'} flex flex-col`}
       style={listWidth ? { width: listWidth } : undefined}
     >
-      <div className={`flex shrink-0 ${workbench ? 'wb-log-filter items-center gap-1.5 border-b border-default-border px-2' : 'flex-wrap items-center gap-1.5 border-b border-default-border p-2'}`}>
+      <div
+        ref={filterBarRef}
+        className={`flex shrink-0 ${workbench ? 'wb-log-filter items-center gap-1.5 overflow-hidden border-b border-default-border px-2' : 'flex-wrap items-center gap-1.5 border-b border-default-border p-2'}`}
+      >
         {/* IDEA-style search field with inline .* (Regex) and Cc (Match Case) toggles */}
         <div
           className={`wb-log-search field flex min-w-0 items-center gap-1 py-0 ${
-            workbench ? 'h-[26px] w-[228px] shrink-0 px-2' : 'h-[30px] min-w-[160px] flex-1 px-2'
+            workbench ? 'h-[26px] min-w-[128px] max-w-[228px] flex-1 px-2' : 'h-[30px] min-w-[160px] flex-1 px-2'
           } ${compiledQuery.invalid ? 'border-danger-red/70' : ''}`}
         >
           <Search size={13} className="shrink-0 text-tertiary-text" aria-hidden />
@@ -634,120 +818,22 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </button>
         </div>
 
-        {/* Inline IDEA filter chips: Branch · User · Date · Paths */}
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          <div className={`wb-filter-chip ${activeBranchDisplay ? 'is-active' : ''}`}>
+        {/* Inline IDEA filter chips: Branch · User · Date · Paths, overflowing cleanly into `>` */}
+        <div className={`flex min-w-0 items-center gap-1 ${workbench ? 'shrink-0' : 'flex-wrap'}`}>
+          {visibleFilters.map(renderFilterChip)}
+          {overflowFilters.length > 0 && (
             <button
               type="button"
               aria-haspopup="menu"
-              aria-expanded={openFilterMenu?.kind === 'branch'}
-              onClick={(e) => toggleFilterMenu('branch', e.currentTarget)}
-              className="wb-filter-trigger"
-              title={activeBranchDisplay ? `${t.filterBranchLabel}: ${activeBranchDisplay}` : t.filterAllBranches}
+              aria-expanded={openFilterMenu?.kind === 'overflow'}
+              title={overflowFilters.map((k) => (k === 'branch' ? t.filterBranchLabel : k === 'user' ? t.filterUserLabel : k === 'date' ? t.filterDateLabel : t.filterPathsLabel)).join(' · ')}
+              onClick={(e) => toggleFilterMenu('overflow', e.currentTarget)}
+              className="wb-filter-overflow relative"
             >
-              <span className="text-tertiary-text">{t.filterBranchLabel}{activeBranchDisplay ? ':' : ''}</span>
-              {activeBranchDisplay && <span className="max-w-[160px] truncate text-primary-text">{activeBranchDisplay}</span>}
-              {!activeBranchDisplay && <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />}
+              <ChevronRight size={13} aria-hidden />
+              {hasActiveOverflow && <span className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-command-blue" aria-hidden />}
             </button>
-            {activeBranchDisplay && (
-              <button
-                type="button"
-                aria-label={t.filterClear}
-                title={t.filterAllBranches}
-                onClick={() => void setLogScope('all')}
-                className="wb-filter-clear"
-              >
-                <X size={11} aria-hidden />
-              </button>
-            )}
-          </div>
-
-          <div className={`wb-filter-chip ${authorFilter ? 'is-active' : ''}`}>
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={openFilterMenu?.kind === 'user'}
-              onClick={(e) => toggleFilterMenu('user', e.currentTarget)}
-              className="wb-filter-trigger"
-              title={authorFilter ?? t.filterAllUsers}
-            >
-              <span className="text-tertiary-text">{t.filterUserLabel}{authorFilter ? ':' : ''}</span>
-              {authorFilter ? (
-                <span className="max-w-[110px] truncate text-primary-text">{authorFilter}</span>
-              ) : (
-                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
-              )}
-            </button>
-            {authorFilter && (
-              <button
-                type="button"
-                aria-label={t.filterClear}
-                title={t.filterAllUsers}
-                onClick={() => setAuthorFilter(null)}
-                className="wb-filter-clear"
-              >
-                <X size={11} aria-hidden />
-              </button>
-            )}
-          </div>
-
-          <div className={`wb-filter-chip ${dateFilterLabel ? 'is-active' : ''}`}>
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={openFilterMenu?.kind === 'date'}
-              onClick={(e) => toggleFilterMenu('date', e.currentTarget)}
-              className="wb-filter-trigger"
-              title={dateFilterLabel ?? t.filterAllDates}
-            >
-              <span className="text-tertiary-text">{t.filterDateLabel}{dateFilterLabel ? ':' : ''}</span>
-              {dateFilterLabel ? (
-                <span className="max-w-[110px] truncate text-primary-text">{dateFilterLabel}</span>
-              ) : (
-                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
-              )}
-            </button>
-            {dateFilterLabel && (
-              <button
-                type="button"
-                aria-label={t.filterClear}
-                title={t.filterAllDates}
-                onClick={() => setDateFilter({ kind: 'all', cutoffMs: null })}
-                className="wb-filter-clear"
-              >
-                <X size={11} aria-hidden />
-              </button>
-            )}
-          </div>
-
-          <div className={`wb-filter-chip ${logPath ? 'is-active' : ''}`}>
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={openFilterMenu?.kind === 'paths'}
-              onClick={(e) => toggleFilterMenu('paths', e.currentTarget)}
-              className="wb-filter-trigger"
-              title={logPath ?? t.filterPathsLabel}
-            >
-              <span className="text-tertiary-text">{t.filterPathsLabel}{logPathShort ? ':' : ''}</span>
-              {logPathShort ? (
-                <span className="max-w-[120px] truncate text-primary-text">{logPathShort}</span>
-              ) : (
-                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
-              )}
-            </button>
-            {logPath && (
-              <button
-                type="button"
-                aria-label={t.filterClear}
-                title={t.filterClear}
-                onClick={() => void setLogPath(null)}
-                className="wb-filter-clear"
-              >
-                <X size={11} aria-hidden />
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {localOnHead >= 2 && (
@@ -756,7 +842,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             onClick={() => setRebasePlannerOpen(true)}
             disabled={repoBusy}
             title={g.reorganizeTitle}
-            className="btn-ghost h-[24px] shrink-0 gap-1 px-1.5 text-caption"
+            className="btn-ghost ml-auto h-[24px] shrink-0 gap-1 px-1.5 text-caption"
           >
             <ListOrdered size={13} aria-hidden />
             <span className="rounded-pill bg-attention-orange-soft px-1 text-label text-attention-orange">{localOnHead}</span>
@@ -771,6 +857,64 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             style={{ left: openFilterMenu.left, top: openFilterMenu.top }}
             className="fixed z-50 max-h-72 min-w-[210px] max-w-[280px] overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
           >
+            {openFilterMenu.kind === 'overflow' && (
+              <div className="flex flex-col gap-0.5">
+                {overflowFilters.map((kind) => {
+                  const label =
+                    kind === 'branch'
+                      ? t.filterBranchLabel
+                      : kind === 'user'
+                        ? t.filterUserLabel
+                        : kind === 'date'
+                          ? t.filterDateLabel
+                          : t.filterPathsLabel
+                  const value =
+                    kind === 'branch'
+                      ? activeBranchDisplay
+                      : kind === 'user'
+                        ? authorFilter
+                        : kind === 'date'
+                          ? dateFilterLabel
+                          : logPathShort
+                  return (
+                    <div key={kind} className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="wb-history-menu-item min-w-0 flex-1 justify-between"
+                        onClick={() => {
+                          if (kind === 'paths') setPathDraft(logPath ?? '')
+                          setOpenFilterMenu({ ...openFilterMenu, kind })
+                        }}
+                      >
+                        <span className="truncate">
+                          <span className="text-tertiary-text">{label}{value ? ': ' : ''}</span>
+                          {value && <span className="text-primary-text">{value}</span>}
+                        </span>
+                        <ChevronRight size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                      </button>
+                      {value && (
+                        <button
+                          type="button"
+                          aria-label={t.filterClear}
+                          title={t.filterClear}
+                          className="wb-filter-clear shrink-0"
+                          onClick={() => {
+                            if (kind === 'branch') void setLogScope('all')
+                            else if (kind === 'user') setAuthorFilter(null)
+                            else if (kind === 'date') setDateFilter({ kind: 'all', cutoffMs: null })
+                            else void setLogPath(null)
+                          }}
+                        >
+                          <X size={11} aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
             {openFilterMenu.kind === 'branch' && (
               <>
                 <button
@@ -942,7 +1086,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </div>,
           document.body
         )}
-      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
+      <CommitList commits={visibleLog} graph={graph} singleLine={Boolean(workbench)} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
       {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
     </div>
   )

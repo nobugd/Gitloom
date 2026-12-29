@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { m } from 'motion/react'
 import { AlertTriangle, Check, ChevronRight, FolderOpen, Globe, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import GithubIcon from '../icons/Github'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
@@ -215,14 +216,22 @@ function RepoIdentityCard({
             aria-checked={mode === 'inherit'}
             disabled={busy}
             onClick={() => void switchToInherit()}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
+            className={`relative inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
               mode === 'inherit'
-                ? 'bg-obsidian-panel text-primary-text shadow-sm'
+                ? 'text-primary-text'
                 : 'text-secondary-text hover:text-primary-text'
             }`}
           >
-            <Globe size={12} aria-hidden />
-            {t.repoModeInherit}
+            {mode === 'inherit' && (
+              <m.span
+                layoutId="identity-mode-pill"
+                transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-[6px] bg-obsidian-panel shadow-sm"
+              />
+            )}
+            <Globe size={12} className="relative z-10" aria-hidden />
+            <span className="relative z-10">{t.repoModeInherit}</span>
           </button>
           <button
             type="button"
@@ -230,14 +239,22 @@ function RepoIdentityCard({
             aria-checked={mode === 'local'}
             disabled={busy}
             onClick={switchToLocal}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
+            className={`relative inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
               mode === 'local'
-                ? 'bg-obsidian-panel text-primary-text shadow-sm'
+                ? 'text-primary-text'
                 : 'text-secondary-text hover:text-primary-text'
             }`}
           >
-            <Pencil size={12} aria-hidden />
-            {t.repoModeLocal}
+            {mode === 'local' && (
+              <m.span
+                layoutId="identity-mode-pill"
+                transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-[6px] bg-obsidian-panel shadow-sm"
+              />
+            )}
+            <Pencil size={12} className="relative z-10" aria-hidden />
+            <span className="relative z-10">{t.repoModeLocal}</span>
           </button>
         </div>
 

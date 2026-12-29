@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { m } from 'motion/react'
 import {
   ArrowLeft,
   Bot,
@@ -452,10 +453,18 @@ function SettingsView(): JSX.Element {
                           aria-controls={panelId}
                           tabIndex={selected ? 0 : -1}
                           onClick={() => setTab(id)}
-                          className={`nl-nav-item h-auto gap-2.5 rounded-[8px] px-2.5 py-2 ${selected ? 'is-active' : ''}`}
+                          className={`nl-nav-item relative h-auto gap-2.5 rounded-[8px] px-2.5 py-2 ${selected ? 'is-active !bg-transparent' : ''}`}
                         >
+                          {selected && (
+                            <m.span
+                              layoutId="settings-nav-active"
+                              transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.7 }}
+                              aria-hidden
+                              className="pointer-events-none absolute inset-0 rounded-[8px] bg-active-overlay shadow-[inset_0_0_0_1px_var(--color-default-border)]"
+                            />
+                          )}
                           <span
-                            className={`flex size-6 shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150 ${
+                            className={`relative z-10 flex size-6 shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150 ${
                               selected
                                 ? 'bg-command-blue-soft text-command-blue'
                                 : 'text-tertiary-text'
@@ -463,7 +472,7 @@ function SettingsView(): JSX.Element {
                           >
                             <Icon size={14} aria-hidden />
                           </span>
-                          <span className="flex min-w-0 flex-col leading-snug">
+                          <span className="relative z-10 flex min-w-0 flex-col leading-snug">
                             <span className={`text-[12.5px] font-medium ${selected ? 'text-primary-text' : 'text-secondary-text'}`}>
                               {tabText[id].label}
                             </span>

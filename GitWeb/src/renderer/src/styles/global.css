@@ -6419,13 +6419,8 @@
 .wb-history-menu-item svg { color: var(--color-tertiary-text); flex-shrink: 0; }
 .wb-history-menu-item:disabled { opacity: .4; }
 
-/* Push Departure Sheet: top-anchored slide with luminous local->remote trajectory beam. */
-.push-sheet-backdrop {
-  animation: push-backdrop-in 180ms ease-out both;
-}
-.push-sheet {
-  animation: push-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
+/* Push Departure Sheet: luminous local->remote trajectory beam & landing pop
+   (sheet entrance/exit itself is driven by Motion spring AnimatePresence). */
 .push-track-line {
   position: absolute;
   inset-inline: 0;
@@ -6482,4 +6477,37 @@
   .push-land-pop {
     animation: none;
   }
+}
+
+/* Global Command Palette (cmdk) */
+.cmdk-group + .cmdk-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--color-default-border) 65%, transparent);
+}
+.cmdk-group [cmdk-group-heading] {
+  padding: 5px 10px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-tertiary-text);
+}
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--color-primary-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 90ms ease;
+}
+.cmdk-item[data-selected='true'] {
+  background: var(--color-selection);
+}
+.cmdk-item:active {
+  transform: scale(0.992);
 }

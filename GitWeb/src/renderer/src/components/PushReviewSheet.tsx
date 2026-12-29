@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { AnimatePresence, m } from 'motion/react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -244,8 +245,6 @@ function PushReviewSheet(): JSX.Element | null {
       })
   }
 
-  if (!pushPreview) return null
-
   const heading = mode === 'publish' ? t.publishTitle : mode === 'sync' ? t.syncTitle : t.title
   const confirmLabel =
     phase === 'pushing'
@@ -261,20 +260,32 @@ function PushReviewSheet(): JSX.Element | null {
   const remoteHostLabel = cleanRemoteLabel(remoteUrl)
 
   return createPortal(
-    <div
-      className="push-sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose()
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={heading}
-        data-phase={phase}
-        className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
-      >
+    <AnimatePresence>
+      {pushPreview && (
+        <m.div
+          key="push-sheet-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose()
+          }}
+        >
+          <m.div
+            key="push-sheet-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={heading}
+            data-phase={phase}
+            initial={{ opacity: 0, y: -14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
+            className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
+          >
         {/* Header: Title + Visual Route Trajectory (Local -> Remote) */}
         <header className="shrink-0 border-b border-default-border bg-coal-raised/45 px-5 pt-4 pb-3.5">
           <div className="flex items-center justify-between gap-3">
@@ -587,8 +598,10 @@ function PushReviewSheet(): JSX.Element | null {
             </button>
           </div>
         </footer>
-      </div>
-    </div>,
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>,
     document.body
   )
 }

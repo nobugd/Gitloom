@@ -262,7 +262,7 @@ function PushReviewSheet(): JSX.Element | null {
 
   return createPortal(
     <div
-      className="push-sheet-backdrop fixed inset-0 z-50 flex items-start justify-center bg-modal-scrim/80 px-4 pt-[52px] pb-6 backdrop-blur-[3px]"
+      className="push-sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose()
@@ -273,7 +273,7 @@ function PushReviewSheet(): JSX.Element | null {
         aria-modal="true"
         aria-label={heading}
         data-phase={phase}
-        className="push-sheet flex max-h-[min(78vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
+        className="push-sheet flex max-h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
       >
         {/* Header: Title + Visual Route Trajectory (Local -> Remote) */}
         <header className="shrink-0 border-b border-default-border bg-coal-raised/45 px-5 pt-4 pb-3.5">

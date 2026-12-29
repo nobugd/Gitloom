@@ -85,8 +85,8 @@ const MIN_COMMIT_PANEL_HEIGHT = 136
 const MAX_COMMIT_PANEL_HEIGHT = 480
 const DEFAULT_COMMIT_PANEL_HEIGHT = 228
 const WB_HEIGHT_KEY = 'workbench.commitPanelHeight'
-const WB_MIN_COMMIT_HEIGHT = 122
-const WB_DEFAULT_COMMIT_HEIGHT = 166
+const WB_MIN_COMMIT_HEIGHT = 152
+const WB_DEFAULT_COMMIT_HEIGHT = 176
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
 // The shortcuts accept Ctrl or Cmd (ctrlKey || metaKey); the help shows the one this keyboard has.
@@ -593,7 +593,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   })
   const [panelMax, setPanelMax] = useState(MAX_COMMIT_PANEL_HEIGHT)
   const panelMin = inWorkbench ? WB_MIN_COMMIT_HEIGHT : MIN_COMMIT_PANEL_HEIGHT
-  const displayHeight = Math.min(commitPanelHeight, panelMax)
+  const displayHeight = Math.max(panelMin, Math.min(commitPanelHeight, panelMax))
   const showEditor = !workbench?.collapsed && !workbench?.leftOverride
   useLayoutEffect(() => {
     const body = commitPanelRef.current?.parentElement
@@ -1784,7 +1784,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
         <div
           ref={commitPanelRef}
-          className={`flex shrink-0 flex-col overflow-y-auto border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel gap-1 px-2 py-1.5' : 'gap-1.5 p-2.5'}`}
+          className={`flex shrink-0 flex-col border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel overflow-hidden' : 'overflow-y-auto gap-1.5 p-2.5'}`}
           style={
             workbench
               ? { height: displayHeight }

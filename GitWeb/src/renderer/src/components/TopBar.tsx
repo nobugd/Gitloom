@@ -448,8 +448,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 {expanded ? <FolderOpen size={14} strokeWidth={1.6} aria-hidden /> : <Folder size={14} strokeWidth={1.6} aria-hidden />}
               </span>
               <span className="truncate font-normal text-primary-text/90">{node.name}</span>
-              <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
-              <span aria-hidden />
+              <span className="col-span-2 justify-self-end pr-1.5 text-[10.5px] tabular-nums text-tertiary-text/75">
+                {node.count}
+              </span>
             </button>
             {expanded && (
               <div className="nl-tree-group">
@@ -571,8 +572,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 {expanded ? <FolderOpen size={14} strokeWidth={1.6} aria-hidden /> : <Folder size={14} strokeWidth={1.6} aria-hidden />}
               </span>
               <span className="truncate text-primary-text/90">{node.name}</span>
-              <span className="pr-1 text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
-              <span aria-hidden />
+              <span className="col-span-2 justify-self-end pr-1.5 text-[10.5px] tabular-nums text-tertiary-text/75">
+                {node.count}
+              </span>
             </button>
             {expanded && (
               <div className="nl-tree-group">

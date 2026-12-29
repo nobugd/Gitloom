@@ -459,8 +459,52 @@ pub async fn get_remote_url(cwd: &Path, remote_name: &str, strict: bool) -> AppR
     Ok(Some(result.stdout.trim().to_string()).filter(|url| !url.is_empty()))
 }
 
+/// Host portion of an HTTPS remote that does not already embed a `user@`
+/// prefix, e.g. `https://github.com/nobugd/repo.git` -> `Some("github.com")`.
+fn https_host_without_user(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://")?;
+    let authority = rest.split('/').next().filter(|s| !s.is_empty())?;
+    if authority.contains('@') {
+        return None;
+    }
+    Some(authority)
+}
+
 pub async fn origin_auth_env(ctx: &Ctx, cwd: &Path) -> AppResult<HashMap<String, String>> {
-    auth_env(ctx, get_remote_url(cwd, "origin", false).await?.as_deref()).await
+    let url = get_remote_url(cwd, "origin", false).await?;
+    let env = auth_env(ctx, url.as_deref()).await?;
+    if !env.is_empty() {
+        return Ok(env);
+    }
+    // No app-stored GitHub token: git falls back to the OS credential helper
+    // (e.g. Git Credential Manager). When multiple accounts exist on the same
+    // host, GCM prompts on every push unless git supplies a username hint.
+    // If the repository defines a single-token local `user.name` (e.g. `nobugd`)
+    // and no explicit `credential.<origin>.username` is set, pass it for this
+    // invocation so the repo's default account is used without prompting.
+    let Some(host) = url.as_deref().and_then(https_host_without_user) else {
+        return Ok(env);
+    };
+    let cred_key = format!("credential.https://{host}.username");
+    let configured = read(&["config", "--get", &cred_key], cwd).await?;
+    if configured.ok() && !configured.stdout.trim().is_empty() {
+        return Ok(env);
+    }
+    let local_user = read(&["config", "--local", "--get", "user.name"], cwd).await?;
+    let username = local_user.stdout.trim();
+    if !local_user.ok()
+        || username.is_empty()
+        || username.chars().any(char::is_whitespace)
+        || username.contains('@')
+        || username.contains('/')
+    {
+        return Ok(env);
+    }
+    Ok(HashMap::from([
+        ("GIT_CONFIG_COUNT".into(), "1".into()),
+        ("GIT_CONFIG_KEY_0".into(), cred_key),
+        ("GIT_CONFIG_VALUE_0".into(), username.to_string()),
+    ]))
 }
 
 pub async fn fetch_remote(ctx: &Ctx, cwd: &Path) -> AppResult<()> {
@@ -1493,18 +1537,27 @@ async fn integrate_upstream_if_behind(cwd: &Path, env: &HashMap<String, String>)
 }
 
 pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool) -> AppResult<()> {
-    if set_upstream {
+    if !branch.is_empty() {
         assert_not_option(branch, msg!("git.labels.branchName"))?;
     }
     let env = origin_auth_env(ctx, cwd).await?;
+    let (current_branch, _) = super::history::read_branch_and_head(cwd).await?;
+    let pushing_other = !branch.is_empty() && current_branch.as_deref() != Some(branch);
 
-    // The first publish has no upstream yet: nothing to integrate.
-    if !set_upstream {
+    // The first publish has no upstream yet, and pushing a non-checked-out
+    // branch must not rebase/merge HEAD's working tree.
+    if !set_upstream && !pushing_other {
         check(run(&["fetch", "origin"], cwd, GitOptions::env(env.clone())).await?, &["fetch", "origin"])?;
         integrate_upstream_if_behind(cwd, &env).await?;
     }
 
-    let args = if set_upstream { vec!["push", "-u", "origin", branch] } else { vec!["push"] };
+    let args = if set_upstream {
+        vec!["push", "-u", "origin", branch]
+    } else if pushing_other {
+        vec!["push", "origin", branch]
+    } else {
+        vec!["push"]
+    };
     let result = run(&args, cwd, GitOptions::env(env.clone())).await?;
     if result.ok() {
         return Ok(());
@@ -1512,7 +1565,7 @@ pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool
 
     // Race: the remote moved between fetch and push, one more integrate attempt.
     static REJECTED: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)non-fast-forward|fetch first|behind"));
-    if REJECTED.is_match(&format!("{}\n{}", result.stderr, result.stdout)) {
+    if !pushing_other && REJECTED.is_match(&format!("{}\n{}", result.stderr, result.stdout)) {
         check(run(&["fetch", "origin"], cwd, GitOptions::env(env.clone())).await?, &["fetch", "origin"])?;
         integrate_upstream_if_behind(cwd, &env).await?;
         check(run(&args, cwd, GitOptions::env(env)).await?, &args)?;
@@ -3313,5 +3366,14 @@ mod tests {
         git(cwd, &["checkout", "-q", "main"]);
         git(cwd, &["cherry-pick", &work]);
         assert_eq!(find_equivalent(cwd, "main", &BaseScans::default(), "feature", 2).await.unwrap(), None);
+    }
+
+    #[test]
+    fn https_host_without_user_extracts_plain_https_hosts_only() {
+        assert_eq!(https_host_without_user("https://github.com/nobugd/OpenGitDesktop.git"), Some("github.com"));
+        assert_eq!(https_host_without_user("https://git.corp.local:8443/team/repo.git"), Some("git.corp.local:8443"));
+        assert_eq!(https_host_without_user("https://nobugd@github.com/nobugd/OpenGitDesktop.git"), None);
+        assert_eq!(https_host_without_user("git@github.com:nobugd/OpenGitDesktop.git"), None);
+        assert_eq!(https_host_without_user("http://github.com/nobugd/OpenGitDesktop.git"), None);
     }
 }

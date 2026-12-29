@@ -178,11 +178,10 @@ export default function ProjectExplorer(): JSX.Element {
                 )}
               </span>
               <span className="truncate text-primary-text/90">{node.name}</span>
-              <span className="flex items-center gap-1 pr-1">
+              <span className="col-span-2 flex items-center justify-self-end gap-1 pr-1.5">
                 {node.containsPinned && <span className="size-1.5 rounded-full bg-warning-amber" aria-hidden />}
                 <span className="text-[10.5px] tabular-nums text-tertiary-text/75">{node.count}</span>
               </span>
-              <span aria-hidden />
             </button>
             {expanded && (
               <div className="nl-tree-group">

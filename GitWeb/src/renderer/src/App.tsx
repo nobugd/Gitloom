@@ -7,7 +7,7 @@ import { isAiConfigured, useAiStore } from './store/aiStore'
 import { useGithubAuthStore } from './store/githubAuthStore'
 import { useInboxStore } from './store/inboxStore'
 import { useResolvedTheme } from './lib/theme'
-import { COMPACT_SHELL_QUERY, useMediaQuery } from './lib/useMediaQuery'
+import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/useMediaQuery'
 import InitialView from './views/InitialView'
 import WelcomeView from './views/WelcomeView'
 import ChangesView from './views/ChangesView'
@@ -86,6 +86,7 @@ function App(): JSX.Element {
   useDocumentLanguage()
   const t = useT().common
   const compactShell = useMediaQuery(COMPACT_SHELL_QUERY)
+  const narrowShell = useMediaQuery(NARROW_LAYOUT_QUERY)
   const panelOpen = useAiStore((s) => s.panelOpen)
   const floating = useAiStore((s) => s.floating)
   const aiConfigured = useAiStore((s) => isAiConfigured(s.settings, s.apiKey))
@@ -330,79 +331,81 @@ function App(): JSX.Element {
   const overlayChat = panelOpen && (floating || compactShell)
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-midnight-base">
+    <div className={`nl-shell flex h-screen overflow-hidden ${narrowShell ? 'flex-col' : 'flex-row'}`}>
       <TopBar />
-      {errors.map((message, index) => (
-        <div
-          key={`${index}-${message}`}
-          role="alert"
-          className="flex items-center gap-2 border-b border-danger-red/30 bg-danger-red-soft px-4 py-2 text-body text-danger-red"
-        >
-          <AlertCircle size={14} className="shrink-0" aria-hidden />
-          <span className="flex-1 break-words">
-            {message}
-            <ErrorExplainButton error={message} />
-          </span>
-          <button
-            type="button"
-            className="hit-area rounded-sm p-1 text-danger-red transition-colors hover:bg-hover-overlay"
-            onClick={() => {
-              if (message === error) clearError()
-              if (message === prError) clearPrError()
-            }}
-            aria-label={t.dismissError}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {errors.map((message, index) => (
+          <div
+            key={`${index}-${message}`}
+            role="alert"
+            className="flex items-center gap-2 border-b border-danger-red/30 bg-danger-red-soft px-3.5 py-1.5 text-caption text-danger-red"
           >
-            <X size={14} />
-          </button>
-        </div>
-      ))}
-      {prSuccessMessage && (
-        <div
-          role="status"
-          className="flex items-center gap-2 border-b border-success-green/30 bg-success-green-soft px-4 py-2 text-body text-success-green"
-        >
-          <CheckCircle2 size={14} className="shrink-0" aria-hidden />
-          <span className="flex-1 break-words">{prSuccessMessage}</span>
-          <button
-            type="button"
-            className="hit-area rounded-sm p-1 text-success-green transition-colors hover:bg-hover-overlay"
-            onClick={clearPrSuccessMessage}
-            aria-label={t.dismissSuccess}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-      <BranchStashBanner />
-      {/* The chat and its island live on this area's right edge, below the top bar. */}
-      <div className="relative flex min-h-0 flex-1">
-        <main className="view-enter relative min-w-0 flex-1 overflow-hidden">
-          <FileInsightPanel />
-          {view === 'changes' && <ChangesView />}
-          {view === 'history' && <HistoryView />}
-          {view === 'stash' && <StashesView />}
-          {view === 'pullRequests' && <PullRequestsView />}
-          {view === 'actions' && <ActionsView />}
-          {view === 'collaborators' && <CollaboratorsView />}
-          {view === 'dashboard' && <DashboardView />}
-          {view === 'messages' && <MessagesView />}
-          {view === 'settings' && <SettingsView />}
-        </main>
-
-        {dockedChat && (
-          <>
-            {resizeHandle('shrink-0')}
-            <aside
-              className="assistant-dock flex h-full shrink-0 flex-col overflow-hidden bg-obsidian-panel"
-              style={{ width: Math.max(MIN_CHAT_WIDTH, chatWidth), minWidth: MIN_CHAT_WIDTH }}
-              aria-label={t.aiChat}
+            <AlertCircle size={13} className="shrink-0" aria-hidden />
+            <span className="flex-1 break-words">
+              {message}
+              <ErrorExplainButton error={message} />
+            </span>
+            <button
+              type="button"
+              className="hit-area rounded-sm p-1 text-danger-red transition-colors hover:bg-hover-overlay"
+              onClick={() => {
+                if (message === error) clearError()
+                if (message === prError) clearPrError()
+              }}
+              aria-label={t.dismissError}
             >
-              <AiChatView />
-            </aside>
-          </>
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+        {prSuccessMessage && (
+          <div
+            role="status"
+            className="flex items-center gap-2 border-b border-success-green/30 bg-success-green-soft px-3.5 py-1.5 text-caption text-success-green"
+          >
+            <CheckCircle2 size={13} className="shrink-0" aria-hidden />
+            <span className="flex-1 break-words">{prSuccessMessage}</span>
+            <button
+              type="button"
+              className="hit-area rounded-sm p-1 text-success-green transition-colors hover:bg-hover-overlay"
+              onClick={clearPrSuccessMessage}
+              aria-label={t.dismissSuccess}
+            >
+              <X size={13} />
+            </button>
+          </div>
         )}
+        <BranchStashBanner />
+        {/* The chat and its island live on this area's right edge. */}
+        <div className="relative flex min-h-0 flex-1">
+          <main className="view-enter relative min-w-0 flex-1 overflow-hidden">
+            <FileInsightPanel />
+            {view === 'changes' && <ChangesView />}
+            {view === 'history' && <HistoryView />}
+            {view === 'stash' && <StashesView />}
+            {view === 'pullRequests' && <PullRequestsView />}
+            {view === 'actions' && <ActionsView />}
+            {view === 'collaborators' && <CollaboratorsView />}
+            {view === 'dashboard' && <DashboardView />}
+            {view === 'messages' && <MessagesView />}
+            {view === 'settings' && <SettingsView />}
+          </main>
 
-        {assistantEdge(overlayChat)}
+          {dockedChat && (
+            <>
+              {resizeHandle('shrink-0')}
+              <aside
+                className="assistant-dock flex h-full shrink-0 flex-col overflow-hidden border-l border-default-border bg-obsidian-panel/95"
+                style={{ width: Math.max(MIN_CHAT_WIDTH, chatWidth), minWidth: MIN_CHAT_WIDTH }}
+                aria-label={t.aiChat}
+              >
+                <AiChatView />
+              </aside>
+            </>
+          )}
+
+          {assistantEdge(overlayChat)}
+        </div>
       </div>
 
       <RebasePlannerDialog />

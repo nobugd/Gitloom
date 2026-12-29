@@ -23,7 +23,7 @@ function errorText(err: unknown): string {
  * whenever origin is fetched, and offers to bring its new commits into the
  * local main branch and on to the fork on GitHub.
  */
-function UpstreamSyncCard({ compact }: { compact: boolean }): JSX.Element | null {
+function UpstreamSyncCard({ compact, variant = 'bar' }: { compact: boolean; variant?: 'bar' | 'rail' }): JSX.Element | null {
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const repoStatus = useRepoStore((s) => s.status)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
@@ -119,30 +119,47 @@ function UpstreamSyncCard({ compact }: { compact: boolean }): JSX.Element | null
   }
 
   const title = t.upstreamTitle(name)
-  const trigger = compact ? (
-    <button
-      type="button"
-      className="flex h-[46px] w-[46px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
-      onClick={onActivate}
-      disabled={isBusy || working}
-      title={`${label} — ${subtitle}`}
-      aria-label={`${label}. ${subtitle}`}
-    >
-      {icon}
-    </button>
-  ) : (
-    <button type="button" className={TRIGGER} onClick={onActivate} disabled={isBusy || working} title={title}>
-      {icon}
-      <span className="flex flex-col items-start gap-0.5 leading-tight">
-        <span className="text-body font-medium text-primary-text">{label}</span>
-        <span className="max-w-48 truncate text-label font-normal text-tertiary-text">{subtitle}</span>
-      </span>
-    </button>
-  )
+  const tone = diverged || upstream.behind > 0 ? 'warning' : 'idle'
+  const trigger =
+    variant === 'rail' ? (
+      <button
+        type="button"
+        className="nl-sync-card mt-1.5 flex w-full items-center gap-2 px-2.5 py-1.5 text-left disabled:opacity-40"
+        data-tone={tone}
+        onClick={onActivate}
+        disabled={isBusy || working}
+        title={title}
+      >
+        {icon}
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="truncate text-caption font-medium text-primary-text">{label}</span>
+          <span className="truncate text-meta text-tertiary-text">{subtitle}</span>
+        </span>
+      </button>
+    ) : compact ? (
+      <button
+        type="button"
+        className="flex h-[38px] w-[38px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+        onClick={onActivate}
+        disabled={isBusy || working}
+        title={`${label} — ${subtitle}`}
+        aria-label={`${label}. ${subtitle}`}
+      >
+        {icon}
+      </button>
+    ) : (
+      <button type="button" className={TRIGGER} onClick={onActivate} disabled={isBusy || working} title={title}>
+        {icon}
+        <span className="flex flex-col items-start gap-0.5 leading-tight">
+          <span className="text-body font-medium text-primary-text">{label}</span>
+          <span className="max-w-48 truncate text-label font-normal text-tertiary-text">{subtitle}</span>
+        </span>
+      </button>
+    )
 
   return (
     <>
-      <span className="w-px self-stretch bg-default-border" aria-hidden />
+      {variant === 'bar' && <span className="w-px self-stretch bg-default-border" aria-hidden />}
       {trigger}
       {phase && shown && (
         <UpstreamSyncDialog

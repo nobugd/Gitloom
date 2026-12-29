@@ -69,10 +69,10 @@ function StashesView(): JSX.Element {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-8 py-10">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="flex items-center gap-2.5 text-headline font-semibold text-primary-text">
-          <Archive size={20} aria-hidden />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-6 py-5">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-headline font-semibold text-primary-text">
+          <Archive size={18} aria-hidden />
           Stash
           {stashes.length > 0 && <span className="count-badge">{stashes.length}</span>}
         </h1>
@@ -82,14 +82,14 @@ function StashesView(): JSX.Element {
           disabled={!aiReady || isAiBusy}
           title={aiReady ? t.askAiTitle : t.aiNotConfigured}
           aria-label={t.askAiAria}
-          className="btn-ghost size-8 shrink-0 px-0"
+          className="btn-ghost size-7 shrink-0 px-0"
         >
-          <CircleHelp size={16} aria-hidden />
+          <CircleHelp size={15} aria-hidden />
         </button>
       </header>
 
-      <section className="settings-group settings-row flex flex-col gap-3">
-        <h2 className="text-title font-semibold text-primary-text">{t.newStash}</h2>
+      <section className="settings-group settings-row flex flex-col gap-2">
+        <h2 className="text-caption font-semibold text-secondary-text">{t.newStash}</h2>
         <div className="flex flex-wrap gap-2">
           <input
             type="text"
@@ -100,12 +100,12 @@ function StashesView(): JSX.Element {
             disabled={!hasChanges || isBusy}
             className="field min-w-[220px] flex-1"
           />
-          <button type="button" onClick={handlePush} disabled={!hasChanges || isBusy} className="btn-primary h-[42px] shrink-0">
-            <Archive size={14} aria-hidden />
+          <button type="button" onClick={handlePush} disabled={!hasChanges || isBusy} className="btn-primary h-[32px] shrink-0">
+            <Archive size={13} aria-hidden />
             {t.stashChanges}
           </button>
         </div>
-        {!hasChanges && <p className="text-caption text-tertiary-text">{t.noChanges}</p>}
+        {!hasChanges && <p className="text-meta text-tertiary-text">{t.noChanges}</p>}
       </section>
 
       {stashes.length === 0 ? (

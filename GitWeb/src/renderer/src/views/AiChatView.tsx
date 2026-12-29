@@ -152,8 +152,14 @@ function ToolCallCard({ messageId, uiCall }: { messageId: string; uiCall: import
 
   if (uiCall.status === 'failed' && uiCall.sensitive) return <SensitiveBlockedCard findings={uiCall.sensitive} />
 
+  const pendingApproval = uiCall.status === 'pending' && severity !== 'read'
+
   return (
-    <div className={`@container min-w-0 rounded-md border bg-coal-raised p-3 text-body transition-colors duration-200 ${borderColor}`}>
+    <div
+      className={`@container min-w-0 rounded-md border p-2.5 text-body transition-colors duration-200 ${
+        pendingApproval ? 'nl-alert-card' : `bg-coal-raised ${borderColor}`
+      }`}
+    >
       {/* Gitin asks before anything changes, in its own voice. */}
       {uiCall.status === 'pending' && severity !== 'read' && (
         <p className={`mb-2 text-caption ${severity === 'danger' ? 'text-danger-red' : 'text-secondary-text'}`}>

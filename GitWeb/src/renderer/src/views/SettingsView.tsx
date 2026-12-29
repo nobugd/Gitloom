@@ -338,26 +338,24 @@ function SettingsView(): JSX.Element {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-7 px-8 py-10">
-        <h1 className="flex items-center gap-2.5 text-headline font-semibold text-primary-text">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-5">
+        <h1 className="flex items-center gap-2 text-headline font-semibold text-primary-text">
           {!currentRepoPath && (
             <button type="button" onClick={() => setView('changes')} className="btn-ghost -ml-2 px-2" title={t.backToStart} aria-label={t.backToStart}>
-              <ArrowLeft size={17} aria-hidden />
+              <ArrowLeft size={16} aria-hidden />
             </button>
           )}
-          <Settings2 size={20} aria-hidden /> {t.title}
+          <Settings2 size={18} aria-hidden /> {t.title}
         </h1>
 
-        {/* Tabs on the left with the panel beside them, so the page uses the
-            window's width instead of one long column; a top strip when narrow. */}
-        <div className={narrow ? 'flex flex-col gap-6' : 'grid grid-cols-[232px_minmax(0,1fr)] items-start gap-10'}>
+        <div className={narrow ? 'flex flex-col gap-4' : 'grid grid-cols-[216px_minmax(0,1fr)] items-start gap-7'}>
           <div
             role="tablist"
             tabIndex={-1}
             aria-label={t.tabs.label}
             aria-orientation={narrow ? 'horizontal' : 'vertical'}
             onKeyDown={handleTabKeyDown}
-            className={narrow ? 'flex gap-1 overflow-x-auto border-b border-default-border' : 'sticky top-0 flex flex-col gap-1'}
+            className={narrow ? 'flex gap-1 overflow-x-auto border-b border-default-border' : 'sticky top-0 flex flex-col gap-0.5'}
           >
             {TABS.map(({ id, icon: Icon }) => {
               const selected = tab === id
@@ -378,41 +376,40 @@ function SettingsView(): JSX.Element {
                   key={id}
                   {...tabProps}
                   aria-current={selected ? 'page' : undefined}
-                  className={`tab-indicator flex shrink-0 items-center gap-2 px-3 py-2.5 text-body transition-colors duration-100 ${
+                  className={`tab-indicator flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-caption transition-colors duration-100 ${
                     selected ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
                   }`}
                 >
-                  <Icon size={15} aria-hidden />
+                  <Icon size={14} aria-hidden />
                   {tabText[id].label}
                 </button>
               ) : (
-                <button key={id} {...tabProps} className={`list-row w-full gap-3 py-2.5 pl-3 text-left ${selected ? 'is-selected' : ''}`}>
+                <button key={id} {...tabProps} className={`nl-nav-item h-auto gap-2.5 py-1.5 ${selected ? 'is-active' : ''}`}>
                   <span
-                    className={`flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors duration-200 ${
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ${
                       selected
-                        ? 'border-command-blue/30 bg-command-blue-soft text-command-blue'
-                        : 'border-default-border bg-coal-raised text-secondary-text'
+                        ? 'border-primary-text/15 bg-active-overlay text-primary-text'
+                        : 'border-default-border bg-coal-raised/80 text-secondary-text'
                     }`}
                   >
-                    <Icon size={16} aria-hidden />
+                    <Icon size={14} aria-hidden />
                   </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className={`text-body font-medium ${selected ? 'text-primary-text' : 'text-secondary-text'}`}>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className={`text-caption font-medium ${selected ? 'text-primary-text' : 'text-secondary-text'}`}>
                       {tabText[id].label}
                     </span>
-                    <span className="truncate text-caption text-tertiary-text">{tabText[id].hint}</span>
+                    <span className="truncate text-meta text-tertiary-text">{tabText[id].hint}</span>
                   </span>
                 </button>
               )
             })}
           </div>
 
-          {/* Keep the panel mounted across tabs so controls don't shift or flash on switch. */}
           <div
             id={panelId}
             role="tabpanel"
             aria-labelledby={tabId(tab)}
-            className="flex min-w-0 max-w-2xl flex-col gap-6"
+            className="flex min-w-0 max-w-2xl flex-col gap-4"
           >
             {/* Wide: the selected tab beside the panel already names it and says
                 what it holds, so the panel starts straight with its content.

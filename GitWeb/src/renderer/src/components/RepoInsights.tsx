@@ -88,20 +88,20 @@ export function ChurnChart({ points, bins }: { points: ChurnPoint[]; bins: Perio
   const barGap = n > 40 ? 1 : 2
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <p className="flex items-baseline gap-1.5">
-          <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-diff-add-ink tabular-nums">+{compact(totals.additions)}</span>
-          <span className="text-caption text-tertiary-text">{t.linesAdded}</span>
+          <span className="text-[20px] font-semibold leading-none tracking-[-0.02em] text-diff-add-ink tabular-nums">+{compact(totals.additions)}</span>
+          <span className="text-meta text-tertiary-text">{t.linesAdded}</span>
         </p>
         <p className="flex items-baseline gap-1.5">
-          <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-danger-red tabular-nums">−{compact(totals.deletions)}</span>
-          <span className="text-caption text-tertiary-text">{t.linesRemoved}</span>
+          <span className="text-[20px] font-semibold leading-none tracking-[-0.02em] text-danger-red tabular-nums">−{compact(totals.deletions)}</span>
+          <span className="text-meta text-tertiary-text">{t.linesRemoved}</span>
         </p>
       </div>
 
       <div ref={wrapRef} className="relative" onPointerLeave={() => setActive(null)} role="img" aria-label={t.churnAria}>
-        <div className="churn-chart flex h-44 items-stretch" style={{ gap: barGap }}>
+        <div className="churn-chart flex h-[132px] items-stretch" style={{ gap: barGap }}>
           {series.map((s, i) => (
             <div
               key={bins[i]?.start ?? i}
@@ -154,29 +154,29 @@ export function Hotspots({ items }: { items: FileHotspot[] }): JSX.Element {
   if (items.length === 0) return <p className="text-caption text-tertiary-text">{t.noHotspots}</p>
   const max = Math.max(1, ...items.map((item) => item.commits))
   return (
-    <ol className="flex flex-col gap-3">
-      {items.slice(0, 8).map((item, i) => {
+    <ol className="flex flex-col gap-2">
+      {items.slice(0, 7).map((item, i) => {
         const slash = item.path.lastIndexOf('/')
         const name = slash < 0 ? item.path : item.path.slice(slash + 1)
         const dir = slash < 0 ? '' : item.path.slice(0, slash)
         return (
-          <li key={item.path} className="flex min-w-0 flex-col gap-1.5" title={item.path}>
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="max-w-full shrink-0 truncate text-body text-primary-text">{name}</span>
-              <span className="min-w-0 flex-1 truncate text-caption text-tertiary-text">{dir}</span>
-              <span className="shrink-0 text-caption tabular-nums">
+          <li key={item.path} className="flex min-w-0 flex-col gap-1" title={item.path}>
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <span className="max-w-full shrink-0 truncate text-caption font-medium text-primary-text">{name}</span>
+              <span className="min-w-0 flex-1 truncate text-meta text-tertiary-text">{dir}</span>
+              <span className="shrink-0 font-mono text-meta tabular-nums">
                 <span className="text-diff-add-ink">+{fmt.number(item.additions)}</span>{' '}
                 <span className="text-danger-red">−{fmt.number(item.deletions)}</span>
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
-              <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-hover-overlay">
+            <div className="flex items-center gap-2">
+              <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-hover-overlay">
                 <div
                   className="hotspot-bar h-full origin-left rounded-full animate-[viz-grow-x_900ms_cubic-bezier(0.16,1,0.3,1)_both]"
-                  style={{ width: `${(item.commits / max) * 100}%`, animationDelay: `${i * 60}ms`, opacity: 1 - i * 0.07 }}
+                  style={{ width: `${(item.commits / max) * 100}%`, animationDelay: `${i * 50}ms`, opacity: 1 - i * 0.07 }}
                 />
               </div>
-              <span className="w-24 shrink-0 text-right text-caption text-secondary-text">{t.inCommits(item.commits)}</span>
+              <span className="w-20 shrink-0 text-right text-meta text-secondary-text">{t.inCommits(item.commits)}</span>
             </div>
           </li>
         )
@@ -296,22 +296,22 @@ export function BranchList({ branches, now }: { branches: BranchOverview[]; now:
   const locale = useLocale()
   return (
     <ul className="flex flex-col">
-      {branches.slice(0, 8).map((branch) => {
+      {branches.slice(0, 7).map((branch) => {
         const stale = !branch.isCurrent && now - Date.parse(branch.date) > STALE_AFTER_DAYS * DAY
         return (
-          <li key={branch.name} className={`branch-row flex min-w-0 items-center gap-3 py-2.5 ${stale ? 'is-stale' : ''}`}>
+          <li key={branch.name} className={`branch-row flex min-w-0 items-center gap-2 py-1.5 ${stale ? 'is-stale' : ''}`}>
             <span className={`branch-row-icon ${branch.isCurrent ? 'is-current' : ''}`} aria-hidden>
-              <GitBranch size={14} />
+              <GitBranch size={12} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-mono text-[13px] text-primary-text" title={branch.name}>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-mono text-caption text-primary-text" title={branch.name}>
                   {branch.name}
                 </span>
                 {branch.isCurrent && <span className="insight-chip is-blue">{t.current}</span>}
                 {stale && <span className="insight-chip">{t.stale}</span>}
               </span>
-              <span className="mt-0.5 truncate text-caption text-tertiary-text" title={branch.subject}>
+              <span className="mt-0.5 truncate text-meta text-tertiary-text" title={branch.subject}>
                 {branch.subject} · {relativeTime(locale, branch.date, now)}
               </span>
             </span>
@@ -369,31 +369,36 @@ export function RecentCommits({ commits, now, onOpen }: { commits: CommitSummary
     return order
   }, [commits])
   return (
-    <ol className="relative flex flex-col">
-      <span className="recent-spine" aria-hidden />
-      {commits.slice(0, 7).map((c) => {
+    <ol className="nl-timeline flex flex-col gap-1.5">
+      {commits.slice(0, 6).map((c) => {
         const slot = (authors.get((c.authorEmail || c.authorName).toLowerCase()) ?? 0) % 8
         return (
-          <li key={c.hash}>
-            <button type="button" onClick={() => onOpen(c.hash)} className="recent-row flex w-full min-w-0 items-center gap-3 rounded-sm py-2 pr-2 text-left">
+          <li key={c.hash} className="nl-timeline-item">
+            <button
+              type="button"
+              onClick={() => onOpen(c.hash)}
+              className="group flex w-full min-w-0 items-start gap-2.5 rounded-sm py-1 pr-1.5 text-left transition-colors hover:bg-hover-overlay"
+            >
               <span
-                className="relative z-[1] grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-semibold"
+                className="relative z-[1] grid size-6 shrink-0 place-items-center rounded-full text-[9.5px] font-semibold ring-2 ring-midnight-base"
                 style={{ backgroundColor: `var(--viz-${slot + 1})`, color: `var(--viz-${slot + 1}-ink)` }}
                 aria-hidden
               >
                 {initials(c.authorName)}
               </span>
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate text-body text-primary-text" title={c.summary}>
+                <span className="truncate text-caption font-medium text-primary-text group-hover:text-primary-text" title={c.summary}>
                   {c.summary}
                 </span>
-                <span className="mt-0.5 truncate text-caption text-tertiary-text">
-                  {c.authorName} · {relativeTime(locale, c.date, now)}
+                <span className="mt-0.5 flex items-center gap-1.5 truncate text-meta text-tertiary-text">
+                  <span className="truncate">{c.authorName}</span>
+                  <span aria-hidden>·</span>
+                  <span className="shrink-0 tabular-nums">{relativeTime(locale, c.date, now)}</span>
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 font-mono text-meta text-tertiary-text/80">
+                    <GitCommitHorizontal size={10} aria-hidden />
+                    {c.shortHash}
+                  </span>
                 </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 font-mono text-meta text-tertiary-text">
-                <GitCommitHorizontal size={12} aria-hidden />
-                {c.shortHash}
               </span>
             </button>
           </li>

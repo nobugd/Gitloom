@@ -36,12 +36,12 @@ import { useFormatters, useLocale, useT } from '../lib/i18n'
 import type { Formatters } from '../../../shared/i18n'
 import type { CommitRef, GraphCommit } from '../../../shared/git'
 
-const MIN_FILES_WIDTH = 180
-const MAX_FILES_WIDTH = 640
-const DEFAULT_FILES_WIDTH = 260
-const COMMIT_ROW_ESTIMATE = 58
-const GRAPH_ROW_HEIGHT = 50
-const HISTORY_PAGE_SIZE = 10
+const MIN_FILES_WIDTH = 172
+const MAX_FILES_WIDTH = 560
+const DEFAULT_FILES_WIDTH = 236
+const COMMIT_ROW_ESTIMATE = 44
+const GRAPH_ROW_HEIGHT = 38
+const HISTORY_PAGE_SIZE = 18
 const MAX_GRAPH_LANES_SHOWN = 10
 
 function formatDate(fmt: Formatters, iso: string): string {
@@ -160,7 +160,7 @@ function CommitList({
                     ? `group/row flex h-full w-full items-stretch gap-0 pr-2 text-left transition-colors duration-100 hover:bg-hover-overlay ${
                         selected ? 'bg-active-overlay' : ''
                       } ${flashing ? 'graph-focus' : ''}`
-                    : `list-row w-full flex-col items-stretch gap-0.5 py-2.5 text-left ${selected ? 'is-selected' : ''} ${flashing ? 'graph-focus' : ''}`
+                    : `list-row w-full flex-col items-stretch gap-0.5 py-1.5 text-left ${selected ? 'is-selected' : ''} ${flashing ? 'graph-focus' : ''}`
                 }
               >
                 {graph && graphRow ? (
@@ -173,7 +173,7 @@ function CommitList({
                       localOnly={localOnly}
                       focused={flashing}
                     />
-                    <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
+                    <span className="flex min-w-0 flex-1 flex-col justify-center gap-px">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <RefChips
                           refs={commit.refs}
@@ -182,7 +182,7 @@ function CommitList({
                           max={2}
                         />
                         <span
-                          className={`min-w-0 flex-1 truncate text-body ${head ? 'font-semibold' : 'font-medium'} ${
+                          className={`min-w-0 flex-1 truncate text-caption ${head ? 'font-semibold' : 'font-medium'} ${
                             graphRow.isMerge ? 'text-secondary-text' : 'text-primary-text'
                           }`}
                           title={commit.summary}
@@ -190,16 +190,16 @@ function CommitList({
                           {commit.summary}
                         </span>
                       </span>
-                      <span className="flex min-w-0 items-center gap-1.5 text-caption text-tertiary-text">
+                      <span className="flex min-w-0 items-center gap-1.5 text-meta text-tertiary-text">
                         <span className="min-w-0 truncate">{commit.authorName}</span>
                         <span aria-hidden>·</span>
-                        <span className="shrink-0" title={formatDate(fmt, commit.date)}>
+                        <span className="shrink-0 tabular-nums" title={formatDate(fmt, commit.date)}>
                           {relativeTime(locale, commit.date)}
                         </span>
                         <span aria-hidden>·</span>
                         <span className="shrink-0 font-mono text-meta">{commit.shortHash}</span>
                         {localOnly && (
-                          <span className="shrink-0 text-attention-orange" title={g.localOnly}>
+                          <span className="shrink-0 text-warning-amber" title={g.localOnly}>
                             ●
                           </span>
                         )}
@@ -516,8 +516,8 @@ function HistoryView(): JSX.Element {
           <ArrowLeft size={16} aria-hidden /> {t.commits}
         </button>
       )}
-      <div className="max-h-[45%] shrink-0 overflow-y-auto border-b border-default-border p-4">
-        <div className="flex items-start gap-3">
+      <div className="max-h-[42%] shrink-0 overflow-y-auto border-b border-default-border bg-obsidian-panel/50 px-3.5 py-2.5">
+        <div className="flex items-start gap-2.5">
           <h2 className="min-w-0 flex-1 text-title font-semibold text-primary-text">{selectedCommitInfo.summary}</h2>
           <button
             type="button"
@@ -536,58 +536,58 @@ function HistoryView(): JSX.Element {
             title={aiReady ? ui.exploreBugTitle : aiNotConfigured}
             className="chip-command shrink-0 cursor-pointer transition-colors duration-100 hover:bg-command-blue/15 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
           >
-            <Bug size={12} aria-hidden />
+            <Bug size={11} aria-hidden />
             <span className={narrow ? 'sr-only' : undefined}>{ui.exploreBug}</span>
           </button>
         </div>
-        <p className="mt-1 text-caption text-tertiary-text">
-          {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} · {selectedCommitInfo.shortHash}
+        <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">
+          {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} · <span className="font-mono">{selectedCommitInfo.shortHash}</span>
           {selectedCommitInfo.parents.length > 1 && <> · {g.mergeCommit}</>}
         </p>
         <ContainedIn hash={selectedCommitInfo.hash} />
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <button
             type="button"
-            className="btn-ghost h-7 gap-1.5 px-2 text-caption"
+            className="btn-ghost h-6 gap-1 px-2 text-meta"
             onClick={() => void copyHash(selectedCommitInfo.hash)}
             title={t.copyHashTitle}
           >
-            {copiedHash === selectedCommitInfo.hash ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+            {copiedHash === selectedCommitInfo.hash ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
             {copiedHash === selectedCommitInfo.hash ? t.copied : t.copyHash}
           </button>
           <button
             type="button"
-            className="btn-ghost h-7 gap-1.5 px-2 text-caption"
+            className="btn-ghost h-6 gap-1 px-2 text-meta"
             disabled={repoBusy}
             onClick={() => setBranchFrom({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
             title={t.branchHereTitle}
           >
-            <GitBranchPlus size={13} aria-hidden /> {t.branchHere}
+            <GitBranchPlus size={12} aria-hidden /> {t.branchHere}
           </button>
           <button
             type="button"
-            className="btn-ghost h-7 gap-1.5 px-2 text-caption"
+            className="btn-ghost h-6 gap-1 px-2 text-meta"
             disabled={repoBusy}
             onClick={() => setTagTarget({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
             title={g.createTagTitle}
           >
-            <Tag size={13} aria-hidden /> {g.createTag}
+            <Tag size={12} aria-hidden /> {g.createTag}
           </button>
           {commitTags.map((tag) => (
             <button
               key={tag.name}
               type="button"
-              className="btn-ghost h-7 gap-1.5 px-2 text-caption"
+              className="btn-ghost h-6 gap-1 px-2 text-meta"
               disabled={repoBusy}
               onClick={() => setPushTagTarget(tag.name)}
               title={g.pushTagTitle}
             >
-              <Upload size={13} aria-hidden /> {g.pushTag(tag.name)}
+              <Upload size={12} aria-hidden /> {g.pushTag(tag.name)}
             </button>
           ))}
           <button
             type="button"
-            className="btn-ghost h-7 gap-1.5 px-2 text-caption"
+            className="btn-ghost h-6 gap-1 px-2 text-meta"
             disabled={repoBusy}
             onClick={() =>
               setRevertTarget({
@@ -598,18 +598,20 @@ function HistoryView(): JSX.Element {
             }
             title={t.revertTitle}
           >
-            <Undo2 size={13} aria-hidden /> {t.revert}
+            <Undo2 size={12} aria-hidden /> {t.revert}
           </button>
         </div>
-        {selectedCommitInfo.body && <p className="mt-2 whitespace-pre-wrap text-body text-secondary-text">{selectedCommitInfo.body}</p>}
+        {selectedCommitInfo.body && <p className="mt-1.5 whitespace-pre-wrap text-caption text-secondary-text">{selectedCommitInfo.body}</p>}
       </div>
 
       <div className={`flex min-h-0 flex-1 ${narrow ? 'flex-col' : ''}`}>
         <div
-          className={`shrink-0 overflow-y-auto p-3 ${narrow ? 'max-h-40 border-b border-default-border' : ''}`}
+          className={`shrink-0 overflow-y-auto p-2 ${narrow ? 'max-h-40 border-b border-default-border' : ''}`}
           style={narrow ? undefined : { width: filesWidth }}
         >
-          <h3 className="mb-2 text-label uppercase tracking-wide text-tertiary-text">{t.changedFiles}</h3>
+          <h3 className="mb-1.5 px-1 text-label uppercase tracking-wide text-tertiary-text">
+            {t.changedFiles} <span className="tabular-nums opacity-70">{selectedCommit.files.length}</span>
+          </h3>
           {selectedCommit.files.length === 0 && <p className="px-1 text-caption text-tertiary-text">{t.noChangedFiles}</p>}
           <ul className="flex flex-col gap-0.5">
             {selectedCommit.files.map((file) => {
@@ -621,28 +623,28 @@ function HistoryView(): JSX.Element {
                     type="button"
                     onClick={() => selectCommitFile(file.path)}
                     title={shownPath}
-                    className={`list-row min-w-0 flex-1 text-left ${selectedCommit.selectedPath === file.path ? 'is-selected' : ''}`}
+                    className={`list-row min-w-0 flex-1 py-1 text-left ${selectedCommit.selectedPath === file.path ? 'is-selected' : ''}`}
                   >
-                    <span className="text-caption text-tertiary-text">{file.status}</span>
-                    <span className="truncate text-body text-primary-text">{shownPath}</span>
+                    <span className={`file-status is-${file.status[0] ?? 'M'}`}>{file.status}</span>
+                    <span className="truncate text-caption text-primary-text">{shownPath}</span>
                   </button>
                   <button
                     type="button"
                     title={g.fileInsightTitle(filePath)}
                     aria-label={g.fileInsightTitle(filePath)}
                     onClick={() => openFileInsight(filePath)}
-                    className="shrink-0 rounded-sm p-1.5 text-tertiary-text hover:bg-hover-overlay hover:text-primary-text"
+                    className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-60 hover:bg-hover-overlay hover:text-primary-text hover:opacity-100"
                   >
-                    <FileClock size={13} aria-hidden />
+                    <FileClock size={12} aria-hidden />
                   </button>
                   <button
                     type="button"
                     title={t.fileHistoryTitle(file.path)}
                     aria-label={t.fileHistoryAria(file.path)}
                     onClick={() => void setLogPath(filePath)}
-                    className="shrink-0 rounded-sm p-1.5 text-tertiary-text hover:bg-hover-overlay hover:text-primary-text"
+                    className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-60 hover:bg-hover-overlay hover:text-primary-text hover:opacity-100"
                   >
-                    <History size={13} aria-hidden />
+                    <History size={12} aria-hidden />
                   </button>
                 </li>
               )

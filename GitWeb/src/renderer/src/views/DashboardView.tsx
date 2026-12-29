@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
-  Archive,
   CalendarDays,
   FileCode2,
-  FilePen,
   GitBranch,
   Loader2,
   Minus,
   RefreshCw,
   Tag,
   TrendingDown,
-  TrendingUp,
-  Users
+  TrendingUp
 } from 'lucide-react'
 import { useRepoStore } from '../store/repoStore'
 import type { BranchOverview, CommitSummary, RepoChurn, TagInfo } from '../../../shared/git'
@@ -420,21 +417,26 @@ function Tooltip({ x, y, children }: { x: number; y: number; children: React.Rea
 function Card({
   title,
   subtitle,
+  action,
   children,
   className = ''
 }: {
   title: string
   subtitle?: string
+  action?: React.ReactNode
   children: React.ReactNode
   className?: string
 }): JSX.Element {
   return (
     <section
-      className={`rise-in flex min-w-0 flex-col rounded-lg border border-default-border bg-obsidian-panel p-5 shadow-[var(--shadow-raised)] ${className}`}
+      className={`nl-surface-card rise-in flex min-w-0 flex-col p-3.5 ${className}`}
     >
-      <header className="mb-4">
-        <h2 className="text-body font-semibold text-primary-text">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-caption text-tertiary-text">{subtitle}</p>}
+      <header className="mb-2.5 flex items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-caption font-semibold text-primary-text">{title}</h2>
+          {subtitle && <p className="mt-px text-meta text-tertiary-text">{subtitle}</p>}
+        </div>
+        {action}
       </header>
       {children}
     </section>
@@ -471,8 +473,8 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
   const fmt = useFormatters()
   const gradientId = useId()
   const [active, setActive] = useState<number | null>(null)
-  const height = 232
-  const pad = { top: 22, right: 14, bottom: 28, left: 34 }
+  const height = 166
+  const pad = { top: 18, right: 12, bottom: 22, left: 30 }
   const innerW = Math.max(0, width - pad.left - pad.right)
   const innerH = height - pad.top - pad.bottom
   const max = niceMax(Math.max(0, ...bins.map((b) => b.count)))
@@ -688,29 +690,37 @@ function Contributors({ people, total }: { people: Contributor[]; total: number 
     return <p className="text-caption text-tertiary-text">{t.noCommitsInPeriod}</p>
   }
   return (
-    <ol className="flex flex-col gap-3.5">
-      {people.map((person, i) => (
-        <li key={person.key} className="flex items-center gap-3" title={t.personCommits(person.name, person.count)}>
-          <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-meta font-semibold shadow-[var(--shadow-raised)]"
-            style={{ backgroundColor: `var(--viz-${(i % 8) + 1})`, color: `var(--viz-${(i % 8) + 1}-ink)` }}
-            aria-hidden
-          >
-            {initials(person.name)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-body text-primary-text">{person.name}</span>
-              <span className="shrink-0 text-caption tabular-nums text-secondary-text">
-                <span className="font-semibold text-primary-text">{fmt.number(person.count)}</span> · {percent(person.count / Math.max(1, total))}
+    <ol className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2 @[860px]:grid-cols-4">
+      {people.slice(0, 4).map((person, i) => (
+        <li
+          key={person.key}
+          className="nl-surface-card flex flex-col gap-2 p-2.5"
+          title={t.personCommits(person.name, person.count)}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="flex size-7 shrink-0 items-center justify-center rounded-full text-meta font-semibold"
+              style={{ backgroundColor: `var(--viz-${(i % 8) + 1})`, color: `var(--viz-${(i % 8) + 1}-ink)` }}
+              aria-hidden
+            >
+              {initials(person.name)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-caption font-medium text-primary-text">{person.name}</span>
+              <span className="text-meta tabular-nums text-tertiary-text">
+                {fmt.number(person.count)} {t.commitCount(person.count)}
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-hover-overlay">
-              <div
-                className="h-full origin-left rounded-full bg-[var(--viz-1)] animate-[viz-grow-x_900ms_cubic-bezier(0.16,1,0.3,1)_both]"
-                style={{ width: `${(person.count / max) * 100}%`, animationDelay: `${i * 70}ms` }}
-              />
-            </div>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-hover-overlay">
+            <div
+              className="h-full origin-left rounded-full bg-primary-text/85 animate-[viz-grow-x_900ms_cubic-bezier(0.16,1,0.3,1)_both]"
+              style={{ width: `${(person.count / max) * 100}%`, animationDelay: `${i * 60}ms` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-meta tabular-nums text-tertiary-text">
+            <span>{percent(person.count / Math.max(1, total))}</span>
+            <span>{fmt.number(person.count)}</span>
           </div>
         </li>
       ))}
@@ -718,17 +728,65 @@ function Contributors({ people, total }: { people: Contributor[]; total: number 
   )
 }
 
+/** Northline-style 24-hour vertical bar histogram computed from real heatmap data. */
+function HourlyHistogram({ grid }: { grid: number[][] }): JSX.Element {
+  const hourly = useMemo(() => {
+    const sums = Array<number>(24).fill(0)
+    for (let d = 0; d < 7; d++) {
+      for (let h = 0; h < 24; h++) sums[h] += grid[d][h]
+    }
+    return sums
+  }, [grid])
+  const total = hourly.reduce((a, b) => a + b, 0)
+  const max = Math.max(1, ...hourly)
+  const nightCount = hourly.reduce((sum, v, h) => (h >= 18 || h < 6 ? sum + v : sum), 0)
+  const peakHour = hourly.reduce((best, v, h) => (v > hourly[best] ? h : best), 0)
+  const nightShare = total > 0 ? Math.round((nightCount / total) * 100) : 0
+
+  return (
+    <div className="flex items-end gap-3">
+      <div className="shrink-0">
+        <p className="nl-kpi-number text-primary-text">{nightShare}%</p>
+        <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">18h–06h · ↑{peakHour}h</p>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex h-14 items-end gap-[2.5px]" aria-hidden>
+          {hourly.map((count, hour) => {
+            const ratio = count / max
+            const isPeak = ratio >= 0.65 && count > 0
+            return (
+              <span
+                key={hour}
+                title={`${hour}:00 — ${count}`}
+                className={`min-w-0 flex-1 rounded-full transition-opacity ${
+                  isPeak ? 'bg-primary-text' : count > 0 ? 'bg-primary-text/30' : 'bg-hover-overlay'
+                }`}
+                style={{ height: `${Math.max(10, Math.round(ratio * 100))}%` }}
+              />
+            )
+          })}
+        </div>
+        <div className="flex justify-between text-[10px] tabular-nums text-tertiary-text">
+          <span>0h</span>
+          <span>9h</span>
+          <span>18h</span>
+          <span>23h</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Languages({ shares, fileCount }: { shares: LanguageShare[]; fileCount: number }): JSX.Element {
   const [hover, setHover] = useState<number | null>(null)
   const t = useT().dashboard
-  const fmt = useFormatters()
   const displayName = (name: string): string => (name === OTHER ? t.other : name === IMAGES ? t.images : name)
   if (shares.length === 0) return <p className="text-caption text-tertiary-text">{t.noTrackedFiles}</p>
   return (
     // `relative` anchors the sr-only summary; without it the absolutely
     // positioned text escapes the scroll container and stretches the window.
-    <div className="relative flex flex-col gap-5">
-      <div className="flex h-3.5 w-full gap-[2px] overflow-hidden rounded-full" onPointerLeave={() => setHover(null)}>
+    <div className="relative flex flex-col gap-3">
+      <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full" onPointerLeave={() => setHover(null)}>
         {shares.map((s, i) => (
           <span
             key={s.name}
@@ -737,55 +795,29 @@ function Languages({ shares, fileCount }: { shares: LanguageShare[]; fileCount: 
               width: `${s.share * 100}%`,
               backgroundColor: s.color,
               opacity: hover === null || hover === i ? 1 : 0.35,
-              animationDelay: `${i * 60}ms`
+              animationDelay: `${i * 50}ms`
             }}
             onPointerEnter={() => setHover(i)}
           />
         ))}
       </div>
-      <ul className="grid grid-cols-2 gap-x-6 gap-y-3 @[640px]:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 @[640px]:grid-cols-4">
         {shares.map((s, i) => (
           <li
             key={s.name}
-            className={`flex min-w-0 items-start gap-2.5 transition-opacity duration-150 ${hover === null || hover === i ? '' : 'opacity-50'}`}
+            className={`flex min-w-0 items-center gap-2 transition-opacity duration-150 ${hover === null || hover === i ? '' : 'opacity-50'}`}
             onPointerEnter={() => setHover(i)}
             onPointerLeave={() => setHover(null)}
           >
-            <span className="mt-1 size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: s.color }} aria-hidden />
-            <span className="min-w-0">
-              <span className="block truncate text-body text-primary-text">{displayName(s.name)}</span>
-              <span className="text-caption text-tertiary-text">
-                <span className="font-semibold text-secondary-text">{percent(s.share)}</span> · {fmt.number(s.files)}{' '}
-                {t.fileCount(s.files)}
-              </span>
+            <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: s.color }} aria-hidden />
+            <span className="min-w-0 truncate text-caption text-primary-text">{displayName(s.name)}</span>
+            <span className="ml-auto shrink-0 text-meta tabular-nums text-tertiary-text">
+              {percent(s.share)}
             </span>
           </li>
         ))}
       </ul>
       <p className="sr-only">{t.totalFiles(fileCount)}</p>
-    </div>
-  )
-}
-
-function StatItem({
-  icon: Icon,
-  label,
-  value,
-  detail
-}: {
-  icon: typeof Users
-  label: string
-  value: string
-  detail?: string
-}): JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 p-5">
-      <span className="flex items-center gap-1.5 text-caption text-secondary-text">
-        <Icon size={14} className="shrink-0 text-tertiary-text" aria-hidden />
-        {label}
-      </span>
-      <span className="text-headline font-semibold text-primary-text">{value}</span>
-      {detail && <span className="truncate text-caption text-tertiary-text">{detail}</span>}
     </div>
   )
 }
@@ -910,34 +942,33 @@ function DashboardView(): JSX.Element {
   const periodInfo = t.period[period]
 
   const pending = status?.entries.length ?? 0
+  const behind = status?.behind ?? 0
+  const ahead = status?.ahead ?? 0
   const repoName = currentRepoPath?.split(/[\\/]/).filter(Boolean).pop() ?? ''
+  const setView = useRepoStore((s) => s.setView)
+  const topBarTabs = useT().topBar.tabs
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-5 px-6 py-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
+      <div className="@container mx-auto flex w-full max-w-[1380px] flex-col gap-3.5 px-5 py-4">
+        {/* Compact Northline Header Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-headline font-semibold text-primary-text">{tabLabel}</h1>
-            <p className="mt-0.5 truncate text-body text-secondary-text">
-              {t.howIsRepo} <span className="font-medium text-primary-text">{repoName}</span>
-            </p>
-            {(status?.branch || release) && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {status?.branch && (
-                  <span className="insight-chip is-blue">
-                    <GitBranch size={11} aria-hidden /> {status.branch}
-                  </span>
-                )}
-                {release && (
-                  <span className="insight-chip is-green" title={t.releaseTitle}>
-                    <Tag size={11} aria-hidden /> {t.releaseChip(release.name, release.since)}
-                  </span>
-                )}
-              </div>
+            <span className="truncate text-caption text-secondary-text">{repoName}</span>
+            {status?.branch && (
+              <span className="insight-chip is-blue">
+                <GitBranch size={10} aria-hidden /> {status.branch}
+              </span>
+            )}
+            {release && (
+              <span className="insight-chip is-green" title={t.releaseTitle}>
+                <Tag size={10} aria-hidden /> {t.releaseChip(release.name, release.since)}
+              </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-md border border-default-border bg-obsidian-panel p-1 shadow-[var(--shadow-raised)]" role="radiogroup" aria-label={t.periodAria}>
+          <div className="flex items-center gap-1.5">
+            <div className="clone-segmented" role="radiogroup" aria-label={t.periodAria}>
               {PERIODS.map((p) => (
                 <button
                   key={p}
@@ -945,8 +976,8 @@ function DashboardView(): JSX.Element {
                   role="radio"
                   aria-checked={period === p}
                   onClick={() => setPeriod(p)}
-                  className={`rounded-sm px-3 py-1 text-caption font-medium transition-colors duration-150 ${
-                    period === p ? 'bg-command-blue-soft text-command-blue' : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+                  className={`rounded-sm px-2.5 py-1 text-caption font-medium transition-colors duration-150 ${
+                    period === p ? 'bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]' : 'text-secondary-text hover:text-primary-text'
                   }`}
                 >
                   {t.period[p].label}
@@ -957,156 +988,212 @@ function DashboardView(): JSX.Element {
               type="button"
               onClick={() => void load()}
               disabled={loading}
-              className="btn-secondary size-[34px] px-0"
+              className="btn-secondary size-[30px] px-0"
               aria-label={t.refresh}
               title={t.refresh}
             >
-              <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} aria-hidden />
+              <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} aria-hidden />
             </button>
           </div>
-        </div>
+        </header>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-4 py-3 text-body text-danger-red">
-            <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-3.5 py-2 text-caption text-danger-red">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
             {error}
           </div>
         )}
 
         {!stats && !error && (
-          <div className="flex h-80 items-center justify-center gap-2 text-body text-secondary-text">
-            <Loader2 size={16} className="animate-spin" aria-hidden /> {t.readingHistory}
+          <div className="flex h-72 items-center justify-center gap-2 text-body text-secondary-text">
+            <Loader2 size={15} className="animate-spin" aria-hidden /> {t.readingHistory}
           </div>
         )}
 
         {stats && data && data.commits.length === 0 && (
-          <EmptyState icon={CalendarDays} title={t.noCommitsYet} hint={t.noCommitsYetHint} className="h-80 justify-center" />
+          <EmptyState icon={CalendarDays} title={t.noCommitsYet} hint={t.noCommitsYetHint} className="h-72 justify-center" />
         )}
 
         {stats && data && data.commits.length > 0 && (
-          <div className={`flex flex-col gap-5 transition-opacity duration-200 ${loading ? 'opacity-60' : ''}`}>
-            {/* Activity: the hero number and its trend live in one card. */}
-            <section className="rise-in grid min-w-0 grid-cols-1 overflow-hidden rounded-lg border border-default-border bg-obsidian-panel shadow-[var(--shadow-raised)] @[820px]:grid-cols-[260px_minmax(0,1fr)]">
-              <div className="flex flex-col gap-4 border-b border-default-border p-6 @[820px]:border-b-0 @[820px]:border-r">
-                <div>
-                  <p className="text-body font-semibold text-primary-text">{t.commits}</p>
-                  <p className="text-caption text-tertiary-text">{period === 'all' ? t.allHistory : t.lastPeriod(periodInfo.label)}</p>
+          <div className={`grid grid-cols-1 gap-4 transition-opacity duration-200 @[980px]:grid-cols-[minmax(0,1fr)_292px] ${loading ? 'opacity-60' : ''}`}>
+            {/* Main Telemetry Column */}
+            <div className="flex min-w-0 flex-col gap-3.5">
+              {/* Northline borderless KPI Strip */}
+              <section className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-b border-default-border pb-3.5 @[560px]:grid-cols-5">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="nl-kpi-number text-primary-text">{fmt.number(stats.total)}</span>
+                    <Delta current={stats.total} previous={stats.previous} comparison="" />
+                  </div>
+                  <span className="text-meta text-tertiary-text">{t.commits} · {period === 'all' ? t.allHistory : periodInfo.label}</span>
                 </div>
-                <p className="text-[56px] font-semibold leading-none tracking-[-0.03em] text-primary-text">{fmt.number(stats.total)}</p>
-                <Delta current={stats.total} previous={stats.previous} comparison={periodInfo.comparison} />
-                <dl className="mt-auto flex flex-col gap-2.5 border-t border-default-border pt-4 text-caption">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-tertiary-text">{t.perWeek}</dt>
-                    <dd className="font-medium text-primary-text">{fmt.decimal(stats.perWeek)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-tertiary-text">{t.longestStreak}</dt>
-                    <dd className="font-medium text-primary-text">
-                      {stats.longestStreak} {t.days(stats.longestStreak)}
-                    </dd>
-                  </div>
-                  {stats.lastCommit && (
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-tertiary-text">{t.lastCommit}</dt>
-                      <dd className="truncate font-medium text-primary-text" title={stats.lastCommit.summary}>
-                        {relativeTime(t, Date.parse(stats.lastCommit.date), now)}
-                      </dd>
+                <div className="flex flex-col gap-0.5">
+                  <span className={`nl-kpi-number ${pending > 0 ? 'text-warning-amber' : 'text-primary-text'}`}>
+                    {fmt.number(pending)}
+                  </span>
+                  <span className="text-meta text-tertiary-text">
+                    {t.pendingChanges} · {fmt.number(stashCount)} {t.stashesSaved(stashCount)}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="nl-kpi-number text-primary-text">{fmt.decimal(stats.perWeek)}</span>
+                  <span className="text-meta text-tertiary-text">{t.perWeek}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="nl-kpi-number text-primary-text">{fmt.number(stats.activeDays)}</span>
+                  <span className="text-meta text-tertiary-text">
+                    {t.activeDays} · {stats.longestStreak} {t.days(stats.longestStreak)}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="nl-kpi-number text-primary-text">{fmt.number(stats.contributorCount)}</span>
+                  <span className="text-meta text-tertiary-text">
+                    {t.contributors} · {fmt.number(branches.length)} {t.localBranches}
+                  </span>
+                </div>
+              </section>
+
+              {/* Activity + Code Churn side by side */}
+              <div className="grid grid-cols-1 gap-3.5 @[720px]:grid-cols-2">
+                <Card title={t.activity} subtitle={period === 'all' ? t.allHistory : t.lastPeriod(periodInfo.label)}>
+                  <ActivityChart key={period} bins={stats.bins} />
+                </Card>
+                <Card title={t.churnTitle} subtitle={t.churnHint}>
+                  {churn ? (
+                    <ChurnChart key={period} points={churn.commits} bins={stats.bins} />
+                  ) : (
+                    <div className="flex h-40 items-center justify-center">
+                      <Loader2 size={15} className="animate-spin text-tertiary-text" aria-hidden />
                     </div>
                   )}
-                </dl>
+                </Card>
               </div>
-              <div className="min-w-0 p-6 pb-4">
-                <p className="mb-2 text-body font-semibold text-primary-text">{t.activity}</p>
-                <ActivityChart key={period} bins={stats.bins} />
-              </div>
-            </section>
 
-            {/* Repository state, as one strip rather than a grid of look-alike cards. */}
-            <section className="rise-in grid grid-cols-2 divide-default-border overflow-hidden rounded-lg border border-default-border bg-obsidian-panel shadow-[var(--shadow-raised)] [animation-delay:60ms] @[720px]:grid-cols-4 @[720px]:divide-x">
-              <StatItem
-                icon={Users}
-                label={t.contributors}
-                value={fmt.number(stats.contributorCount)}
-                detail={period === 'all' ? t.inAllHistory : t.inLastPeriod(periodInfo.label)}
-              />
-              <StatItem
-                icon={CalendarDays}
-                label={t.activeDays}
-                value={fmt.number(stats.activeDays)}
-                detail={period === 'all' ? t.inAllHistory : t.inLastPeriod(periodInfo.label)}
-              />
-              <StatItem
-                icon={GitBranch}
-                label={t.localBranches}
-                value={fmt.number(branches.length)}
-                detail={status?.branch ? t.currentBranch(status.branch) : undefined}
-              />
-              <StatItem
-                icon={pending > 0 ? FilePen : Archive}
-                label={t.pendingChanges}
-                value={fmt.number(pending)}
-                detail={`${fmt.number(stashCount)} ${t.stashesSaved(stashCount)}`}
-              />
-            </section>
-
-            <div className="grid grid-cols-1 gap-5 @[900px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-              <Card title={t.churnTitle} subtitle={t.churnHint} className="[animation-delay:90ms]">
-                {churn ? (
-                  <ChurnChart key={period} points={churn.commits} bins={stats.bins} />
-                ) : (
-                  <div className="flex h-56 items-center justify-center">
-                    <Loader2 size={16} className="animate-spin text-tertiary-text" aria-hidden />
-                  </div>
-                )}
+              {/* Contribution Calendar */}
+              <Card
+                title={t.calendarTitle}
+                subtitle={t.calendarHint(fmt.number(data.commits.filter((c) => Date.parse(c.date) > now - 365 * DAY).length))}
+              >
+                <ContributionCalendar commits={data.commits} now={now} />
               </Card>
-              <Card title={t.hotspotsTitle} subtitle={t.hotspotsHint} className="[animation-delay:110ms]">
-                {churn ? (
-                  <Hotspots key={period} items={churn.hotspots} />
-                ) : (
-                  <div className="flex h-56 items-center justify-center">
-                    <Loader2 size={16} className="animate-spin text-tertiary-text" aria-hidden />
-                  </div>
-                )}
-              </Card>
-            </div>
 
-            <Card
-              title={t.calendarTitle}
-              subtitle={t.calendarHint(fmt.number(data.commits.filter((c) => Date.parse(c.date) > now - 365 * DAY).length))}
-              className="[animation-delay:130ms]"
-            >
-              <ContributionCalendar commits={data.commits} now={now} />
-            </Card>
-
-            <div className="grid grid-cols-1 gap-5 @[900px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-              <Card title={t.whenCommits} subtitle={t.whenCommitsHint} className="[animation-delay:120ms]">
-                <Heatmap key={period} grid={stats.heatmap} max={stats.heatmapMax} />
-              </Card>
-              <Card title={t.topContributors} subtitle={t.commitsInPeriod(fmt.number(stats.total))} className="[animation-delay:160ms]">
+              {/* Top Contributors Load Cards (Northline bottom load strip) */}
+              <section className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-caption font-semibold text-primary-text">{t.topContributors}</h2>
+                  <span className="text-meta text-tertiary-text">{t.commitsInPeriod(fmt.number(stats.total))}</span>
+                </div>
                 <Contributors key={period} people={stats.contributors} total={stats.total} />
-              </Card>
+              </section>
+
+              {/* Hotspots + Branches */}
+              <div className="grid grid-cols-1 gap-3.5 @[720px]:grid-cols-2">
+                <Card title={t.hotspotsTitle} subtitle={t.hotspotsHint}>
+                  {churn ? (
+                    <Hotspots key={period} items={churn.hotspots} />
+                  ) : (
+                    <div className="flex h-40 items-center justify-center">
+                      <Loader2 size={15} className="animate-spin text-tertiary-text" aria-hidden />
+                    </div>
+                  )}
+                </Card>
+                <Card title={t.branchesTitle} subtitle={t.branchesHint(data.branches.length)}>
+                  <BranchList branches={data.branches} now={now} />
+                </Card>
+              </div>
+
+              {/* Heatmap + Languages */}
+              <div className="grid grid-cols-1 gap-3.5 @[720px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+                <Card title={t.whenCommits} subtitle={t.whenCommitsHint}>
+                  <Heatmap key={period} grid={stats.heatmap} max={stats.heatmapMax} />
+                </Card>
+                <Card title={t.languages} subtitle={t.languagesHint(fmt.number(data.files.length))} className="@container">
+                  <Languages shares={languages} fileCount={data.files.length} />
+                </Card>
+              </div>
+
+              <p className="flex items-center justify-center gap-1.5 pb-1 text-meta text-tertiary-text">
+                <FileCode2 size={11} aria-hidden />
+                {data.commits.length >= LOG_LIMIT
+                  ? t.basedOnRecent(fmt.number(LOG_LIMIT))
+                  : t.basedOnBranch}
+                {churn?.truncated ? ` ${t.churnTruncated(fmt.number(CHURN_LIMIT))}` : ''}
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 @[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-              <Card title={t.branchesTitle} subtitle={t.branchesHint(data.branches.length)} className="[animation-delay:180ms]">
-                <BranchList branches={data.branches} now={now} />
-              </Card>
-              <Card title={t.recentTitle} subtitle={t.recentHint} className="[animation-delay:190ms]">
+            {/* Right Contextual Inspector Rail — sticky Northline Spotlight + Timeline + Histogram */}
+            <aside className="flex min-w-0 flex-col gap-3.5 @[980px]:sticky @[980px]:top-4 @[980px]:self-start @[980px]:border-l @[980px]:border-default-border @[980px]:pl-4">
+              {/* Signature Northline Dot-Matrix Obsidian Spotlight Card */}
+              <section className="nl-alert-card flex flex-col gap-3 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-pill px-2 py-0.5 text-meta font-semibold ${
+                      pending > 0 || behind > 0
+                        ? 'bg-warning-amber-soft text-warning-amber'
+                        : 'bg-success-green-soft text-success-green'
+                    }`}
+                  >
+                    {pending > 0 ? t.pendingChanges : behind > 0 ? `↓${behind}` : status?.branch ?? repoName}
+                  </span>
+                  {stats.lastCommit && (
+                    <span className="text-meta tabular-nums text-tertiary-text">
+                      {relativeTime(t, Date.parse(stats.lastCommit.date), now)}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h2 className="text-title font-semibold text-primary-text">
+                    {pending > 0
+                      ? `${fmt.number(pending)} ${t.pendingChanges}`
+                      : behind > 0
+                        ? `${status?.branch ?? repoName} ↓${behind}`
+                        : ahead > 0
+                          ? `${status?.branch ?? repoName} ↑${ahead}`
+                          : release
+                            ? t.releaseChip(release.name, release.since)
+                            : repoName}
+                  </h2>
+                  {stats.lastCommit && (
+                    <p className="mt-1 line-clamp-2 text-caption text-secondary-text" title={stats.lastCommit.summary}>
+                      {stats.lastCommit.summary}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setView(pending > 0 ? 'changes' : 'history')}
+                    className="btn-primary h-7 px-3 text-caption"
+                  >
+                    {pending > 0 ? topBarTabs.changes : topBarTabs.history}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setView(pending > 0 ? 'history' : 'changes')}
+                    className="btn-ghost h-7 px-2 text-caption text-secondary-text hover:text-primary-text"
+                  >
+                    {pending > 0 ? topBarTabs.history : topBarTabs.changes}
+                  </button>
+                </div>
+              </section>
+
+              {/* Recent Commits Vertical Timeline */}
+              <section className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-caption font-semibold text-primary-text">{t.recentTitle}</h2>
+                  <span className="text-meta text-tertiary-text">{t.recentHint}</span>
+                </div>
                 <RecentCommits commits={data.commits} now={now} onOpen={openInHistory} />
-              </Card>
-            </div>
+              </section>
 
-            <Card title={t.languages} subtitle={t.languagesHint(fmt.number(data.files.length))} className="@container [animation-delay:200ms]">
-              <Languages shares={languages} fileCount={data.files.length} />
-            </Card>
-
-            <p className="flex items-center justify-center gap-1.5 pb-2 text-caption text-tertiary-text">
-              <FileCode2 size={12} aria-hidden />
-              {data.commits.length >= LOG_LIMIT
-                ? t.basedOnRecent(fmt.number(LOG_LIMIT))
-                : t.basedOnBranch}
-              {churn?.truncated ? ` ${t.churnTruncated(fmt.number(CHURN_LIMIT))}` : ''}
-            </p>
+              {/* Bottom 24h Vertical Bar Histogram */}
+              <section className="border-t border-default-border pt-3">
+                <h2 className="mb-2 text-caption font-semibold text-primary-text">{t.whenCommits}</h2>
+                <HourlyHistogram grid={stats.heatmap} />
+              </section>
+            </aside>
           </div>
         )}
       </div>

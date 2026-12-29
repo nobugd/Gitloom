@@ -118,29 +118,29 @@ function RunRow({ run, selected, onSelect }: { run: WorkflowRun; selected: boole
   const running = isActive(run.status)
   const now = useNow(running)
   return (
-    <button type="button" onClick={onSelect} className={`list-row w-full items-start gap-3 px-3 py-2.5 text-left ${selected ? 'is-selected' : ''}`}>
+    <button type="button" onClick={onSelect} className={`list-row w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${selected ? 'is-selected' : ''}`}>
       <span className={`pr-state-dot ${LOOK[stateOf(run)].tone}`}>
-        <StateIcon item={run} size={15} />
+        <StateIcon item={run} size={13} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-start gap-2">
-          <span className="line-clamp-2 min-w-0 flex-1 text-body font-medium leading-snug text-primary-text">{run.title || run.workflow}</span>
-          <span className="shrink-0 pt-px text-caption tabular-nums text-tertiary-text">#{run.number}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-start gap-1.5">
+          <span className="line-clamp-1 min-w-0 flex-1 text-caption font-medium leading-snug text-primary-text">{run.title || run.workflow}</span>
+          <span className="shrink-0 text-meta tabular-nums text-tertiary-text">#{run.number}</span>
         </span>
-        <span className="flex min-w-0 items-center gap-1.5 text-caption text-tertiary-text">
-          <Workflow size={12} className="shrink-0" aria-hidden />
+        <span className="flex min-w-0 items-center gap-1.5 text-meta text-tertiary-text">
+          <Workflow size={11} className="shrink-0" aria-hidden />
           <span className="truncate">{run.workflow}</span>
           <span aria-hidden>·</span>
           <span className="shrink-0">{eventLabel(t, run.event)}</span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-meta text-tertiary-text">
           {run.branch && <BranchChip name={run.branch} />}
-          <time dateTime={run.createdAt} className="shrink-0" title={fmt.dateTime(run.createdAt)}>
+          <time dateTime={run.createdAt} className="shrink-0 tabular-nums" title={fmt.dateTime(run.createdAt)}>
             {relativeTime(locale, run.createdAt)}
           </time>
           <span aria-hidden>·</span>
           <span className="inline-flex shrink-0 items-center gap-1 tabular-nums" title={t.duration}>
-            <Timer size={11} aria-hidden />
+            <Timer size={10} aria-hidden />
             {elapsed(run.startedAt, running ? null : run.updatedAt, now)}
           </span>
         </span>

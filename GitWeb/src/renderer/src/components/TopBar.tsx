@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronsUpDown,
   Clock,
   DownloadCloud,
   FileDiff,
@@ -16,6 +17,7 @@ import {
   Inbox,
   LayoutDashboard,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -33,6 +35,7 @@ import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
 import { useRepoStore } from '../store/repoStore'
 import { useGithubAuthStore } from '../store/githubAuthStore'
+import { usePullRequestStore } from '../store/pullRequestStore'
 import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import ConfirmDialog, { PromptDialog } from './ConfirmDialog'
 import Github from './icons/Github'
@@ -41,6 +44,8 @@ import { useT } from '../lib/i18n'
 import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
 import UpstreamSyncCard from './UpstreamSyncCard'
+import { LaneMark } from './RepoLane'
+import { isConflicted } from '../../../shared/git'
 
 function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
   if (!timestamp) return t.neverFetched
@@ -53,22 +58,14 @@ function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
 }
 
 const STATUS_TRIGGER =
-  'flex h-[46px] items-center gap-3 px-4 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
+  'flex h-[38px] items-center gap-2.5 px-3 text-left transition-[background-color,transform] duration-100 hover:bg-hover-overlay active:bg-primary-text/15 disabled:opacity-40'
 const CHEVRON = 'ml-1 shrink-0 text-tertiary-text transition-transform duration-200'
-// Portaled to document.body (see RepoCard/BranchCard) and positioned via
-// inline style rather than being an absolute descendant of the trigger —
-// the header row needs overflow-x-auto for narrow layouts, and per the CSS
-// overflow spec, setting only overflow-x forces the used value of
-// overflow-y to 'auto' as well (even when overflow-y is left at its default
-// 'visible'), turning the header into a clipped scroll container. An
-// absolutely-positioned menu nested inside it would get clipped/scrolled
-// along with it instead of floating freely below the toolbar.
 const MENU_PANEL =
-  'fixed z-30 min-w-[220px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
+  'fixed z-30 min-w-[224px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
 const ROW_ICON =
-  'rounded-sm p-1.5 text-tertiary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-90'
+  'rounded-sm p-1 text-tertiary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-90'
 const MENU_ITEM =
-  'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-body text-primary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:scale-[0.98] active:bg-primary-text/15'
+  'flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-body text-primary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:scale-[0.98] active:bg-primary-text/15'
 
 interface MenuPosition {
   top: number
@@ -95,10 +92,11 @@ function shortFolder(path: string): string {
   return parts.length > 2 ? `…${sep}${parts.slice(-2).join(sep)}` : shown
 }
 
-function RepoCard({ compact }: { compact: boolean }): JSX.Element {
+function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
   const repoPath = useRepoStore((s) => s.currentRepoPath)
   const recentRepos = useRepoStore((s) => s.recentRepos)
   const openRepository = useRepoStore((s) => s.openRepository)
+  const closeRepository = useRepoStore((s) => s.closeRepository)
   const leaveView = useRepoStore((s) => s.leaveView)
   const t = useT().topBar
   const [repoFilter, setRepoFilter] = useState('')
@@ -122,14 +120,18 @@ function RepoCard({ compact }: { compact: boolean }): JSX.Element {
   }
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className={rail ? 'relative min-w-0 flex-1' : 'relative shrink-0'} ref={ref}>
       <button
         ref={triggerRef}
         type="button"
-        className={`${STATUS_TRIGGER} ${compact ? 'max-w-[140px]' : ''}`}
+        className={
+          rail
+            ? 'flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left transition-colors duration-100 hover:bg-hover-overlay active:bg-primary-text/10'
+            : `${STATUS_TRIGGER} ${compact ? 'max-w-[140px]' : ''}`
+        }
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={compact ? t.currentRepoAria(name) : undefined}
+        aria-label={compact || rail ? t.currentRepoAria(name) : undefined}
         onClick={toggle}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && !open) {
@@ -138,21 +140,50 @@ function RepoCard({ compact }: { compact: boolean }): JSX.Element {
           }
         }}
       >
-        <FolderGit2 size={16} className="shrink-0 text-secondary-text" aria-hidden />
-        {compact ? (
-          <span title={name} className="truncate text-body font-medium text-primary-text">{name}</span>
+        {rail ? (
+          <>
+            <LaneMark size={22} />
+            <span title={name} className="min-w-0 flex-1 truncate text-body font-semibold text-primary-text">
+              {name}
+            </span>
+            <ChevronsUpDown size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          </>
         ) : (
-          <span className="flex flex-col gap-0.5 leading-tight">
-            <span className="text-label uppercase tracking-wide text-tertiary-text">{t.currentRepo}</span>
-            <span title={name} className="max-w-48 truncate text-body font-medium text-primary-text">{name}</span>
-          </span>
+          <>
+            <FolderGit2 size={15} className="shrink-0 text-secondary-text" aria-hidden />
+            {compact ? (
+              <span title={name} className="truncate text-body font-medium text-primary-text">{name}</span>
+            ) : (
+              <span className="flex flex-col gap-0.5 leading-tight">
+                <span className="text-label uppercase tracking-wide text-tertiary-text">{t.currentRepo}</span>
+                <span title={name} className="max-w-48 truncate text-body font-medium text-primary-text">{name}</span>
+              </span>
+            )}
+            <ChevronDown size={13} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
+          </>
         )}
-        <ChevronDown size={14} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open &&
         menuPos &&
         createPortal(
-          <div ref={menuRef} role="menu" style={{ top: menuPos.top, left: menuPos.left }} className={`${MENU_PANEL} max-w-[360px]`}>
+          <div ref={menuRef} role="menu" style={{ top: menuPos.top, left: menuPos.left }} className={`${MENU_PANEL} max-w-[340px]`}>
+            {rail && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`${MENU_ITEM} text-secondary-text`}
+                  onClick={() => {
+                    setOpen(false)
+                    leaveView(closeRepository)
+                  }}
+                >
+                  <ArrowLeft size={13} className="shrink-0" aria-hidden />
+                  <span>{t.backToRecents}</span>
+                </button>
+                <hr className="my-1 h-px border-0 bg-default-border" />
+              </>
+            )}
             {recentRepos.length > 8 && (
               <input
                 type="search"
@@ -160,7 +191,7 @@ function RepoCard({ compact }: { compact: boolean }): JSX.Element {
                 onChange={(e) => setRepoFilter(e.target.value)}
                 placeholder={t.filterReposPlaceholder}
                 aria-label={t.filterRepos}
-                className="field mb-1.5 w-full py-1.5"
+                className="field mb-1.5 w-full py-1"
               />
             )}
             {recentRepos
@@ -180,8 +211,8 @@ function RepoCard({ compact }: { compact: boolean }): JSX.Element {
                       if (!isCurrent) leaveView(() => void openRepository(repo.path))
                     }}
                   >
-                    <span className={`truncate ${isCurrent ? 'font-semibold' : ''} ${repo.missing ? 'opacity-50' : ''}`}>{repo.name}</span>
-                    {isCurrent && <Check size={14} className="ml-auto shrink-0 text-command-blue" aria-label={t.currentMarker} />}
+                    <span className={`truncate ${isCurrent ? 'font-semibold text-primary-text' : ''} ${repo.missing ? 'opacity-50' : ''}`}>{repo.name}</span>
+                    {isCurrent && <Check size={13} className="ml-auto shrink-0 text-primary-text" aria-label={t.currentMarker} />}
                   </button>
                 )
               })}
@@ -192,7 +223,7 @@ function RepoCard({ compact }: { compact: boolean }): JSX.Element {
   )
 }
 
-function BranchCard({ compact }: { compact: boolean }): JSX.Element {
+function BranchCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
   const branches = useRepoStore((s) => s.branches)
   const remoteBranches = useRepoStore((s) => s.remoteBranches)
   const status = useRepoStore((s) => s.status)
@@ -261,7 +292,128 @@ function BranchCard({ compact }: { compact: boolean }): JSX.Element {
   }
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className={rail ? 'relative flex min-h-0 flex-1 flex-col' : 'relative shrink-0'} ref={ref}>
+      {rail ? (
+        <>
+          <div className="mb-1 flex items-center justify-between gap-1 px-2">
+            <span className="flex items-center gap-1.5 text-caption font-medium text-tertiary-text">
+              {t.currentBranch}
+              <span className="text-meta tabular-nums text-tertiary-text/80">{branches.length}</span>
+            </span>
+            <span className="flex items-center gap-0.5">
+              <button
+                type="button"
+                className={ROW_ICON}
+                onClick={handleNewBranch}
+                disabled={isBusy}
+                title={t.newBranch}
+                aria-label={t.newBranch}
+              >
+                <Plus size={13} aria-hidden />
+              </button>
+              <button
+                ref={triggerRef}
+                type="button"
+                className={ROW_ICON}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label={t.currentBranchAria(currentBranch)}
+                title={t.filterBranches}
+                onClick={toggle}
+                disabled={isBusy}
+              >
+                <MoreHorizontal size={13} aria-hidden />
+              </button>
+            </span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+            <ul className="flex flex-col gap-0.5">
+              {branches.map((branch) => (
+                <li key={branch.name} className="group/branch flex items-center rounded-sm hover:bg-hover-overlay">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    title={
+                      branch.worktreePath
+                        ? branch.worktreeMissing
+                          ? t.worktreeGoneTitle(branch.name, displayFolder(branch.worktreePath))
+                          : t.openWorktreeTitle(branch.name, displayFolder(branch.worktreePath))
+                        : branch.name
+                    }
+                    onClick={() => {
+                      if (branch.isCurrent) return
+                      if (branch.worktreePath && !branch.worktreeMissing) void openWorktree(branch.worktreePath)
+                      else void switchBranch(branch.name)
+                    }}
+                    className={`flex h-7 min-w-0 flex-1 items-center gap-2 rounded-sm px-2 text-left text-caption transition-colors ${
+                      branch.isCurrent ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{branch.name}</span>
+                    {branch.isCurrent ? (
+                      <Check size={12} className="shrink-0 text-primary-text" aria-label={t.currentMarker} />
+                    ) : branch.worktreePath ? (
+                      <span
+                        className={`shrink-0 text-meta ${
+                          branch.worktreeMissing ? 'text-warning-amber' : 'text-command-blue'
+                        }`}
+                      >
+                        wt
+                      </span>
+                    ) : null}
+                  </button>
+                  <span className="hidden shrink-0 items-center pr-1 group-focus-within/branch:flex group-hover/branch:flex">
+                    <button
+                      type="button"
+                      className={ROW_ICON}
+                      title={t.renameBranchAria(branch.name)}
+                      aria-label={t.renameBranchAria(branch.name)}
+                      onClick={() => requestRename(branch.name)}
+                    >
+                      <Pencil size={11} aria-hidden />
+                    </button>
+                    {!branch.isCurrent && (
+                      <>
+                        <button
+                          type="button"
+                          className={ROW_ICON}
+                          title={t.mergeIntoCurrentAria(branch.name)}
+                          aria-label={t.mergeIntoCurrentAria(branch.name)}
+                          onClick={() => requestMerge(branch.name)}
+                        >
+                          <GitMerge size={11} aria-hidden />
+                        </button>
+                        {!branch.worktreePath && (
+                          <button
+                            type="button"
+                            className={`${ROW_ICON} hover:text-danger-red`}
+                            title={t.deleteBranchAria(branch.name)}
+                            aria-label={t.deleteBranchAria(branch.name)}
+                            onClick={() => requestDelete(branch.name)}
+                          >
+                            <Trash2 size={11} aria-hidden />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {remoteBranches.length > 0 && (
+              <button
+                type="button"
+                onClick={toggle}
+                disabled={isBusy}
+                className="mt-1 flex h-6 w-full items-center justify-between rounded-sm px-2 text-meta text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-secondary-text"
+              >
+                <span>{t.remotes}</span>
+                <span className="tabular-nums">{remoteBranches.length}</span>
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
       <button
         ref={triggerRef}
         type="button"
@@ -278,7 +430,7 @@ function BranchCard({ compact }: { compact: boolean }): JSX.Element {
         }}
         disabled={isBusy}
       >
-        <GitBranch size={16} className="shrink-0 text-secondary-text" aria-hidden />
+        <GitBranch size={15} className="shrink-0 text-secondary-text" aria-hidden />
         {compact ? (
           <span title={currentBranch} className="truncate text-body font-medium text-primary-text">
             {currentBranch}
@@ -291,8 +443,9 @@ function BranchCard({ compact }: { compact: boolean }): JSX.Element {
             </span>
           </span>
         )}
-        <ChevronDown size={14} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
+        <ChevronDown size={13} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
+      )}
       {open &&
         menuPos &&
         createPortal(
@@ -529,7 +682,7 @@ function BranchCard({ compact }: { compact: boolean }): JSX.Element {
   )
 }
 
-function SyncCard({ compact }: { compact: boolean }): JSX.Element {
+function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const isBusy = useRepoStore((s) => s.isBusy)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
@@ -624,6 +777,29 @@ function SyncCard({ compact }: { compact: boolean }): JSX.Element {
 
   if (isBusy) icon = <Loader2 size={16} className="animate-spin text-secondary-text" aria-hidden />
 
+  if (rail) {
+    return (
+      <>
+        {forcePushDialog}
+        <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
+        <button
+          type="button"
+          className="nl-sync-card flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left disabled:opacity-40"
+          data-tone={tone}
+          onClick={() => void onActivate()}
+          disabled={isBusy}
+          title={`${label} — ${subtitle}`}
+        >
+          <span className="flex w-full items-center justify-between gap-2 text-meta text-tertiary-text">
+            <span className="truncate">{subtitle}</span>
+            <span className="shrink-0">{icon}</span>
+          </span>
+          <span className="w-full truncate text-caption font-semibold text-primary-text">{label}</span>
+        </button>
+      </>
+    )
+  }
+
   if (compact) {
     return (
       <>
@@ -631,7 +807,7 @@ function SyncCard({ compact }: { compact: boolean }): JSX.Element {
       <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
       <button
         type="button"
-        className="flex h-[46px] w-[46px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+        className="flex h-[38px] w-[38px] items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
         onClick={() => void onActivate()}
         disabled={isBusy}
         title={`${label} — ${subtitle}`}
@@ -658,7 +834,7 @@ function SyncCard({ compact }: { compact: boolean }): JSX.Element {
   )
 }
 
-function GithubUserCard({ compact }: { compact: boolean }): JSX.Element | null {
+function GithubUserCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element | null {
   const user = useGithubAuthStore((s) => s.user)
   const loadCurrentUser = useGithubAuthStore((s) => s.loadCurrentUser)
   const t = useT().topBar
@@ -671,19 +847,31 @@ function GithubUserCard({ compact }: { compact: boolean }): JSX.Element | null {
 
   const displayName = user.name?.trim() || user.login
 
-  // The photo leads: framed by a blue→green ring (the app's interaction and
-  // "connected" colors) that turns half a lap on hover. The panel-colored
-  // border between ring and photo keeps the two from bleeding together.
+  if (rail) {
+    return (
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1 py-1 text-left transition-colors hover:bg-hover-overlay"
+        onClick={() => openSettings('general')}
+        title={t.githubAccountTitle(displayName, user.login)}
+        aria-label={t.githubAccountAria(displayName)}
+      >
+        <img
+          src={user.avatarUrl}
+          alt=""
+          className="size-6 shrink-0 rounded-full border border-default-border bg-coal-raised object-cover"
+        />
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text">{displayName}</span>
+      </button>
+    )
+  }
+
   const avatar = (
-    <span className="relative z-10 size-11 shrink-0">
-      <span
-        className="absolute inset-0 rounded-full bg-[conic-gradient(from_200deg,var(--color-command-blue),var(--color-success-green),var(--color-command-blue))] opacity-80 transition-[transform,opacity] duration-700 ease-out group-hover/account:opacity-100 motion-safe:group-hover/account:rotate-180"
-        aria-hidden
-      />
+    <span className="relative z-10 size-8 shrink-0">
       <img
         src={user.avatarUrl}
         alt=""
-        className="absolute inset-[2px] size-10 rounded-full border-2 border-obsidian-panel bg-coal-raised object-cover"
+        className="size-8 rounded-full border border-default-border bg-coal-raised object-cover"
       />
     </span>
   )
@@ -692,7 +880,7 @@ function GithubUserCard({ compact }: { compact: boolean }): JSX.Element | null {
     return (
       <button
         type="button"
-        className="group/account flex h-[46px] shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-95"
+        className="group/account flex h-[38px] shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-95"
         onClick={() => openSettings('general')}
         title={t.githubAccountTitle(displayName, user.login)}
         aria-label={t.githubAccountAria(displayName)}
@@ -705,21 +893,13 @@ function GithubUserCard({ compact }: { compact: boolean }): JSX.Element | null {
   return (
     <button
       type="button"
-      className="group/account flex h-[46px] shrink-0 items-center text-left transition-transform duration-100 active:scale-[0.98]"
+      className="group/account flex h-[38px] shrink-0 items-center gap-2 rounded-pill border border-default-border bg-coal-raised/70 pl-1 pr-3 text-left transition-colors hover:bg-hover-overlay active:scale-[0.98]"
       onClick={() => openSettings('general')}
       title={t.githubAccountTitle(displayName, user.login)}
       aria-label={t.githubAccountAria(displayName)}
     >
       {avatar}
-      {/* A name tag that starts from under the photo, so the photo seems to
-          sit on its end — one piece, not a picture beside a box. */}
-      <span className="-ml-[22px] flex h-9 min-w-0 flex-col justify-center gap-px rounded-r-pill border border-default-border/70 bg-coal-raised/60 pl-[30px] pr-4 leading-tight transition-[background-color,border-color] duration-200 group-hover/account:border-command-blue/40 group-hover/account:bg-hover-overlay">
-        <span className="max-w-40 truncate text-body font-semibold text-primary-text">{displayName}</span>
-        <span className="flex min-w-0 items-center gap-1 text-label font-normal text-tertiary-text transition-colors duration-200 group-hover/account:text-secondary-text">
-          <Github size={10} className="shrink-0" />
-          <span className="max-w-36 truncate">{user.login}</span>
-        </span>
-      </span>
+      <span className="max-w-32 truncate text-caption font-medium text-primary-text">{displayName}</span>
     </button>
   )
 }
@@ -738,13 +918,13 @@ function UpdateIconButton({ iconBtn }: { iconBtn: (active: boolean) => string })
   return (
     <button
       type="button"
-      className={`relative ${ready ? 'flex h-[42px] w-[42px] items-center justify-center rounded-md border border-command-blue bg-command-blue-soft text-command-blue transition-transform duration-100 active:scale-95' : iconBtn(false)} shrink-0`}
+      className={`relative ${ready ? 'flex size-7 items-center justify-center rounded-sm border border-warning-amber/50 bg-warning-amber-soft text-warning-amber transition-transform duration-100 active:scale-95' : iconBtn(false)} shrink-0`}
       onClick={() => setView('about')}
       title={label}
       aria-label={label}
     >
-      <DownloadCloud size={16} className={status.state === 'downloading' ? 'animate-pulse' : undefined} />
-      {ready && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-command-blue" aria-hidden />}
+      <DownloadCloud size={14} className={status.state === 'downloading' ? 'animate-pulse' : undefined} />
+      {ready && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-warning-amber" aria-hidden />}
     </button>
   )
 }
@@ -840,45 +1020,156 @@ function TopBar(): JSX.Element {
   const setView = useRepoStore((s) => s.setView)
   const closeRepository = useRepoStore((s) => s.closeRepository)
   const leaveView = useRepoStore((s) => s.leaveView)
+  const status = useRepoStore((s) => s.status)
+  const stashCount = useRepoStore((s) => s.stashes.length)
+  const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
   const t = useT().topBar
   const messagesLabel = useT().inbox.title
   const pendingMessages = useInboxStore(pendingMessageCount)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
 
-  const tabs: { id: typeof view; label: string; icon: typeof Inbox; count?: number }[] = [
-    { id: 'changes' as const, label: t.tabs.changes, icon: FileDiff },
-    { id: 'history' as const, label: t.tabs.history, icon: Clock },
-    { id: 'stash' as const, label: t.tabs.stash, icon: Archive },
-    { id: 'pullRequests' as const, label: t.tabs.pullRequests, icon: GitPullRequest },
-    { id: 'actions' as const, label: t.tabs.actions, icon: Workflow },
-    { id: 'collaborators' as const, label: t.tabs.collaborators, icon: Users },
-    { id: 'dashboard' as const, label: t.tabs.dashboard, icon: LayoutDashboard },
-    { id: 'messages' as const, label: messagesLabel, icon: Inbox, count: pendingMessages },
-    { id: 'settings' as const, label: t.tabs.settings, icon: Settings2 }
+  const changeEntries = status?.entries ?? []
+  const changeCount = changeEntries.length
+  const hasConflicts = changeEntries.some(isConflicted)
+
+  const railTabs: { id: typeof view; label: string; icon: typeof Inbox; count?: number; attention?: boolean }[] = [
+    { id: 'changes', label: t.tabs.changes, icon: FileDiff, count: changeCount, attention: hasConflicts },
+    { id: 'history', label: t.tabs.history, icon: Clock },
+    { id: 'stash', label: t.tabs.stash, icon: Archive, count: stashCount },
+    { id: 'pullRequests', label: t.tabs.pullRequests, icon: GitPullRequest, count: openPrCount },
+    { id: 'actions', label: t.tabs.actions, icon: Workflow },
+    { id: 'collaborators', label: t.tabs.collaborators, icon: Users },
+    { id: 'dashboard', label: t.tabs.dashboard, icon: LayoutDashboard },
+    { id: 'messages', label: messagesLabel, icon: Inbox, count: pendingMessages, attention: pendingMessages > 0 }
   ]
+
+  const narrowTabs = [...railTabs, { id: 'settings' as const, label: t.tabs.settings, icon: Settings2 }]
 
   const iconBtn = (active: boolean): string =>
     active
-      ? 'flex h-[42px] w-[42px] items-center justify-center rounded-md border border-command-blue bg-command-blue-soft text-command-blue transition-transform duration-100 active:scale-95'
-      : 'flex h-[42px] w-[42px] items-center justify-center rounded-md border border-default-border bg-coal-raised text-secondary-text shadow-[var(--shadow-raised)] transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
+      ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-95'
+      : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
+
+  if (!narrow) {
+    return (
+      <>
+        <aside
+          className="nl-sidebar flex h-full w-[224px] shrink-0 flex-col border-r border-default-border select-none"
+          aria-label={t.repoViews}
+        >
+          {/* Top repo switcher — Northline brand/workspace selector */}
+          <header className="flex items-center gap-1 px-2 pt-2.5 pb-2" aria-label={t.repoBranchSync}>
+            <RepoCard compact={false} rail />
+          </header>
+
+          {/* Primary navigation items with live counts */}
+          <nav className="flex flex-col gap-0.5 px-2 pb-2.5" aria-label={t.repoViews}>
+            {railTabs.map((tab, index) => {
+              const Icon = tab.icon
+              const active = view === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setView(tab.id)}
+                  onKeyDown={(event) => {
+                    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+                    const last = railTabs.length - 1
+                    const destinations: Record<string, number> = {
+                      ArrowUp: index === 0 ? last : index - 1,
+                      ArrowDown: index === last ? 0 : index + 1,
+                      Home: 0,
+                      End: last
+                    }
+                    const next = destinations[event.key]
+                    if (typeof next !== 'number') return
+                    event.preventDefault()
+                    event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
+                  }}
+                  title={tab.label}
+                  aria-label={tab.count ? `${tab.label} (${tab.count})` : tab.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={`nl-nav-item ${active ? 'is-active' : ''}`}
+                >
+                  <Icon size={14} className={active ? 'shrink-0 text-primary-text' : 'shrink-0 text-tertiary-text'} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                  {Boolean(tab.count) && (
+                    <span
+                      className={`inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] px-1 text-meta font-semibold tabular-nums ${
+                        tab.attention
+                          ? 'bg-warning-amber-soft text-warning-amber'
+                          : active
+                            ? 'bg-primary-text/12 text-primary-text'
+                            : 'bg-hover-overlay text-secondary-text'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+
+          {/* Live branch list — mirrors Northline's Rotations list */}
+          <section className="flex min-h-0 flex-1 flex-col border-t border-default-border px-2 pt-2.5 pb-2">
+            <BranchCard compact={false} rail />
+          </section>
+
+          {/* Pinned bottom sync status card — mirrors Northline's "Your next shift" */}
+          <div className="px-2.5 pb-2">
+            <SyncCard compact={false} rail />
+            <UpstreamSyncCard compact={false} variant="rail" />
+          </div>
+
+          {/* Account + back + settings footer — mirrors Northline's bottom bar */}
+          <footer className="flex items-center gap-1 border-t border-default-border px-2 py-2">
+            <GithubUserCard compact={false} rail />
+            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                className={iconBtn(false)}
+                onClick={() => leaveView(closeRepository)}
+                title={t.backToRecents}
+                aria-label={t.backToRecents}
+              >
+                <ArrowLeft size={14} aria-hidden />
+              </button>
+              <UpdateIconButton iconBtn={iconBtn} />
+              <button
+                type="button"
+                className={iconBtn(view === 'settings')}
+                onClick={() => setView('settings')}
+                title={t.tabs.settings}
+                aria-label={t.tabs.settings}
+                aria-current={view === 'settings' ? 'page' : undefined}
+              >
+                <Settings2 size={14} aria-hidden />
+              </button>
+            </div>
+          </footer>
+        </aside>
+        <SwitchBlockedDialog />
+        <WorktreeBlockedDialog />
+      </>
+    )
+  }
 
   return (
     <>
-      <header className="flex items-center gap-2 overflow-x-auto bg-obsidian-panel px-3 pb-1.5 pt-2">
-        {/* Back, repo, branch and sync read as one cluster — the path from
-            "which project" to "what state it is in" — instead of loose tiles. */}
+      <header className="flex items-center gap-2 overflow-x-auto border-b border-default-border bg-obsidian-panel px-2.5 py-1.5">
         <div
-          className="flex h-[46px] shrink-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)]"
+          className="flex h-[38px] shrink-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)]"
           aria-label={t.repoBranchSync}
         >
           <button
             type="button"
-            className="flex w-[46px] shrink-0 items-center justify-center text-secondary-text transition-[background-color,color] duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/15 [&>svg]:transition-transform [&>svg]:duration-200 hover:[&>svg]:-translate-x-0.5"
+            className="flex w-[38px] shrink-0 items-center justify-center text-secondary-text transition-[background-color,color] duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/15"
             onClick={() => leaveView(closeRepository)}
             title={t.backToRecents}
             aria-label={t.backToRecents}
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={15} />
           </button>
           <span className="w-px self-stretch bg-default-border" aria-hidden />
           <RepoCard compact={narrow} />
@@ -888,16 +1179,16 @@ function TopBar(): JSX.Element {
           <SyncCard compact={narrow} />
           <UpstreamSyncCard compact={narrow} />
         </div>
-        <span className="min-w-2 flex-1" />
+        <span className="min-w-1 flex-1" />
         <GithubUserCard compact={narrow} />
         <UpdateIconButton iconBtn={iconBtn} />
       </header>
 
       <nav
-        className="repo-tabs flex gap-1 overflow-x-auto border-b border-default-border bg-obsidian-panel px-3"
+        className="repo-tabs flex gap-0.5 overflow-x-auto border-b border-default-border bg-obsidian-panel px-2"
         aria-label={t.repoViews}
       >
-        {tabs.map((tab, index) => {
+        {narrowTabs.map((tab, index) => {
           const Icon = tab.icon
           const active = view === tab.id
           return (
@@ -907,7 +1198,7 @@ function TopBar(): JSX.Element {
               onClick={() => setView(tab.id)}
               onKeyDown={(event) => {
                 if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-                const last = tabs.length - 1
+                const last = narrowTabs.length - 1
                 const destinations: Record<string, number> = {
                   ArrowLeft: index === 0 ? last : index - 1,
                   ArrowRight: index === last ? 0 : index + 1,
@@ -924,12 +1215,11 @@ function TopBar(): JSX.Element {
               aria-current={active ? 'page' : undefined}
               className={
                 active
-                  ? `tab-indicator flex shrink-0 items-center gap-1.5 ${narrow ? 'px-2.5' : 'px-3'} py-2.5 text-body font-medium text-primary-text [&>svg]:text-command-blue`
-                  : `tab-indicator group/tab flex shrink-0 items-center gap-1.5 ${narrow ? 'px-2.5' : 'px-3'} py-2.5 text-body text-secondary-text transition-colors duration-150 hover:text-primary-text`
+                  ? 'tab-indicator flex shrink-0 items-center gap-1 px-2.5 py-2 text-caption font-medium text-primary-text'
+                  : 'tab-indicator group/tab flex shrink-0 items-center gap-1 px-2.5 py-2 text-caption text-secondary-text transition-colors duration-150 hover:text-primary-text'
               }
             >
               <Icon size={14} aria-hidden />
-              {!narrow && tab.label}
               {Boolean(tab.count) && <span className="count-badge is-attention">{tab.count}</span>}
             </button>
           )

@@ -64,19 +64,19 @@ type VirtualRow =
   | { key: string; type: 'file'; kind: 'staged' | 'unstaged'; entry: StatusEntry; flatIdx: number }
   | { key: string; type: 'empty-unstaged' }
 
-const FILE_ROW_ESTIMATE = 36
-const SECTION_HEADER_ESTIMATE = 40
-const EMPTY_ROW_ESTIMATE = 32
+const FILE_ROW_ESTIMATE = 28
+const SECTION_HEADER_ESTIMATE = 30
+const EMPTY_ROW_ESTIMATE = 26
 
 /** Above this many filtered files, eager DOM rows start to jank on scroll. */
 const VIRTUALIZE_FILE_THRESHOLD = 60
 
-const MIN_SIDEBAR_WIDTH = 240
-const MAX_SIDEBAR_WIDTH = 640
-const DEFAULT_SIDEBAR_WIDTH = 340
-const MIN_COMMIT_PANEL_HEIGHT = 160
-const MAX_COMMIT_PANEL_HEIGHT = 520
-const DEFAULT_COMMIT_PANEL_HEIGHT = 280
+const MIN_SIDEBAR_WIDTH = 230
+const MAX_SIDEBAR_WIDTH = 620
+const DEFAULT_SIDEBAR_WIDTH = 316
+const MIN_COMMIT_PANEL_HEIGHT = 136
+const MAX_COMMIT_PANEL_HEIGHT = 480
+const DEFAULT_COMMIT_PANEL_HEIGHT = 228
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
 // The shortcuts accept Ctrl or Cmd (ctrlKey || metaKey); the help shows the one this keyboard has.
@@ -218,7 +218,7 @@ function UnstagedSectionHeader({
   const busy = bulkAction !== null
   const t = useT().changes
   return (
-    <div role="row" aria-label={t.unstagedRow(count)} className="mt-2 px-3 py-2">
+    <div role="row" aria-label={t.unstagedRow(count)} className="mt-1 px-2.5 py-1.5">
       <div role="gridcell" className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="files-section-title is-unstaged">
           {t.unstaged} <span className="count-badge">{count}</span>
@@ -233,7 +233,7 @@ function UnstagedSectionHeader({
             aria-label={t.discardAllAria}
             className="section-action is-danger"
           >
-            {bulkAction === 'discard' && <Loader2 size={12} className="animate-spin" aria-hidden />}
+            {bulkAction === 'discard' && <Loader2 size={11} className="animate-spin" aria-hidden />}
             {bulkAction === 'discard' ? t.discarding : t.discardAll}
           </button>
           <button
@@ -242,7 +242,7 @@ function UnstagedSectionHeader({
             disabled={count === 0 || busy}
             className="section-action is-primary"
           >
-            {bulkAction === 'stage' && <Loader2 size={12} className="animate-spin" aria-hidden />}
+            {bulkAction === 'stage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
             {bulkAction === 'stage' ? t.staging : t.stageAll}
           </button>
         </span>
@@ -318,9 +318,9 @@ function FileRow({
       aria-label={staged ? t.fileRowStaged(entry.path) : t.fileRowUnstaged(entry.path)}
       aria-selected={selected}
       onContextMenu={onContextMenu}
-      className={`list-row file-row group py-1.5 pr-1.5 ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
+      className={`list-row file-row group py-1 pr-1 ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
     >
-      <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
         <input
           type="checkbox"
           checked={staged}
@@ -329,14 +329,14 @@ function FileRow({
           onClick={(e) => e.stopPropagation()}
           className="file-check"
         />
-        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           <StatusBadge code={statusCode(entry, staged)} />
           <span id={labelId} className="sr-only">
             {entry.path}
           </span>
           <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={entry.path} aria-hidden>
             <span className="max-w-full shrink-0 truncate text-body text-primary-text">{name}</span>
-            {dir && <span className="min-w-0 truncate text-caption text-tertiary-text">{dir}</span>}
+            {dir && <span className="min-w-0 truncate text-meta text-tertiary-text">{dir}</span>}
           </span>
         </button>
         {stat && <LineStat stat={stat} />}
@@ -346,9 +346,9 @@ function FileRow({
             title={t.discard}
             aria-label={t.discardFileAria(entry.path)}
             onClick={onDiscard}
-            className="shrink-0 rounded-sm p-1.5 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-danger-red focus-visible:opacity-100 active:scale-95"
+            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-danger-red focus-visible:opacity-100 active:scale-95"
           >
-            <RotateCcw size={13} aria-hidden />
+            <RotateCcw size={12} aria-hidden />
           </button>
         )}
       </div>
@@ -379,21 +379,33 @@ function ChangeMeter({
   ].filter((g) => g.count > 0)
   const total = Math.max(1, entries.length)
   return (
-    <div className="change-meter shrink-0 px-3 pt-3">
+    <div className="change-meter shrink-0 border-b border-default-border px-2.5 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-body font-semibold text-primary-text">{t.filesChanged(entries.length)}</span>
+        <span className="flex items-baseline gap-2 truncate">
+          <span className="text-metric font-semibold tabular-nums text-primary-text">{entries.length}</span>
+          <span className="truncate text-caption text-secondary-text">{t.filesChanged(entries.length)}</span>
+        </span>
         {lines && (lines.additions > 0 || lines.deletions > 0) && (
-          <span className="shrink-0 text-caption font-medium tabular-nums" aria-label={t.linesAria(lines.additions, lines.deletions)}>
+          <span className="shrink-0 font-mono text-meta font-medium tabular-nums" aria-label={t.linesAria(lines.additions, lines.deletions)}>
             <span className="text-diff-add-ink">+{lines.additions}</span> <span className="text-danger-red">−{lines.deletions}</span>
           </span>
         )}
       </div>
-      <div className="mt-2 flex h-1.5 gap-[2px] overflow-hidden rounded-full" aria-hidden>
+      <div className="mt-1.5 flex h-1 gap-[2px] overflow-hidden rounded-full bg-hover-overlay" aria-hidden>
         {groups.map((g) => (
           <span key={g.key} className={`change-meter-seg is-${g.key === '!' ? 'X' : g.key}`} style={{ flexGrow: g.count / total }} title={`${g.key === '!' ? t.conflicts : (t.statusLabel[g.key] ?? g.key)}: ${g.count}`} />
         ))}
       </div>
-      <p className="mt-1.5 text-caption text-tertiary-text">{t.stagedShort(stagedCount)}</p>
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-meta text-tertiary-text">
+        <span>{t.stagedShort(stagedCount)}</span>
+        <span className="flex items-center gap-1.5 font-mono tabular-nums">
+          {groups.map((g) => (
+            <span key={g.key} title={g.key === '!' ? t.conflicts : (t.statusLabel[g.key] ?? g.key)}>
+              {g.key}:{g.count}
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   )
 }
@@ -1187,10 +1199,10 @@ function ChangesView(): JSX.Element {
         )}
 
         {conflicted.length > 0 && (
-          <section className="border-b border-warning-amber/20 bg-warning-amber-soft p-3">
-            <h2 className="mb-2 flex items-center gap-1.5 text-label uppercase tracking-wide text-warning-amber">
-              <AlertTriangle size={13} aria-hidden /> {t.conflicts}
-              <span className="count-badge bg-warning-amber/20 text-warning-amber">{conflicted.length}</span>
+          <section className="nl-stripe-amber border-b p-2.5">
+            <h2 className="mb-1.5 flex items-center gap-1.5 text-label uppercase tracking-wide text-warning-amber">
+              <AlertTriangle size={12} aria-hidden /> {t.conflicts}
+              <span className="count-badge bg-warning-amber/25 text-warning-amber">{conflicted.length}</span>
             </h2>
             {!sequenceOperation && <p className="mb-2 text-caption text-secondary-text">{t.conflictsHint}</p>}
             <ul className="flex flex-col gap-0.5">
@@ -1271,17 +1283,17 @@ function ChangesView(): JSX.Element {
 
         {totalCount > 0 && <ChangeMeter entries={meterEntries} stagedCount={staged.length} lines={meterLines} />}
 
-        <div className="p-3 pb-1">
-          <div className="flex items-center gap-2">
-            <label className="field flex h-[34px] min-w-0 flex-1 items-center gap-2 py-0">
-              <Search size={14} className="shrink-0 text-tertiary-text" aria-hidden />
+        <div className="px-2.5 pt-2 pb-1">
+          <div className="flex items-center gap-1.5">
+            <label className="field flex h-[28px] min-w-0 flex-1 items-center gap-1.5 py-0">
+              <Search size={13} className="shrink-0 text-tertiary-text" aria-hidden />
               <input
                 type="text"
                 placeholder={t.filterFiles}
                 aria-label={t.filterFiles}
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-body text-primary-text outline-none placeholder:text-tertiary-text"
+                className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
               />
             </label>
             <SectionHint align="right">
@@ -1348,7 +1360,7 @@ function ChangesView(): JSX.Element {
                       style={{ transform: `translateY(${vRow.start}px)` }}
                     >
                       {row.type === 'staged-header' ? (
-                        <div role="row" aria-label={t.stagedRow(row.count)} className="px-3 py-2">
+                        <div role="row" aria-label={t.stagedRow(row.count)} className="px-2.5 py-1.5">
                           <div role="gridcell" className="flex items-center justify-between">
                             <span className="files-section-title is-staged">
                               {t.staged} <span className="count-badge">{row.count}</span>
@@ -1360,7 +1372,7 @@ function ChangesView(): JSX.Element {
                               disabled={row.count === 0 || bulkAction !== null}
                               className="section-action is-primary"
                             >
-                              {bulkAction === 'unstage' && <Loader2 size={12} className="animate-spin" aria-hidden />}
+                              {bulkAction === 'unstage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
                               {bulkAction === 'unstage' ? t.unstaging : t.unstageAll}
                             </button>
                           </div>
@@ -1403,7 +1415,7 @@ function ChangesView(): JSX.Element {
               </div>
             ) : (
               <>
-            <div role="row" aria-label={t.stagedRow(filteredStaged.length)} className="px-3 py-2">
+            <div role="row" aria-label={t.stagedRow(filteredStaged.length)} className="px-2.5 py-1.5">
               <div role="gridcell" className="flex items-center justify-between">
                 <span className="files-section-title is-staged">
                   {t.staged} <span className="count-badge">{filteredStaged.length}</span>
@@ -1415,7 +1427,7 @@ function ChangesView(): JSX.Element {
                   disabled={filteredStaged.length === 0 || bulkAction !== null}
                   className="section-action is-primary"
                 >
-                  {bulkAction === 'unstage' && <Loader2 size={12} className="animate-spin" aria-hidden />}
+                  {bulkAction === 'unstage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
                   {bulkAction === 'unstage' ? t.unstaging : t.unstageAll}
                 </button>
               </div>
@@ -1498,7 +1510,7 @@ function ChangesView(): JSX.Element {
 
         <div
           ref={setCommitPanelNode}
-          className="flex shrink-0 flex-col gap-2 overflow-y-auto border-t border-default-border bg-obsidian-panel p-3"
+          className="flex shrink-0 flex-col gap-1.5 overflow-y-auto border-t border-default-border bg-obsidian-panel p-2.5"
           // A floor, not a fixed height: when the summary wraps or the hint
           // shows, the panel grows (the file list above gives way) instead of
           // scrolling the commit button off its bottom edge.
@@ -1700,11 +1712,11 @@ function ChangesView(): JSX.Element {
           </button>
         )}
         {selectedFile && diffText && !(selectedFile.conflicted && conflictContent !== null) && (
-          <div className="diff-file-head flex shrink-0 items-center gap-2.5 border-b border-default-border px-4 py-2.5">
+          <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
             {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}
             <span className="flex min-w-0 flex-1 items-baseline gap-2" title={selectedFile.path}>
               <span className="max-w-full shrink-0 truncate text-body font-semibold text-primary-text">{splitPath(selectedFile.path).name}</span>
-              <span className="min-w-0 truncate text-caption text-tertiary-text">{splitPath(selectedFile.path).dir}</span>
+              <span className="min-w-0 truncate text-meta text-tertiary-text">{splitPath(selectedFile.path).dir}</span>
             </span>
             {selectedStat && <LineStat stat={selectedStat} />}
             <button
@@ -1713,9 +1725,9 @@ function ChangesView(): JSX.Element {
               disabled={!aiConfigured || aiBusy}
               title={aiConfigured ? ui.explainDiff : aiNotConfigured}
               aria-label={aiConfigured ? ui.explainDiffAria(selectedFile.path) : aiNotConfigured}
-              className="btn-secondary h-7 shrink-0 gap-1.5 px-2 text-caption disabled:opacity-40"
+              className="btn-secondary h-6 shrink-0 gap-1 px-2 text-meta disabled:opacity-40"
             >
-              <Sparkles size={13} aria-hidden />
+              <Sparkles size={12} aria-hidden />
               {ui.explainDiff}
             </button>
           </div>

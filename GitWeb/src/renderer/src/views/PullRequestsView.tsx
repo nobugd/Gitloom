@@ -64,22 +64,22 @@ function mergeMethodOptions(t: PrMessages): { value: MergeMethod; label: string 
   return MERGE_METHODS.map((value) => ({ value, label: t.mergeMethod[value] }))
 }
 
-const MIN_LIST_WIDTH = 240
-const MAX_LIST_WIDTH = 640
-const DEFAULT_LIST_WIDTH = 360
+const MIN_LIST_WIDTH = 224
+const MAX_LIST_WIDTH = 600
+const DEFAULT_LIST_WIDTH = 324
 
-const MIN_FILES_WIDTH = 180
-const MAX_FILES_WIDTH = 560
-const DEFAULT_FILES_WIDTH = 280
+const MIN_FILES_WIDTH = 172
+const MAX_FILES_WIDTH = 520
+const DEFAULT_FILES_WIDTH = 252
 
-const MIN_COMMENTS_HEIGHT = 120
-const MAX_COMMENTS_HEIGHT = 520
-const DEFAULT_COMMENTS_HEIGHT = 196
+const MIN_COMMENTS_HEIGHT = 110
+const MAX_COMMENTS_HEIGHT = 480
+const DEFAULT_COMMENTS_HEIGHT = 172
 
-const MIN_HEADER_HEIGHT = 120
-const MAX_HEADER_HEIGHT = 480
+const MIN_HEADER_HEIGHT = 110
+const MAX_HEADER_HEIGHT = 440
 
-const PR_PAGE_SIZE = 10
+const PR_PAGE_SIZE = 16
 
 function MergeMethodHint({ method }: { method: MergeMethod }): JSX.Element {
   const t = useT().pullRequests

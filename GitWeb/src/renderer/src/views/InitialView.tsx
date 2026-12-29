@@ -546,11 +546,11 @@ function InitialView(): JSX.Element {
           if ((e.target as HTMLElement).closest('button, input, a, [role="menu"]')) return
           if (!isBusy && !repo.missing) openRepository(repo.path)
         }}
-        style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
-        className={`workbench-row workbench-row-enter group flex ${repo.missing ? 'cursor-grab' : 'cursor-pointer'} items-center gap-1 py-1.5 pl-2 pr-1.5 ${repo.missing ? 'opacity-60' : ''}`}
+        style={{ animationDelay: `${Math.min(index, 12) * 20}ms` }}
+        className={`workbench-row workbench-row-enter group flex ${repo.missing ? 'cursor-grab' : 'cursor-pointer'} items-center gap-1 py-1 pl-2 pr-1.5 ${repo.missing ? 'opacity-60' : ''}`}
       >
         {showSelection && (
-          <span className="flex w-6 shrink-0 items-center justify-start">
+          <span className="flex w-5 shrink-0 items-center justify-start">
             {selectable && (
               <input
                 type="checkbox"
@@ -566,43 +566,43 @@ function InitialView(): JSX.Element {
         <button
           onClick={() => openRepository(repo.path)}
           disabled={isBusy || repo.missing}
-          className="flex min-w-0 flex-1 items-center gap-4 rounded-sm py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border active:scale-[0.995]"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-sm py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border active:scale-[0.995]"
         >
           <RepoLane check={check} missing={repo.missing} title={laneTitle} />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-body font-semibold text-primary-text">{repo.name}</span>
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-body font-medium text-primary-text">{repo.name}</span>
               {check?.branch && (
-                <span className="inline-flex min-w-0 shrink items-center gap-1 rounded-pill border border-default-border bg-coal-raised px-1.5 py-px font-mono text-meta leading-4 text-secondary-text">
-                  <GitBranch size={10} className="shrink-0" aria-hidden />
+                <span className="inline-flex min-w-0 shrink items-center gap-1 rounded-pill border border-default-border bg-coal-raised/80 px-1.5 py-px font-mono text-meta leading-3.5 text-secondary-text">
+                  <GitBranch size={9.5} className="shrink-0" aria-hidden />
                   <span className="truncate">{check.branch}</span>
                 </span>
               )}
+              <span className="hidden min-w-0 truncate text-meta text-tertiary-text/80 xl:inline" title={repo.path}>
+                {repo.path}
+              </span>
             </span>
-            <span className="truncate text-caption text-tertiary-text" title={repo.path}>
+            <span className="truncate text-meta text-tertiary-text xl:hidden" title={repo.path}>
               {repo.path}
             </span>
             {repo.missing && (
-              <span className="flex items-center gap-1 text-caption text-attention-orange">
-                <AlertTriangle size={12} aria-hidden />
+              <span className="flex items-center gap-1 text-meta text-attention-orange">
+                <AlertTriangle size={11} aria-hidden />
                 {t.folderNotFound}
               </span>
             )}
             {result && (
-              <span className={`text-caption ${outcomeClass(result.outcome)}`}>
+              <span className={`text-meta ${outcomeClass(result.outcome)}`}>
                 {t.outcome[result.outcome]}: {result.message}
               </span>
             )}
           </span>
         </button>
 
-        {/* State, said in numbers: the lane draws it, these count it. A healthy
-            repo has nothing to count, so the column tells what last happened
-            in it instead — the one thing that tells two green rows apart. */}
         {!repo.missing && (
-          <span className="hidden w-[280px] shrink-0 flex-col justify-center gap-0.5 overflow-hidden md:flex">
+          <span className="hidden w-[290px] shrink-0 items-center justify-end gap-2 overflow-hidden md:flex">
             {chips.length > 0 ? (
-              <span className="flex items-center gap-1">
+              <span className="flex shrink-0 items-center gap-1">
                 {chips.map((chip) => (
                   <span
                     key={chip.title}
@@ -610,7 +610,7 @@ function InitialView(): JSX.Element {
                     title={chip.title}
                     aria-label={chip.title}
                   >
-                    <chip.icon size={11} aria-hidden />
+                    <chip.icon size={10.5} aria-hidden />
                     {chip.value}
                   </span>
                 ))}
@@ -624,7 +624,7 @@ function InitialView(): JSX.Element {
               </span>
             ) : (
               <span className="flex min-w-0 items-center gap-1.5" title={lastCommit.subject}>
-                <GitCommitHorizontal size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                <GitCommitHorizontal size={12} className="shrink-0 text-tertiary-text" aria-hidden />
                 <span className="truncate text-caption leading-4 text-secondary-text">{lastCommit.subject}</span>
               </span>
             )}
@@ -632,7 +632,7 @@ function InitialView(): JSX.Element {
               <time
                 dateTime={lastCommit.date}
                 title={new Date(lastCommit.date).toLocaleString(locale)}
-                className={`truncate text-meta leading-4 tabular-nums text-tertiary-text ${chips.length > 0 || check?.state === 'failed' ? '' : 'pl-[19px]'}`}
+                className="shrink-0 text-meta leading-4 tabular-nums text-tertiary-text"
               >
                 {relativeTime(locale, lastCommit.date)}
               </time>
@@ -713,7 +713,7 @@ function InitialView(): JSX.Element {
     setCreateOpen(true)
   }
 
-  const recentlyOpened = recentRepos.filter((r) => !r.missing).slice(0, 3)
+  const recentlyOpened = recentRepos.filter((r) => !r.missing).slice(0, 5)
   const pulsePoints = recentRepos.flatMap((r) => {
     const last = r.missing ? null : recentRepoChecks[r.path]?.lastCommit
     return last ? [{ name: r.name, date: last.date }] : []
@@ -741,35 +741,34 @@ function InitialView(): JSX.Element {
   )
 
   return (
-    <main className="flex h-screen w-full flex-col overflow-hidden bg-midnight-base lg:flex-row">
-      {/* The bench: who you are, and the three ways in. Stays put while the
-          repository list scrolls beside it. */}
-      <aside className="flex shrink-0 flex-col border-b border-default-border bg-obsidian-panel lg:h-full lg:w-[340px] lg:border-b-0 lg:border-r">
-        <div className="flex flex-col gap-6 px-6 pb-5 pt-6 lg:flex-1 lg:gap-7 lg:overflow-y-auto lg:pt-9">
-          <div className="rise-in flex items-center gap-3.5">
-            <LaneMark size={48} />
-            <h1 className="min-w-0 truncate text-headline font-semibold text-primary-text">
+    <main className="nl-shell flex h-screen w-full flex-col overflow-hidden lg:flex-row">
+      {/* Northline-style frosted left navigation rail */}
+      <aside className="nl-sidebar flex shrink-0 flex-col border-b border-default-border lg:h-full lg:w-[244px] lg:border-b-0 lg:border-r">
+        <div className="flex flex-col gap-4 px-3.5 pb-3 pt-4 lg:flex-1 lg:overflow-y-auto">
+          <div className="rise-in flex items-center gap-2.5 px-1">
+            <LaneMark size={28} />
+            <h1 className="min-w-0 truncate text-title font-semibold text-primary-text">
               {locale === 'zh-CN' ? 'Gitloom' : 'Gitloom'}
             </h1>
           </div>
 
-          <nav aria-label={t.repositories} className="rise-in grid gap-2 [animation-delay:60ms] sm:grid-cols-3 lg:grid-cols-1">
+          <nav aria-label={t.repositories} className="rise-in grid gap-1.5 [animation-delay:50ms] sm:grid-cols-3 lg:grid-cols-1">
             <button
               type="button"
               onClick={handleOpen}
               disabled={isBusy || isScanningFolder}
-              className="group/open flex h-auto flex-col items-start gap-1 rounded-lg bg-action-surface px-4 py-3.5 text-left text-action-ink shadow-[var(--shadow-button)] transition-[filter,transform] duration-150 [transition-timing-function:var(--ease-out-expo)] hover:brightness-110 active:scale-[0.98] disabled:opacity-60 sm:col-span-3 lg:col-span-1"
+              className="group/open flex h-auto flex-col items-start gap-0.5 rounded-md bg-action-surface px-3 py-2 text-left text-action-ink shadow-[var(--shadow-button)] transition-[filter,transform] duration-150 [transition-timing-function:var(--ease-out-expo)] hover:brightness-95 active:scale-[0.98] disabled:opacity-60 sm:col-span-3 lg:col-span-1"
             >
-              <span className="flex w-full items-center gap-2.5 text-title font-semibold">
-                {isScanningFolder ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <FolderOpen size={18} aria-hidden />}
+              <span className="flex w-full items-center gap-2 text-body font-semibold">
+                {isScanningFolder ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <FolderOpen size={15} aria-hidden />}
                 {t.openRepository}
                 <ArrowRight
-                  size={16}
-                  className="ml-auto transition-transform duration-200 [transition-timing-function:var(--ease-out-expo)] group-hover/open:translate-x-1"
+                  size={14}
+                  className="ml-auto transition-transform duration-200 [transition-timing-function:var(--ease-out-expo)] group-hover/open:translate-x-0.5"
                   aria-hidden
                 />
               </span>
-              <span className="text-caption opacity-70">{t.openHint}</span>
+              <span className="text-meta opacity-70">{t.openHint}</span>
             </button>
             <RailAction icon={DownloadCloud} label={t.clone} description={t.cloneHint} onClick={() => setShowClone(true)} disabled={isBusy} active={showClone} />
             <RailAction icon={FolderPlus} label={t.create} description={t.createHint} onClick={handleCreate} disabled={isBusy} />
@@ -786,14 +785,11 @@ function InitialView(): JSX.Element {
             )}
           </nav>
 
-          {/* The list on the right is filed by folder; this is the other way
-              people look for a repo — "the one I was just in". The store keeps
-              recents most-recently-opened first, so the head is exactly that. */}
           {recentlyOpened.length > 0 && (
-            <section aria-labelledby="rail-recent" className="rise-in hidden flex-col gap-1.5 [animation-delay:120ms] lg:flex">
-              <h2 id="rail-recent" className="flex items-center gap-2 px-1 pb-1">
-                <span className="text-label uppercase tracking-wide text-secondary-text">{t.recentlyOpened}</span>
-                <span className="h-px flex-1 bg-default-border" aria-hidden />
+            <section aria-labelledby="rail-recent" className="rise-in hidden flex-col gap-1 border-t border-default-border pt-3 [animation-delay:100ms] lg:flex">
+              <h2 id="rail-recent" className="flex items-center justify-between px-1 pb-0.5">
+                <span className="text-caption font-medium text-tertiary-text">{t.recentlyOpened}</span>
+                <span className="text-meta tabular-nums text-tertiary-text/80">{recentlyOpened.length}</span>
               </h2>
               <ul className="flex flex-col gap-0.5">
                 {recentlyOpened.map((repo) => {
@@ -807,10 +803,10 @@ function InitialView(): JSX.Element {
                         disabled={isBusy}
                         title={repo.path}
                         aria-label={t.openRecent(repo.name)}
-                        className="list-row w-full gap-3 px-2.5 py-2 text-left disabled:cursor-default disabled:opacity-60"
+                        className="list-row w-full gap-2 px-2 py-1 text-left disabled:cursor-default disabled:opacity-60"
                       >
                         <span className={`size-1.5 shrink-0 rounded-full ${railTone(check)}`} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-body text-primary-text">{repo.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-caption text-primary-text">{repo.name}</span>
                         {when && <span className="shrink-0 text-meta tabular-nums text-tertiary-text">{when}</span>}
                       </button>
                     </li>
@@ -821,22 +817,19 @@ function InitialView(): JSX.Element {
           )}
         </div>
 
-        {/* Who is signed in — drawn as HEAD, with the bench's recent commits
-            trailing off its branch. The three places outside the bench ride
-            quietly at the end of that same row instead of a block of their own. */}
-        <footer className="hidden border-t border-default-border px-5 pb-4 pt-4 lg:block">
-          <div className="flex flex-col px-1">
-            <div className="flex min-w-0 items-center gap-3">
+        <footer className="hidden border-t border-default-border px-3 pb-3 pt-2.5 lg:block">
+          <div className="flex flex-col">
+            <div className="flex min-w-0 items-center gap-2">
               {user && (
-                <span className="flex min-w-0 flex-1 items-center gap-3" title={`${t.githubAccount(user.login)} · ${t.githubConnected}`}>
+                <span className="flex min-w-0 flex-1 items-center gap-2" title={`${t.githubAccount(user.login)} · ${t.githubConnected}`}>
                   <span className="relative shrink-0">
-                    <img src={user.avatarUrl} alt="" className="size-9 rounded-full object-cover ring-1 ring-default-border" />
-                    <span className="absolute -bottom-px -right-px size-3 rounded-full border-2 border-obsidian-panel bg-success-green" aria-hidden />
+                    <img src={user.avatarUrl} alt="" className="size-7 rounded-full object-cover ring-1 ring-default-border" />
+                    <span className="absolute -bottom-px -right-px size-2.5 rounded-full border-2 border-obsidian-panel bg-success-green" aria-hidden />
                   </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-body font-semibold leading-5 text-primary-text">{user.name || user.login}</span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-meta leading-4 text-tertiary-text">
-                      <Github size={11} className="shrink-0" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-caption font-semibold leading-4 text-primary-text">{user.name || user.login}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-meta leading-3.5 text-tertiary-text">
+                      <Github size={10} className="shrink-0" />
                       <span className="truncate">{user.login}</span>
                       <span className="sr-only">· {t.githubConnected}</span>
                     </span>
@@ -856,28 +849,133 @@ function InitialView(): JSX.Element {
         </footer>
       </aside>
 
-      {/* The full-width scroller, so its thumb rides the window's right edge. */}
+      {/* Main high-density workbench canvas */}
       <section ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-5 px-5 pb-12 pt-6 sm:px-8 lg:px-10 lg:pt-10">
-          <header className="flex items-start gap-4">
-            <div className="min-w-0 flex-1">
-              <h2 className="flex items-baseline gap-2.5 text-headline font-semibold text-primary-text">
+        <div className="mx-auto flex w-full max-w-[1260px] flex-col gap-3.5 px-5 pb-8 pt-5 sm:px-7">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="flex items-baseline gap-2 text-headline font-semibold text-primary-text">
                 {t.repositories}
-                {recentRepos.length > 0 && <span className="text-title font-medium tabular-nums text-tertiary-text">{recentRepos.length}</span>}
               </h2>
-              {recentRepos.length > 0 && (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-secondary-text" aria-live="polite">
+              {recentRepos.length > 0 && summaryParts.length > 0 && (
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-tertiary-text" aria-live="polite">
                   {summaryParts.map((part) => (
                     <span key={part.text} className="flex items-center gap-1.5">
-                      <span className={`size-2 rounded-full ${part.tone}`} aria-hidden />
+                      <span className={`size-1.5 rounded-full ${part.tone}`} aria-hidden />
                       {part.text}
                     </span>
                   ))}
                 </p>
               )}
+            </div>
+
+            {recentRepos.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative flex w-52 items-center">
+                  <Search size={13} className="pointer-events-none absolute left-2.5 text-tertiary-text" aria-hidden />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t.filterPlaceholder}
+                    aria-label={t.filterAria}
+                    className="field h-[30px] w-full py-0 pl-8 text-caption"
+                  />
+                </label>
+                <div className="clone-segmented w-auto" role="radiogroup" aria-label={t.groupingAria}>
+                  <SegmentThumb activeKey={grouping} />
+                  {(['manual', 'auto'] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={grouping === value}
+                      title={value === 'auto' ? t.groupingAutoHint : undefined}
+                      onClick={() => {
+                        setGrouping(value)
+                        saveRepoGrouping(value)
+                      }}
+                      className="clone-segment px-2.5"
+                    >
+                      {value === 'manual' ? t.groupingManual : t.groupingAuto}
+                    </button>
+                  ))}
+                </div>
+                {grouping === 'manual' && (
+                  <button type="button" onClick={() => void handleCreateGroup()} disabled={isBusy} className="btn-secondary h-[30px] gap-1.5 px-2.5 text-caption">
+                    <FolderPlus size={13} aria-hidden />
+                    {t.newFolder}
+                  </button>
+                )}
+              </div>
+            )}
+          </header>
+
+          {/* Northline Hero KPI telemetry strip */}
+          {recentRepos.length > 0 && (
+            <section className="grid grid-cols-2 gap-3 border-b border-default-border pb-3.5 sm:grid-cols-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="nl-kpi-number text-primary-text">{recentRepos.length}</span>
+                <span className="text-caption text-tertiary-text">{t.repositories}</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className={`nl-kpi-number ${summary.behind + summary.diverged > 0 ? 'text-warning-amber' : 'text-primary-text'}`}>
+                  {summary.behind + summary.diverged}
+                </span>
+                <span className="text-caption text-tertiary-text">
+                  {summary.diverged > 0 ? t.summaryDiverged(summary.diverged) : t.summaryBehind(summary.behind)}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="nl-kpi-number text-primary-text">{summary.changes}</span>
+                <span className="text-caption text-tertiary-text">{t.summaryChanges(summary.changes)}</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="nl-kpi-number text-primary-text">{summary.ok}</span>
+                <span className="text-caption text-tertiary-text">{t.summaryOk(summary.ok)}</span>
+              </div>
+            </section>
+          )}
+
+          {/* Northline amber spotlight bar when repositories can be fast-forwarded */}
+          {(showSelection || (summary.checking || scanFinishing) && summary.total > 0) && (
+            <div className="flex flex-wrap items-center gap-3">
+              {showSelection && (
+                <div className="nl-alert-card flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="rounded-pill bg-warning-amber-soft px-2 py-0.5 text-meta font-semibold text-warning-amber">
+                      {updatablePaths.length}
+                    </span>
+                    <span className="text-caption font-medium text-primary-text">
+                      {t.selectOutdated(updatablePaths.length)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {updatablePaths.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => (allUpdatableSelected ? clearRepoSelection() : selectAllUpdatableRepos())}
+                        disabled={isBusy}
+                        className="btn-ghost h-7 px-2 text-caption text-secondary-text hover:text-primary-text"
+                      >
+                        {allUpdatableSelected ? t.deselectAll : t.selectOutdated(updatablePaths.length)}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void updateSelectedRepos()}
+                      disabled={isBusy || selectedCount === 0}
+                      className="btn-primary h-7 gap-1.5 px-3 text-caption"
+                    >
+                      {isBatchUpdating ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <ArrowDownToLine size={12} aria-hidden />}
+                      {isBatchUpdating ? t.updating : t.updateSelected(selectedCount)}
+                    </button>
+                  </div>
+                </div>
+              )}
               {(summary.checking || scanFinishing) && summary.total > 0 && (
-                <div className={`progress-reveal mt-3 max-w-md${summary.checking ? '' : ' is-leaving'}`}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-3 text-caption">
+                <div className={`progress-reveal min-w-[200px] max-w-xs flex-1${summary.checking ? '' : ' is-leaving'}`}>
+                  <div className="mb-1 flex items-baseline justify-between gap-3 text-meta">
                     <span className={summary.checking ? 'agent-busy-shimmer' : 'text-secondary-text'}>{t.summaryChecking}</span>
                     <span className="tabular-nums text-tertiary-text">
                       {t.summaryCheckingCount(Math.floor(summary.progress), summary.total)}
@@ -892,78 +990,16 @@ function InitialView(): JSX.Element {
                 </div>
               )}
             </div>
-          </header>
+          )}
 
           {/* While cloning, the modal shows this same error inside itself. */}
           {error && !showClone && (
-            <div className="flex w-full items-center gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-4 py-2.5 text-body text-danger-red" role="alert">
-              <AlertCircle size={14} className="shrink-0" aria-hidden />
+            <div className="flex w-full items-center gap-2 rounded-md border border-danger-red/30 bg-danger-red-soft px-3.5 py-2 text-caption text-danger-red" role="alert">
+              <AlertCircle size={13} className="shrink-0" aria-hidden />
               <span className="flex-1">{error}</span>
               <button type="button" className="hit-area rounded-sm p-1 hover:bg-hover-overlay" onClick={clearError} aria-label={messages.common.dismissError}>
-                <X size={14} />
+                <X size={13} />
               </button>
-            </div>
-          )}
-
-          {recentRepos.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-default-border pb-4">
-              <label className="relative flex w-full items-center sm:w-72">
-                <Search size={14} className="pointer-events-none absolute left-3 text-tertiary-text" aria-hidden />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.filterPlaceholder}
-                  aria-label={t.filterAria}
-                  className="field h-[34px] w-full py-0 pl-9"
-                />
-              </label>
-              <div className="clone-segmented w-auto" role="radiogroup" aria-label={t.groupingAria}>
-                <SegmentThumb activeKey={grouping} />
-                {(['manual', 'auto'] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={grouping === value}
-                    title={value === 'auto' ? t.groupingAutoHint : undefined}
-                    onClick={() => {
-                      setGrouping(value)
-                      saveRepoGrouping(value)
-                    }}
-                    className="clone-segment px-3"
-                  >
-                    {value === 'manual' ? t.groupingManual : t.groupingAuto}
-                  </button>
-                ))}
-              </div>
-              {grouping === 'manual' && (
-                <button type="button" onClick={() => void handleCreateGroup()} disabled={isBusy} className="btn-ghost h-[34px] gap-1.5 px-2.5 text-caption">
-                  <FolderPlus size={14} aria-hidden />
-                  {t.newFolder}
-                </button>
-              )}
-              {updatablePaths.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => (allUpdatableSelected ? clearRepoSelection() : selectAllUpdatableRepos())}
-                  disabled={isBusy}
-                  className="btn-ghost h-[34px] px-2.5 text-caption text-command-blue"
-                >
-                  {allUpdatableSelected ? t.deselectAll : t.selectOutdated(updatablePaths.length)}
-                </button>
-              )}
-              {showSelection && (
-                <button
-                  type="button"
-                  onClick={() => void updateSelectedRepos()}
-                  disabled={isBusy || selectedCount === 0}
-                  className="btn-primary ml-auto gap-1.5 px-3 text-caption"
-                >
-                  {isBatchUpdating ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <ArrowDownToLine size={13} aria-hidden />}
-                  {isBatchUpdating ? t.updating : t.updateSelected(selectedCount)}
-                </button>
-              )}
             </div>
           )}
 
@@ -1176,24 +1212,24 @@ function RailAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`group/rail flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-[background-color,border-color] duration-150 ${
+      className={`group/rail flex items-center gap-2.5 rounded-md border px-2.5 py-1.5 text-left transition-[background-color,border-color] duration-150 ${
         active
-          ? 'border-command-blue/50 bg-active-overlay'
-          : 'border-default-border bg-midnight-base hover:border-command-blue/40 hover:bg-active-overlay'
+          ? 'border-primary-text/15 bg-active-overlay'
+          : 'border-default-border bg-primary-text/[0.03] hover:border-primary-text/15 hover:bg-hover-overlay'
       }`}
     >
       <span
-        className={`flex size-9 shrink-0 items-center justify-center rounded-md border transition-[color,border-color,transform] duration-200 [transition-timing-function:var(--ease-out-expo)] group-hover/rail:-rotate-3 ${
+        className={`flex size-7 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ${
           active
-            ? 'border-command-blue/40 bg-command-blue-soft text-command-blue'
-            : 'border-default-border bg-coal-raised text-secondary-text group-hover/rail:border-command-blue/40 group-hover/rail:text-command-blue'
+            ? 'border-primary-text/15 bg-active-overlay text-primary-text'
+            : 'border-default-border bg-coal-raised/80 text-secondary-text group-hover/rail:text-primary-text'
         }`}
       >
-        <Icon size={17} />
+        <Icon size={14} />
       </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-body font-semibold text-primary-text">{label}</span>
-        <span className="text-caption text-pretty text-secondary-text">{description}</span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-caption font-medium text-primary-text">{label}</span>
+        <span className="truncate text-meta text-tertiary-text">{description}</span>
       </span>
     </button>
   )

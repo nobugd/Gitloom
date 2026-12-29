@@ -1328,8 +1328,12 @@ function ChangesView(): JSX.Element {
         ) : totalCount === 0 ? (
           <EmptyState icon={Check} tone="success" title={t.cleanTree} hint={t.cleanTreeHint} className="min-h-0 flex-1 justify-center px-4 py-8">
             {log[0] && (
-              <p className="mt-2 max-w-[260px] truncate text-caption text-tertiary-text" title={log[0].summary}>
-                {t.lastCommitLine(log[0].summary, relativeTime(aiLanguage, log[0].date))}
+              <p
+                className="mt-2.5 inline-flex max-w-[260px] items-center gap-1.5 rounded-pill border border-default-border bg-hover-overlay px-2.5 py-1 text-meta text-tertiary-text"
+                title={log[0].summary}
+              >
+                <GitCommitHorizontal size={11} className="shrink-0 opacity-75" aria-hidden />
+                <span className="truncate">{t.lastCommitLine(log[0].summary, relativeTime(aiLanguage, log[0].date))}</span>
               </p>
             )}
           </EmptyState>

@@ -29,7 +29,7 @@ export default function EmptyState({
   return (
     <div className={`empty-state ${className}`} data-tone={tone}>
       <span className="empty-state-mark">
-        <Icon size={24} strokeWidth={1.75} aria-hidden />
+        <Icon size={16} strokeWidth={1.6} aria-hidden />
       </span>
       <Title className="empty-state-title">{title}</Title>
       {hint && <p className="empty-state-hint">{hint}</p>}

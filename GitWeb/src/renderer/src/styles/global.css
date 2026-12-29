@@ -1304,62 +1304,71 @@
   }
 
   .empty-medallion {
-    @apply flex size-11 items-center justify-center rounded-md border border-default-border bg-coal-raised text-secondary-text;
+    @apply flex size-9 items-center justify-center rounded-[9px] border border-default-border text-secondary-text;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-primary-text) 4%, var(--color-obsidian-panel)),
+      var(--color-obsidian-panel)
+    );
     box-shadow: var(--shadow-raised);
   }
 
-  /* Empty states (EmptyState.tsx): the pane's waiting slot. The mark is a
-     raised tile held by two still concentric rings — the About emblem's ring,
-     doubled — tinted by the state it reports. Title at Metric size, so an
-     empty pane still has a clear first read. */
+  /* Empty states (EmptyState.tsx): quiet, architectural waiting mark —
+     a compact 36px hairline tile with restrained typography and no heavy
+     concentric rings. */
   .empty-state {
-    @apply flex flex-col items-center gap-2 px-6 text-center;
-    --empty-tone: var(--color-secondary-text);
-    --empty-ring: color-mix(in srgb, var(--color-primary-text) 16%, transparent);
+    @apply flex flex-col items-center gap-1.5 px-6 text-center;
+    --empty-tone: var(--color-tertiary-text);
+    --empty-tint: transparent;
   }
   .empty-state[data-tone='success'] {
     --empty-tone: var(--color-success-green);
-    --empty-ring: color-mix(in srgb, var(--color-success-green) 40%, transparent);
+    --empty-tint: var(--color-success-green);
   }
   .empty-state[data-tone='command'] {
     --empty-tone: var(--color-command-blue);
-    --empty-ring: color-mix(in srgb, var(--color-command-blue) 40%, transparent);
+    --empty-tint: var(--color-command-blue);
   }
   .empty-state[data-tone='danger'] {
     --empty-tone: var(--color-danger-red);
-    --empty-ring: color-mix(in srgb, var(--color-danger-red) 40%, transparent);
+    --empty-tint: var(--color-danger-red);
   }
   .empty-state-mark {
-    @apply relative mb-6 flex size-14 items-center justify-center rounded-lg border bg-coal-raised;
+    @apply relative mb-2 flex size-9 items-center justify-center rounded-[10px] border;
     color: var(--empty-tone);
-    border-color: var(--empty-ring);
-    box-shadow: var(--shadow-raised);
-    animation: rise-in 420ms var(--ease-out-expo) backwards;
+    border-color: color-mix(in srgb, var(--empty-tint) 22%, var(--color-default-border));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--empty-tint) 9%, color-mix(in srgb, var(--color-primary-text) 3.5%, var(--color-obsidian-panel))),
+      color-mix(in srgb, var(--empty-tint) 3%, var(--color-obsidian-panel))
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 2px 8px -4px rgba(0, 0, 0, 0.45);
+    animation: rise-in 320ms var(--ease-out-expo) backwards;
   }
-  .empty-state-mark::before,
-  .empty-state-mark::after {
-    content: '';
-    position: absolute;
-    border: 1px solid var(--empty-ring);
-    pointer-events: none;
-  }
-  .empty-state-mark::before {
-    inset: -9px;
-    border-radius: 22px;
-    opacity: 0.85;
-  }
-  .empty-state-mark::after {
-    inset: -19px;
-    border-radius: 30px;
-    opacity: 0.4;
+  :is([data-theme='light'], [data-theme='light-hc']) .empty-state-mark {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--empty-tint) 7%, #ffffff),
+      color-mix(in srgb, var(--empty-tint) 2%, #f7f6f3)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 2px rgba(20, 20, 22, 0.06);
   }
   .empty-state-title {
-    @apply text-metric font-semibold text-primary-text;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--color-primary-text);
     text-wrap: balance;
   }
   .empty-state-hint {
-    @apply max-w-[38ch] text-body text-secondary-text;
-    text-wrap: pretty;
+    @apply max-w-[30ch] text-caption text-tertiary-text;
+    line-height: 1.55;
+    text-wrap: balance;
   }
 
   .kbd {

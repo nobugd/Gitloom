@@ -202,8 +202,8 @@ const createApi = (invoke: Invoke) => ({
     commitDetails: (cwd: string, ref: string): Promise<CommitDetails | null> =>
       invoke('git:commitDetails', cwd, ref),
     commitPatch: (cwd: string, ref: string): Promise<string> => invoke('git:commitPatch', cwd, ref),
-    graphLog: (cwd: string, limit?: number, path?: string, allBranches?: boolean): Promise<GraphCommit[]> =>
-      invoke('git:graphLog', cwd, limit, path, allBranches),
+    graphLog: (cwd: string, limit?: number, path?: string, allBranches?: boolean, branch?: string): Promise<GraphCommit[]> =>
+      invoke('git:graphLog', cwd, limit, path, allBranches, branch),
     logWithStats: (cwd: string, limit?: number): Promise<CommitSummaryWithStats[]> => invoke('git:logWithStats', cwd, limit),
     searchHistory: (cwd: string, query: string, limit?: number): Promise<HistorySearchResult> =>
       invoke('git:searchHistory', cwd, query, limit),

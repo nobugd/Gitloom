@@ -53,7 +53,24 @@ const ptBR = {
   cherryPickTitle: 'Cherry-pick de',
   cherryPickMessage: 'Aplica as alterações deste commit à branch atual.',
   resetSoftWarning: 'Mantém arquivos e índice; só move o branch.',
-  resetMixedWarning: 'Move o branch e redefinhe o índice; mantém os arquivos.'
+  resetMixedWarning: 'Move o branch e redefinhe o índice; mantém os arquivos.',
+  filterTextPlaceholder: 'Texto ou hash',
+  filterRegex: 'Expressão regular',
+  filterMatchCase: 'Diferenciar maiúsculas',
+  filterBranchLabel: 'Branch',
+  filterAllBranches: 'Todas as branches',
+  filterUserLabel: 'Usuário',
+  filterAllUsers: 'Todos os usuários',
+  filterDateLabel: 'Data',
+  filterAllDates: 'Qualquer data',
+  filterDateDay: 'Últimas 24 horas',
+  filterDateWeek: 'Últimos 7 dias',
+  filterDateMonth: 'Últimos 30 dias',
+  filterDateQuarter: 'Últimos 90 dias',
+  filterPathsLabel: 'Caminhos',
+  filterPathsPlaceholder: 'Caminho do arquivo ou pasta…',
+  filterClear: 'Limpar filtro',
+  filterApply: 'Aplicar'
 }
 
 type M = typeof ptBR
@@ -113,7 +130,24 @@ const en: M = {
   cherryPickTitle: 'Cherry-Pick',
   cherryPickMessage: 'Applies the changes of this commit to the current branch.',
   resetSoftWarning: 'Keeps files and index; only moves the branch pointer.',
-  resetMixedWarning: 'Moves the branch and resets the index; keeps files.'
+  resetMixedWarning: 'Moves the branch and resets the index; keeps files.',
+  filterTextPlaceholder: 'Text or hash',
+  filterRegex: 'Regex',
+  filterMatchCase: 'Match Case',
+  filterBranchLabel: 'Branch',
+  filterAllBranches: 'All branches',
+  filterUserLabel: 'User',
+  filterAllUsers: 'All users',
+  filterDateLabel: 'Date',
+  filterAllDates: 'All dates',
+  filterDateDay: 'Last 24 hours',
+  filterDateWeek: 'Last 7 days',
+  filterDateMonth: 'Last 30 days',
+  filterDateQuarter: 'Last 90 days',
+  filterPathsLabel: 'Paths',
+  filterPathsPlaceholder: 'File or folder path…',
+  filterClear: 'Clear filter',
+  filterApply: 'Apply'
 }
 
 const es: M = {
@@ -171,7 +205,24 @@ const es: M = {
   cherryPickTitle: 'Cherry-Pick',
   cherryPickMessage: 'Aplica los cambios de este commit a la rama actual.',
   resetSoftWarning: 'Conserva archivos e índice; solo mueve la rama.',
-  resetMixedWarning: 'Mueve la rama y reinicia el índice; conserva los archivos.'
+  resetMixedWarning: 'Mueve la rama y reinicia el índice; conserva los archivos.',
+  filterTextPlaceholder: 'Texto o hash',
+  filterRegex: 'Expresión regular',
+  filterMatchCase: 'Distinguir mayúsculas',
+  filterBranchLabel: 'Rama',
+  filterAllBranches: 'Todas las ramas',
+  filterUserLabel: 'Usuario',
+  filterAllUsers: 'Todos los usuarios',
+  filterDateLabel: 'Fecha',
+  filterAllDates: 'Cualquier fecha',
+  filterDateDay: 'Últimas 24 horas',
+  filterDateWeek: 'Últimos 7 días',
+  filterDateMonth: 'Últimos 30 días',
+  filterDateQuarter: 'Últimos 90 días',
+  filterPathsLabel: 'Rutas',
+  filterPathsPlaceholder: 'Ruta de archivo o carpeta…',
+  filterClear: 'Limpiar filtro',
+  filterApply: 'Aplicar'
 }
 
 const zhCN: M = {
@@ -228,7 +279,24 @@ const zhCN: M = {
   cherryPickTitle: '挑拣提交',
   cherryPickMessage: '把此提交的改动应用到当前分支。',
   resetSoftWarning: '保留文件和暂存区，只移动分支指针。',
-  resetMixedWarning: '移动分支并重置暂存区，保留工作区文件。'
+  resetMixedWarning: '移动分支并重置暂存区，保留工作区文件。',
+  filterTextPlaceholder: '搜索文本或哈希值',
+  filterRegex: '正则匹配',
+  filterMatchCase: '区分大小写',
+  filterBranchLabel: '分支',
+  filterAllBranches: '所有分支',
+  filterUserLabel: '作者',
+  filterAllUsers: '所有作者',
+  filterDateLabel: '日期',
+  filterAllDates: '不限日期',
+  filterDateDay: '最近 24 小时',
+  filterDateWeek: '最近 7 天',
+  filterDateMonth: '最近 30 天',
+  filterDateQuarter: '最近 90 天',
+  filterPathsLabel: '路径',
+  filterPathsPlaceholder: '输入文件或目录路径…',
+  filterClear: '清除筛选',
+  filterApply: '应用'
 }
 
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

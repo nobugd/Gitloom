@@ -1311,11 +1311,23 @@ async fn get_unpublished_hashes(cwd: &Path) -> AppResult<Option<HashSet<String>>
 /// of their children, which the lane layout relies on. The stash is
 /// deliberately not a source: its internal commits are not history. A file
 /// filter always follows the current branch only.
-pub async fn get_graph_log(cwd: &Path, limit: i64, path: Option<&str>, all_branches: bool) -> AppResult<Vec<GraphCommit>> {
+pub async fn get_graph_log(
+    cwd: &Path,
+    limit: i64,
+    path: Option<&str>,
+    all_branches: bool,
+    branch: Option<&str>,
+) -> AppResult<Vec<GraphCommit>> {
+    let branch_ref = branch.map(str::trim).filter(|b| !b.is_empty());
+    if let Some(b) = branch_ref {
+        assert_not_option(b, msg!("git.labels.branchName"))?;
+    }
     let pretty = format!("--pretty=format:{}{RS}", log_format(&["%P", "%D"]));
     let mut args: Vec<String> = ["log", "--date-order", "--decorate=full", &pretty, "-n", &limit.to_string()].map(String::from).into();
     if let Some(path) = path.map(str::trim).filter(|path| !path.is_empty()) {
-        args.extend(["HEAD".to_string(), "--".into(), literal_path(path)]);
+        args.extend([branch_ref.unwrap_or("HEAD").to_string(), "--".into(), literal_path(path)]);
+    } else if let Some(b) = branch_ref {
+        args.push(b.into());
     } else if all_branches {
         args.extend(["--branches", "--remotes", "--tags", "HEAD"].map(String::from));
     } else {
@@ -1807,9 +1819,16 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:commitDiff" => json(get_commit_diff(&text(0)?, &text(1)?, &cwd_arg(args, 2)?).await?),
         "git:commitDetails" => json(get_commit_details(&cwd_arg(args, 0)?, &text(1)?).await?),
         "git:commitPatch" => json(get_commit_patch(&cwd_arg(args, 0)?, &text(1)?).await?),
-        "git:graphLog" => {
-            json(get_graph_log(&cwd_arg(args, 0)?, number(1, 400)?, optional(2)?.as_deref(), flag(3)?).await?)
-        }
+        "git:graphLog" => json(
+            get_graph_log(
+                &cwd_arg(args, 0)?,
+                number(1, 400)?,
+                optional(2)?.as_deref(),
+                flag(3)?,
+                optional(4)?.as_deref(),
+            )
+            .await?,
+        ),
         "git:logWithStats" => json(get_log_with_stats(&cwd_arg(args, 0)?, number(1, 20)?).await?),
         "git:searchHistory" => json(search_history(&cwd_arg(args, 0)?, &text(1)?, number(2, 15)?).await?),
         "git:commitFileStats" => json(get_commit_file_stats(&cwd_arg(args, 0)?, &text(1)?).await?),
@@ -1944,7 +1963,7 @@ mod tests {
         git(repo, &["merge", "-q", "--no-ff", "-m", "merge feature", "feature"]);
         git(repo, &["tag", "v1"]);
 
-        let graph = get_graph_log(repo, 400, None, false).await.unwrap();
+        let graph = get_graph_log(repo, 400, None, false, None).await.unwrap();
         assert_eq!(summaries(graph.iter().map(|c| &c.commit)), ["merge feature", "main work", "feature work", "second", "initial"]);
         assert_eq!(graph[0].parents.len(), 2);
         assert_eq!(graph[0].refs, [reference("main", "local", Some(true)), reference("v1", "tag", None)]);
@@ -1961,14 +1980,17 @@ mod tests {
         git(repo, &["checkout", "-q", "main"]);
         commit_file(repo, "m.txt", "m\n", "main work");
 
-        let graph = get_graph_log(repo, 400, None, false).await.unwrap();
+        let graph = get_graph_log(repo, 400, None, false, None).await.unwrap();
         assert_eq!(summaries(graph.iter().map(|c| &c.commit)), ["main work", "second", "initial"]);
-        let all = get_graph_log(repo, 400, None, true).await.unwrap();
+        let all = get_graph_log(repo, 400, None, true, None).await.unwrap();
         let mut names = summaries(all.iter().map(|c| &c.commit));
         names.sort();
         assert_eq!(names, ["feature work", "initial", "main work", "second"]);
+        let by_branch = get_graph_log(repo, 400, None, false, Some("feature")).await.unwrap();
+        assert_eq!(summaries(by_branch.iter().map(|c| &c.commit)), ["feature work", "second", "initial"]);
+        assert!(get_graph_log(repo, 400, None, false, Some("--all")).await.is_err());
         git(repo, &["checkout", "-q", "feature"]);
-        let graph = get_graph_log(repo, 400, None, false).await.unwrap();
+        let graph = get_graph_log(repo, 400, None, false, None).await.unwrap();
         assert_eq!(summaries(graph.iter().map(|c| &c.commit)), ["feature work", "second", "initial"]);
     }
 
@@ -1982,7 +2004,7 @@ mod tests {
         git(repo, &["checkout", "-q", "-b", "feature", "HEAD~1"]);
         commit_file(repo, "f.txt", "f\n", "feature work");
 
-        let graph = get_graph_log(repo, 400, None, false).await.unwrap();
+        let graph = get_graph_log(repo, 400, None, false, None).await.unwrap();
         assert_eq!(summaries(graph.iter().map(|c| &c.commit)), ["feature work", "second", "initial"]);
         assert!(graph.iter().all(|c| c.refs.iter().all(|r| r.kind != "remote")));
         assert_eq!(graph.iter().map(|c| c.unpublished).collect::<Vec<_>>(), [Some(true), Some(false), Some(false)]);
@@ -1992,7 +2014,7 @@ mod tests {
     async fn leaves_unpublished_unset_when_the_repository_has_no_remote() {
         let h = history();
         git(&h.repo.0, &["remote", "remove", "origin"]);
-        let graph = get_graph_log(&h.repo.0, 400, None, false).await.unwrap();
+        let graph = get_graph_log(&h.repo.0, 400, None, false, None).await.unwrap();
         assert!(graph.iter().all(|c| c.unpublished.is_none()));
         assert!(serde_json::to_value(&graph[0]).unwrap().get("unpublished").is_none());
     }

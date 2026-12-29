@@ -14,6 +14,7 @@ import {
   FolderGit2,
   FolderOpen,
   GitBranch,
+  GitBranchPlus,
   GitMerge,
   GitPullRequest,
   Workflow,
@@ -53,6 +54,7 @@ import { openSettings, toggleSettings } from '../lib/openAiSettings'
 import { useT } from '../lib/i18n'
 import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
+import RevisionDiffModal from './RevisionDiffModal'
 import UpstreamSyncCard from './UpstreamSyncCard'
 import { LaneMark } from './RepoLane'
 import { isConflicted } from '../../../shared/git'
@@ -274,11 +276,17 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const repoPath = useRepoStore((s) => s.currentRepoPath)
   const renameBranch = useRepoStore((s) => s.renameBranch)
   const openWorktree = useRepoStore((s) => s.openWorktree)
+  const logBranch = useRepoStore((s) => s.logBranch)
+  const setLogBranch = useRepoStore((s) => s.setLogBranch)
+  const updateBranch = useRepoStore((s) => s.updateBranch)
+  const pushBranch = useRepoStore((s) => s.pushBranch)
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
   const t = useT().topBar
   const [mergeTarget, setMergeTarget] = useState<string | null>(null)
   const [newBranchOpen, setNewBranchOpen] = useState(false)
+  const [newBranchFrom, setNewBranchFrom] = useState<string | null>(null)
+  const [diffBranchTarget, setDiffBranchTarget] = useState<string | null>(null)
   const [renameTarget, setRenameTarget] = useState<string | null>(null)
   // The checked delete (compared with main) comes first; deleteTarget is git's
   // own -d / -D flow, kept as the fallback when that comparison cannot run.
@@ -289,11 +297,11 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const [remoteOpen, setRemoteOpen] = useState(true)
   // Stores folder keys whose expand state was toggled from their default.
   const [toggledFolders, setToggledFolders] = useState<Set<string>>(() => new Set())
-  const [rowMenu, setRowMenu] = useState<{
-    branch: (typeof branches)[number]
-    top: number
-    left: number
-  } | null>(null)
+  const [rowMenu, setRowMenu] = useState<
+    | { kind: 'local'; branch: (typeof branches)[number]; top: number; left: number }
+    | { kind: 'remote'; remote: string; top: number; left: number }
+    | null
+  >(null)
   const ref = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const rowMenuRef = useRef<HTMLDivElement>(null)
@@ -349,10 +357,19 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     setOpen((v) => !v)
   }
 
-  function handleNewBranch(): void {
+  function handleNewBranch(from?: string): void {
     setOpen(false)
     setRowMenu(null)
+    setNewBranchFrom(from ?? null)
     setNewBranchOpen(true)
+  }
+
+  function checkoutLocalBranch(branch: (typeof branches)[number]): void {
+    setOpen(false)
+    setRowMenu(null)
+    if (branch.isCurrent) return
+    if (branch.worktreePath && !branch.worktreeMissing) void openWorktree(branch.worktreePath)
+    else void switchBranch(branch.name)
   }
 
   function requestMerge(name: string): void {
@@ -373,16 +390,36 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     setCheckTarget(name)
   }
 
+  function clampBranchMenu(x: number, y: number, estimatedHeight: number): { top: number; left: number } {
+    const menuWidth = 248
+    return {
+      left: Math.min(Math.max(8, x), window.innerWidth - menuWidth - 8),
+      top: Math.min(Math.max(8, y), window.innerHeight - estimatedHeight - 8)
+    }
+  }
+
   function openRowActions(branch: (typeof branches)[number], buttonEl: HTMLElement): void {
-    if (rowMenu?.branch.name === branch.name) {
+    if (rowMenu?.kind === 'local' && rowMenu.branch.name === branch.name) {
       setRowMenu(null)
       return
     }
     const rect = buttonEl.getBoundingClientRect()
-    const menuWidth = 176
-    const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8)
-    const top = Math.min(rect.bottom + 4, window.innerHeight - 120)
-    setRowMenu({ branch, top, left })
+    const pos = clampBranchMenu(rect.right - 248, rect.bottom + 4, 290)
+    setRowMenu({ kind: 'local', branch, ...pos })
+  }
+
+  function openLocalContextMenu(e: React.MouseEvent, branch: (typeof branches)[number]): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const pos = clampBranchMenu(e.clientX, e.clientY, 290)
+    setRowMenu({ kind: 'local', branch, ...pos })
+  }
+
+  function openRemoteContextMenu(e: React.MouseEvent, remote: string): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const pos = clampBranchMenu(e.clientX, e.clientY, 140)
+    setRowMenu({ kind: 'remote', remote, ...pos })
   }
 
   const DEPTH_STEP = 18
@@ -426,12 +463,13 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
 
       const branch = node.item
       const isDefault = isDefaultBranchName(branch.name)
-      const menuOpen = rowMenu?.branch.name === branch.name
+      const menuOpen = rowMenu?.kind === 'local' && rowMenu.branch.name === branch.name
+      const inspected = logBranch === branch.name
       return (
         <li
           key={branch.name}
           style={{ paddingLeft: padLeft }}
-          className={`nl-tree-row group/branch ${branch.isCurrent ? 'is-active' : ''}`}
+          className={`nl-tree-row group/branch ${inspected ? 'is-inspected' : branch.isCurrent ? 'is-active' : ''}`}
         >
           {/* Reserved 16px chevron column keeps branch icons aligned with sibling folder icons */}
           <span aria-hidden />
@@ -452,15 +490,13 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 ? branch.worktreeMissing
                   ? t.worktreeGoneTitle(branch.name, displayFolder(branch.worktreePath))
                   : t.openWorktreeTitle(branch.name, displayFolder(branch.worktreePath))
-                : branch.name
+                : t.branchInspectHint(branch.name)
             }
-            onClick={() => {
-              if (branch.isCurrent) return
-              if (branch.worktreePath && !branch.worktreeMissing) void openWorktree(branch.worktreePath)
-              else void switchBranch(branch.name)
-            }}
+            onClick={() => void setLogBranch(branch.name)}
+            onDoubleClick={() => checkoutLocalBranch(branch)}
+            onContextMenu={(e) => openLocalContextMenu(e, branch)}
             className={`min-w-0 truncate text-left text-[12.5px] leading-6 ${
-              branch.isCurrent ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
+              branch.isCurrent || inspected ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
             }`}
           >
             {node.name}
@@ -549,17 +585,21 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       }
 
       const remote = node.item
-      const localName = remote.slice(remote.indexOf('/') + 1)
       const isDefault = isDefaultBranchName(remote)
+      const inspected = logBranch === remote
       return (
         <li key={remote}>
           <button
             type="button"
             disabled={isBusy}
             style={{ paddingLeft: padLeft }}
-            title={t.checkoutRemoteTitle(localName, remote)}
-            onClick={() => void checkoutRemoteBranch(remote)}
-            className="nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text disabled:opacity-40"
+            title={t.branchInspectHint(remote)}
+            onClick={() => void setLogBranch(remote)}
+            onDoubleClick={() => void checkoutRemoteBranch(remote)}
+            onContextMenu={(e) => openRemoteContextMenu(e, remote)}
+            className={`nl-tree-row w-full text-left text-[12.5px] disabled:opacity-40 ${
+              inspected ? 'is-inspected font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
+            }`}
           >
             <span aria-hidden />
             <span className="flex items-center justify-center">
@@ -601,7 +641,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             <button
               type="button"
               className="flex size-[26px] shrink-0 items-center justify-center rounded-sm border border-default-border bg-coal-raised/70 text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
-              onClick={handleNewBranch}
+              onClick={() => handleNewBranch()}
               disabled={isBusy}
               title={t.newBranch}
               aria-label={t.newBranch}
@@ -679,39 +719,151 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 role="menu"
                 aria-label={t.branchActions}
                 style={{ top: rowMenu.top, left: rowMenu.left }}
-                className="fixed z-40 w-[176px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
+                className="fixed z-50 min-w-[232px] max-w-[288px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={MENU_ITEM}
-                  onClick={() => requestRename(rowMenu.branch.name)}
-                >
-                  <Pencil size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.renameConfirm}</span>
-                </button>
-                {!rowMenu.branch.isCurrent && (
+                {rowMenu.kind === 'local' ? (
                   <>
+                    {!rowMenu.branch.isCurrent && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isBusy}
+                        className={MENU_ITEM}
+                        onClick={() => checkoutLocalBranch(rowMenu.branch)}
+                      >
+                        <GitBranch size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <span className="truncate">{t.checkoutBranch(rowMenu.branch.name)}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => handleNewBranch(rowMenu.branch.name)}
+                    >
+                      <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.newBranchFrom(rowMenu.branch.name)}</span>
+                    </button>
                     <button
                       type="button"
                       role="menuitem"
                       className={MENU_ITEM}
-                      onClick={() => requestMerge(rowMenu.branch.name)}
+                      onClick={() => {
+                        const target = rowMenu.branch.name
+                        setRowMenu(null)
+                        setDiffBranchTarget(target)
+                      }}
                     >
-                      <GitMerge size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.mergeConfirm}</span>
+                      <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.diffWithWorkingTree}</span>
                     </button>
-                    {!rowMenu.branch.worktreePath && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
-                        onClick={() => requestDelete(rowMenu.branch.name)}
-                      >
-                        <Trash2 size={12} className="shrink-0" aria-hidden />
-                        <span className="truncate">{t.deleteConfirm}</span>
-                      </button>
+                    <hr className="my-1 h-px border-0 bg-default-border" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => {
+                        const name = rowMenu.branch.name
+                        setRowMenu(null)
+                        void updateBranch(name)
+                      }}
+                    >
+                      <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.updateBranch}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => {
+                        const name = rowMenu.branch.name
+                        setRowMenu(null)
+                        void pushBranch(name)
+                      }}
+                    >
+                      <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.pushBranch}</span>
+                    </button>
+                    <hr className="my-1 h-px border-0 bg-default-border" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => requestRename(rowMenu.branch.name)}
+                    >
+                      <Pencil size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.renameBranchMenu}</span>
+                    </button>
+                    {!rowMenu.branch.isCurrent && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isBusy}
+                          className={MENU_ITEM}
+                          onClick={() => requestMerge(rowMenu.branch.name)}
+                        >
+                          <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                          <span className="truncate">{t.mergeConfirm}</span>
+                        </button>
+                        {!rowMenu.branch.worktreePath && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={isBusy}
+                            className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
+                            onClick={() => requestDelete(rowMenu.branch.name)}
+                          >
+                            <Trash2 size={13} className="shrink-0" aria-hidden />
+                            <span className="truncate">{t.deleteConfirm}</span>
+                          </button>
+                        )}
+                      </>
                     )}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => {
+                        const target = rowMenu.remote
+                        setRowMenu(null)
+                        void checkoutRemoteBranch(target)
+                      }}
+                    >
+                      <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.checkoutBranch(rowMenu.remote)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isBusy}
+                      className={MENU_ITEM}
+                      onClick={() => handleNewBranch(rowMenu.remote)}
+                    >
+                      <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.newBranchFrom(rowMenu.remote)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={MENU_ITEM}
+                      onClick={() => {
+                        const target = rowMenu.remote
+                        setRowMenu(null)
+                        setDiffBranchTarget(target)
+                      }}
+                    >
+                      <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.diffWithWorkingTree}</span>
+                    </button>
                   </>
                 )}
               </div>,
@@ -760,7 +912,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             style={{ top: menuPos.top, left: menuPos.left }}
             className={`${MENU_PANEL} max-w-[360px]`}
           >
-            <button type="button" role="menuitem" className={`${MENU_ITEM} text-command-blue`} onClick={handleNewBranch}>
+            <button type="button" role="menuitem" className={`${MENU_ITEM} text-command-blue`} onClick={() => handleNewBranch()}>
               <Plus size={14} aria-hidden /> {t.newBranch}
             </button>
             {showFilter && (
@@ -945,7 +1097,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       />
       <PromptDialog
         open={newBranchOpen}
-        title={t.newBranch}
+        title={newBranchFrom ? t.newBranchFrom(newBranchFrom) : t.newBranch}
         label={t.branchName}
         placeholder="feature/…"
         confirmLabel={t.createBranch}
@@ -953,12 +1105,20 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
         validate={(name) => validateBranchName(name, branches.map((b) => b.name))}
         onCancel={() => {
           setNewBranchOpen(false)
+          setNewBranchFrom(null)
           triggerRef.current?.focus()
         }}
         onConfirm={(name) => {
+          const from = newBranchFrom ?? undefined
           setNewBranchOpen(false)
-          void createBranch(name, true)
+          setNewBranchFrom(null)
+          void createBranch(name, true, from)
         }}
+      />
+      <RevisionDiffModal
+        repoPath={repoPath}
+        revision={diffBranchTarget}
+        onClose={() => setDiffBranchTarget(null)}
       />
       <PromptDialog
         open={renameTarget !== null}

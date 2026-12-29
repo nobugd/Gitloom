@@ -104,6 +104,8 @@ interface RepoState {
   commitDiffText: string
   lastFetchedAt: number | null
   logPath: string | null
+  /** Explicit branch/ref filter chosen in the branch tree or log bar; null follows logScope. */
+  logBranch: string | null
   /** History shows the checked-out branch ('branch') or every branch, remote and tag ('all'). */
   logScope: 'branch' | 'all'
   isBusy: boolean
@@ -172,7 +174,10 @@ interface RepoState {
   clearBatchResults: () => void
   updateSelectedRepos: () => Promise<void>
   setLogPath: (path: string | null) => Promise<void>
+  setLogBranch: (branch: string | null) => Promise<void>
   setLogScope: (scope: 'branch' | 'all') => Promise<void>
+  updateBranch: (name: string) => Promise<void>
+  pushBranch: (name: string) => Promise<void>
   /**
    * Resolves true once the branch is checked out. When local changes block it,
    * `interactive` (the default) opens the stash-and-switch dialog; otherwise
@@ -351,6 +356,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   commitDiffText: '',
   lastFetchedAt: null,
   logPath: null,
+  logBranch: null,
   logScope: 'branch',
   isBusy: false,
   isHunkBusy: false,
@@ -536,6 +542,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         selectedCommit: null,
         lastFetchedAt: null,
         logPath: null,
+        logBranch: null,
         historyFocus: null,
         fileInsight: null,
         rebasePlannerOpen: false,
@@ -672,6 +679,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       selectedCommit: null,
       commitDiffText: '',
       logPath: null,
+      logBranch: null,
       historyFocus: null,
       fileInsight: null,
       rebasePlannerOpen: false,
@@ -729,7 +737,14 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       // Keeps a deeper load (from focusing an old commit) instead of shrinking back.
       const limit = Math.max(GRAPH_LOG_LIMIT, get().log.length)
-      const log = await window.api.git.graphLog(path, limit, get().logPath ?? undefined, get().logScope === 'all')
+      const { logPath, logScope, logBranch } = get()
+      const log = await window.api.git.graphLog(
+        path,
+        limit,
+        logPath ?? undefined,
+        logScope === 'all' && !logBranch,
+        logBranch ?? undefined
+      )
       if (stale()) return
       set({ log })
     } catch (err) {
@@ -1150,11 +1165,66 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     await get().refreshLog()
   },
 
-  setLogScope: async (scope) => {
-    if (get().logScope === scope) return
+  setLogBranch: async (branch) => {
+    const next = branch?.trim() || null
+    if (get().logBranch === next) return
     selectCommitSeq++
-    set({ logScope: scope, selectedCommit: null, commitDiffText: '' })
+    set({ logBranch: next, selectedCommit: null, commitDiffText: '' })
     await get().refreshLog()
+  },
+
+  setLogScope: async (scope) => {
+    if (get().logScope === scope && get().logBranch === null) return
+    selectCommitSeq++
+    set({ logScope: scope, logBranch: null, selectedCommit: null, commitDiffText: '' })
+    await get().refreshLog()
+  },
+
+  updateBranch: async (name) => {
+    const { currentRepoPath, status } = get()
+    if (!currentRepoPath) return
+    set({ isBusy: true, error: null })
+    try {
+      if (status?.branch === name) {
+        const result = await window.api.git.pull(currentRepoPath)
+        await get().refreshStatus()
+        const hasConflicts = get().status?.entries.some(isConflicted)
+        if (result.exitCode !== 0 && !hasConflicts) {
+          throw new Error(result.stderr.trim() || getT().stores.pullFailed)
+        }
+        if (hasConflicts) set({ error: getT().stores.pullConflicts })
+      } else {
+        await window.api.git.fetch(currentRepoPath)
+      }
+      set({ lastFetchedAt: Date.now() })
+      await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+    } catch (err) {
+      set({ error: describeError(err) })
+    } finally {
+      set({ isBusy: false })
+    }
+  },
+
+  pushBranch: async (name) => {
+    const { currentRepoPath, status, remoteBranches } = get()
+    if (!currentRepoPath) return
+    const generation = repoOpenGeneration
+    const needsUpstream =
+      status?.branch === name ? !status.upstream : !remoteBranches.some((r) => r.endsWith(`/${name}`))
+    set({ isBusy: true, error: null })
+    try {
+      await window.api.git.push(currentRepoPath, name, needsUpstream)
+      set({ lastFetchedAt: Date.now() })
+      await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+    } catch (err) {
+      if (isHistoryRewritten(err)) {
+        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: name } })
+      } else {
+        set({ error: describeError(err) })
+      }
+    } finally {
+      set({ isBusy: false })
+    }
   },
 
   switchBranch: (name, options) => get().runCheckout(name, false, options),

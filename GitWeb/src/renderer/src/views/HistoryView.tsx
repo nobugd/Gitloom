@@ -5,12 +5,12 @@ import {
   ArrowLeft,
   Bug,
   Check,
+  ChevronDown,
   Copy,
   FileClock,
   FileDiff,
   GitBranch,
   GitBranchPlus,
-  GitFork,
   GitCommitHorizontal,
   History,
   ListOrdered,
@@ -27,6 +27,7 @@ import { isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import DiffViewer from '../components/DiffViewer'
+import RevisionDiffModal from '../components/RevisionDiffModal'
 import ConfirmDialog, { PromptDialog } from '../components/ConfirmDialog'
 import { sanitizeBranchInput, validateBranchName } from '../lib/branchName'
 import Pagination from '../components/Pagination'
@@ -282,6 +283,8 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const log = useRepoStore((s) => s.log)
   const logPath = useRepoStore((s) => s.logPath)
   const setLogPath = useRepoStore((s) => s.setLogPath)
+  const logBranch = useRepoStore((s) => s.logBranch)
+  const setLogBranch = useRepoStore((s) => s.setLogBranch)
   const logScope = useRepoStore((s) => s.logScope)
   const status = useRepoStore((s) => s.status)
   const setLogScope = useRepoStore((s) => s.setLogScope)
@@ -292,6 +295,20 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const pushTag = useRepoStore((s) => s.pushTag)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
   const [query, setQuery] = useState('')
+  const [useRegex, setUseRegex] = useState(false)
+  const [matchCase, setMatchCase] = useState(false)
+  const [authorFilter, setAuthorFilter] = useState<string | null>(null)
+  const [dateFilter, setDateFilter] = useState<{ kind: 'all' | '1d' | '7d' | '30d' | '90d'; cutoffMs: number | null }>({
+    kind: 'all',
+    cutoffMs: null
+  })
+  const [pathDraft, setPathDraft] = useState('')
+  const [openFilterMenu, setOpenFilterMenu] = useState<{
+    kind: 'branch' | 'user' | 'date' | 'paths'
+    left: number
+    top: number
+  } | null>(null)
+  const filterMenuRef = useRef<HTMLDivElement>(null)
   const t = useT().history
   const g = useT().graph
   const fmt = useFormatters()
@@ -308,6 +325,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const aiNotConfigured = aiNotConfiguredMessage(useLocale())
   const ui = useAiUi()
   const branches = useRepoStore((s) => s.branches)
+  const remoteBranches = useRepoStore((s) => s.remoteBranches)
   const createBranch = useRepoStore((s) => s.createBranch)
   const revertCommit = useRepoStore((s) => s.revertCommit)
   const repoBusy = useRepoStore((s) => s.isBusy)
@@ -319,43 +337,38 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
   const [diffWithWorking, setDiffWithWorking] = useState<GraphCommit | null>(null)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
-  const [compareOpen, setCompareOpen] = useState(false)
-  const [compareLoading, setCompareLoading] = useState(false)
-  const [compareText, setCompareText] = useState('')
-  const [compareError, setCompareError] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!diffWithWorking || !currentRepoPath) return
-    let active = true
-    window.api.git
-      .revisionDiff(currentRepoPath, diffWithWorking.hash)
-      .then((diff) => {
-        if (!active) return
-        setCompareText(diff)
-        setCompareLoading(false)
-      })
-      .catch((err) => {
-        if (!active) return
-        setCompareError(err instanceof Error ? err.message : String(err))
-        setCompareLoading(false)
-      })
+    if (!openFilterMenu) return
+    function close(event: PointerEvent): void {
+      if (!filterMenuRef.current?.contains(event.target as Node)) setOpenFilterMenu(null)
+    }
+    function keydown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setOpenFilterMenu(null)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', keydown)
     return () => {
-      active = false
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', keydown)
     }
-  }, [diffWithWorking, currentRepoPath])
+  }, [openFilterMenu])
 
-  useEffect(() => {
-    if (!compareOpen) return
-    function onKey(event: KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        setCompareOpen(false)
-        setDiffWithWorking(null)
-      }
+  function toggleFilterMenu(kind: 'branch' | 'user' | 'date' | 'paths', trigger: HTMLElement): void {
+    if (openFilterMenu?.kind === kind) {
+      setOpenFilterMenu(null)
+      return
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [compareOpen])
+    if (kind === 'paths') setPathDraft(logPath ?? '')
+    const rect = trigger.getBoundingClientRect()
+    const width = kind === 'paths' ? 260 : 220
+    setOpenFilterMenu({
+      kind,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      top: Math.min(rect.bottom + 4, window.innerHeight - 260)
+    })
+  }
 
   useEffect(() => {
     if (!menu) return
@@ -453,22 +466,46 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     [filesWidth]
   )
 
+  const authors = useMemo(() => {
+    const names = new Set<string>()
+    for (const commit of log) {
+      if (commit.authorName) names.add(commit.authorName)
+    }
+    return [...names].sort((a, b) => a.localeCompare(b))
+  }, [log])
+
+  const compiledQuery = useMemo(() => {
+    const raw = query.trim()
+    if (!raw) return { regex: null as RegExp | null, invalid: false, needle: '' }
+    if (!useRegex) return { regex: null as RegExp | null, invalid: false, needle: matchCase ? raw : raw.toLowerCase() }
+    try {
+      return { regex: new RegExp(raw, matchCase ? '' : 'i'), invalid: false, needle: raw }
+    } catch {
+      return { regex: null as RegExp | null, invalid: true, needle: '' }
+    }
+  }, [query, useRegex, matchCase])
+
   const filteredLog = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return log
-    return log.filter(
-      (commit) =>
-        commit.summary.toLowerCase().includes(needle) ||
-        commit.authorName.toLowerCase().includes(needle) ||
-        commit.shortHash.toLowerCase().includes(needle) ||
-        commit.hash.toLowerCase().includes(needle) ||
-        commit.refs.some((r) => r.name.toLowerCase().includes(needle))
-    )
-  }, [log, query])
+    const cutoffMs = dateFilter.cutoffMs
+
+    return log.filter((commit) => {
+      if (authorFilter && commit.authorName !== authorFilter) return false
+      if (cutoffMs !== null) {
+        const ts = Date.parse(commit.date)
+        if (!Number.isNaN(ts) && ts < cutoffMs) return false
+      }
+      if (!query.trim() || compiledQuery.invalid) return true
+      const fields = [commit.summary, commit.body, commit.authorName, commit.shortHash, commit.hash, ...commit.refs.map((r) => r.name)]
+      if (compiledQuery.regex) {
+        return fields.some((f) => compiledQuery.regex!.test(f))
+      }
+      return fields.some((f) => (matchCase ? f : f.toLowerCase()).includes(compiledQuery.needle))
+    })
+  }, [log, authorFilter, dateFilter.cutoffMs, query, compiledQuery, matchCase])
 
   // Lanes only mean something over the unfiltered history: a search or a file
   // filter drops the commits that connect them.
-  const graphMode = !query.trim() && !logPath
+  const graphMode = !query.trim() && !authorFilter && dateFilter.kind === 'all' && !logPath
   const graph = useMemo(() => {
     if (!graphMode) return null
     const layout = computeGraphLayout(log)
@@ -495,7 +532,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   }, [graph, log])
 
   const [requestedPage, setPage] = useState(1)
-  const pageKey = `${query}\0${logPath ?? ''}`
+  const pageKey = `${query}\0${useRegex}\0${matchCase}\0${authorFilter ?? ''}\0${dateFilter.kind}\0${logPath ?? ''}\0${logBranch ?? ''}`
   const [pageKeyShown, setPageKeyShown] = useState(pageKey)
   if (pageKeyShown !== pageKey) {
     setPageKeyShown(pageKey)
@@ -540,78 +577,370 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
 
   const listWidth = workbench || narrow ? undefined : Math.min(580, Math.max(380, 290 + (graph?.width ?? 0)))
 
+  const activeBranchDisplay = logBranch ?? (logScope === 'branch' ? (status?.branch ?? 'HEAD') : null)
+  const dateFilterLabel =
+    dateFilter.kind === '1d'
+      ? t.filterDateDay
+      : dateFilter.kind === '7d'
+        ? t.filterDateWeek
+        : dateFilter.kind === '30d'
+          ? t.filterDateMonth
+          : dateFilter.kind === '90d'
+            ? t.filterDateQuarter
+            : null
+  const logPathShort = logPath ? logPath.split('/').pop() ?? logPath : null
+
   const commitList = (
     <div
       className={`${workbench ? 'min-w-[240px] flex-1' : narrow ? 'w-full' : 'shrink-0 border-r border-default-border'} flex flex-col`}
       style={listWidth ? { width: listWidth } : undefined}
     >
-      <div className={`flex shrink-0 ${workbench ? 'wb-log-filter items-center gap-1 border-b border-default-border px-1' : 'flex-col gap-1.5 p-2'}`}>
-        <div className={`flex items-center gap-1.5 ${workbench ? 'relative min-w-0 max-w-[268px] flex-1' : ''}`}>
-          {workbench && <Search size={14} className="pointer-events-none absolute left-2 text-tertiary-text" aria-hidden />}
+      <div className={`flex shrink-0 ${workbench ? 'wb-log-filter items-center gap-1.5 border-b border-default-border px-2' : 'flex-wrap items-center gap-1.5 border-b border-default-border p-2'}`}>
+        {/* IDEA-style search field with inline .* (Regex) and Cc (Match Case) toggles */}
+        <div
+          className={`wb-log-search field flex min-w-0 items-center gap-1 py-0 ${
+            workbench ? 'h-[26px] w-[228px] shrink-0 px-2' : 'h-[30px] min-w-[160px] flex-1 px-2'
+          } ${compiledQuery.invalid ? 'border-danger-red/70' : ''}`}
+        >
+          <Search size={13} className="shrink-0 text-tertiary-text" aria-hidden />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.searchPlaceholder}
+            placeholder={t.filterTextPlaceholder}
             aria-label={t.search}
-            className={`field min-w-0 flex-1 py-0 ${workbench ? 'h-[30px] pl-7 text-caption' : 'h-[34px]'}`}
+            className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
           />
           <button
             type="button"
-            onClick={() => setRebasePlannerOpen(true)}
-            disabled={repoBusy || localOnHead < 2}
-            title={g.reorganizeTitle}
-            className={`btn-ghost shrink-0 gap-1 px-2 text-caption ${workbench ? 'h-[26px]' : 'h-[34px]'}`}
+            onClick={() => setUseRegex((v) => !v)}
+            aria-pressed={useRegex}
+            title={t.filterRegex}
+            aria-label={t.filterRegex}
+            className={`wb-search-flag ${useRegex ? 'is-active' : ''}`}
           >
-            <ListOrdered size={13} aria-hidden />
-            <span className={narrow || workbench ? 'sr-only' : undefined}>{g.reorganize}</span>
-            {localOnHead >= 2 && (
-              <span className="rounded-pill bg-attention-orange-soft px-1.5 text-label text-attention-orange">{localOnHead}</span>
-            )}
+            .*
           </button>
-        </div>
-        {!logPath && (
-          <div role="radiogroup" aria-label={g.scopeLabel} className="flex min-w-0 max-w-full items-center rounded-md border border-default-border p-0.5">
-            {(['branch', 'all'] as const).map((scope) => {
-              const active = logScope === scope
-              const branchName = status?.branch ?? 'HEAD'
-              return (
-                <button
-                  key={scope}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => void setLogScope(scope)}
-                  title={scope === 'branch' ? g.scopeBranchTitle(branchName) : g.scopeAllTitle}
-                  className={`flex min-w-0 items-center justify-center gap-1 rounded-[5px] px-2 transition-colors ${
-                    workbench ? 'h-5 text-caption' : 'flex-1 py-1 text-caption'
-                  } ${scope === 'all' ? 'shrink-0' : ''} ${
-                    active
-                      ? 'bg-selection font-medium text-primary-text'
-                      : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
-                  }`}
-                >
-                  {scope === 'branch' ? <GitBranch size={12} className="shrink-0" aria-hidden /> : <GitFork size={12} className="shrink-0" aria-hidden />}
-                  <span className="truncate">{scope === 'branch' ? branchName : g.scopeAll}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
-        {logPath && (
           <button
             type="button"
-            onClick={() => void setLogPath(null)}
-            title={logPath}
-            className="flex min-w-0 items-center gap-1 rounded-md border border-default-border px-2 py-0.5 text-left text-caption text-secondary-text hover:bg-hover-overlay"
+            onClick={() => setMatchCase((v) => !v)}
+            aria-pressed={matchCase}
+            title={t.filterMatchCase}
+            aria-label={t.filterMatchCase}
+            className={`wb-search-flag ${matchCase ? 'is-active' : ''}`}
           >
-            <History size={11} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{logPath}</span>
-            <X size={11} aria-hidden />
+            Cc
+          </button>
+        </div>
+
+        {/* Inline IDEA filter chips: Branch · User · Date · Paths */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <div className={`wb-filter-chip ${activeBranchDisplay ? 'is-active' : ''}`}>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={openFilterMenu?.kind === 'branch'}
+              onClick={(e) => toggleFilterMenu('branch', e.currentTarget)}
+              className="wb-filter-trigger"
+              title={activeBranchDisplay ? `${t.filterBranchLabel}: ${activeBranchDisplay}` : t.filterAllBranches}
+            >
+              <span className="text-tertiary-text">{t.filterBranchLabel}{activeBranchDisplay ? ':' : ''}</span>
+              {activeBranchDisplay && <span className="max-w-[160px] truncate text-primary-text">{activeBranchDisplay}</span>}
+              {!activeBranchDisplay && <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />}
+            </button>
+            {activeBranchDisplay && (
+              <button
+                type="button"
+                aria-label={t.filterClear}
+                title={t.filterAllBranches}
+                onClick={() => void setLogScope('all')}
+                className="wb-filter-clear"
+              >
+                <X size={11} aria-hidden />
+              </button>
+            )}
+          </div>
+
+          <div className={`wb-filter-chip ${authorFilter ? 'is-active' : ''}`}>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={openFilterMenu?.kind === 'user'}
+              onClick={(e) => toggleFilterMenu('user', e.currentTarget)}
+              className="wb-filter-trigger"
+              title={authorFilter ?? t.filterAllUsers}
+            >
+              <span className="text-tertiary-text">{t.filterUserLabel}{authorFilter ? ':' : ''}</span>
+              {authorFilter ? (
+                <span className="max-w-[110px] truncate text-primary-text">{authorFilter}</span>
+              ) : (
+                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+              )}
+            </button>
+            {authorFilter && (
+              <button
+                type="button"
+                aria-label={t.filterClear}
+                title={t.filterAllUsers}
+                onClick={() => setAuthorFilter(null)}
+                className="wb-filter-clear"
+              >
+                <X size={11} aria-hidden />
+              </button>
+            )}
+          </div>
+
+          <div className={`wb-filter-chip ${dateFilterLabel ? 'is-active' : ''}`}>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={openFilterMenu?.kind === 'date'}
+              onClick={(e) => toggleFilterMenu('date', e.currentTarget)}
+              className="wb-filter-trigger"
+              title={dateFilterLabel ?? t.filterAllDates}
+            >
+              <span className="text-tertiary-text">{t.filterDateLabel}{dateFilterLabel ? ':' : ''}</span>
+              {dateFilterLabel ? (
+                <span className="max-w-[110px] truncate text-primary-text">{dateFilterLabel}</span>
+              ) : (
+                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+              )}
+            </button>
+            {dateFilterLabel && (
+              <button
+                type="button"
+                aria-label={t.filterClear}
+                title={t.filterAllDates}
+                onClick={() => setDateFilter({ kind: 'all', cutoffMs: null })}
+                className="wb-filter-clear"
+              >
+                <X size={11} aria-hidden />
+              </button>
+            )}
+          </div>
+
+          <div className={`wb-filter-chip ${logPath ? 'is-active' : ''}`}>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={openFilterMenu?.kind === 'paths'}
+              onClick={(e) => toggleFilterMenu('paths', e.currentTarget)}
+              className="wb-filter-trigger"
+              title={logPath ?? t.filterPathsLabel}
+            >
+              <span className="text-tertiary-text">{t.filterPathsLabel}{logPathShort ? ':' : ''}</span>
+              {logPathShort ? (
+                <span className="max-w-[120px] truncate text-primary-text">{logPathShort}</span>
+              ) : (
+                <ChevronDown size={11} className="shrink-0 text-tertiary-text" aria-hidden />
+              )}
+            </button>
+            {logPath && (
+              <button
+                type="button"
+                aria-label={t.filterClear}
+                title={t.filterClear}
+                onClick={() => void setLogPath(null)}
+                className="wb-filter-clear"
+              >
+                <X size={11} aria-hidden />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {localOnHead >= 2 && (
+          <button
+            type="button"
+            onClick={() => setRebasePlannerOpen(true)}
+            disabled={repoBusy}
+            title={g.reorganizeTitle}
+            className="btn-ghost h-[24px] shrink-0 gap-1 px-1.5 text-caption"
+          >
+            <ListOrdered size={13} aria-hidden />
+            <span className="rounded-pill bg-attention-orange-soft px-1 text-label text-attention-orange">{localOnHead}</span>
           </button>
         )}
-        {!graphMode && log.length > 0 && !workbench && <p className="px-1 text-caption text-tertiary-text">{g.filteredNoGraph}</p>}
       </div>
+      {openFilterMenu &&
+        createPortal(
+          <div
+            ref={filterMenuRef}
+            role="menu"
+            style={{ left: openFilterMenu.left, top: openFilterMenu.top }}
+            className="fixed z-50 max-h-72 min-w-[210px] max-w-[280px] overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
+          >
+            {openFilterMenu.kind === 'branch' && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="wb-history-menu-item justify-between"
+                  onClick={() => {
+                    setOpenFilterMenu(null)
+                    void setLogScope('all')
+                  }}
+                >
+                  <span className="truncate">{t.filterAllBranches}</span>
+                  {!activeBranchDisplay && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                </button>
+                {status?.branch && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="wb-history-menu-item justify-between"
+                    onClick={() => {
+                      setOpenFilterMenu(null)
+                      void setLogScope('branch')
+                    }}
+                  >
+                    <span className="truncate">HEAD ({status.branch})</span>
+                    {!logBranch && logScope === 'branch' && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                  </button>
+                )}
+                {branches.length > 0 && <hr className="my-1 h-px border-0 bg-default-border" />}
+                {branches.map((b) => (
+                  <button
+                    key={b.name}
+                    type="button"
+                    role="menuitem"
+                    className="wb-history-menu-item justify-between"
+                    onClick={() => {
+                      setOpenFilterMenu(null)
+                      void setLogBranch(b.name)
+                    }}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 truncate">
+                      <GitBranch size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{b.name}</span>
+                    </span>
+                    {logBranch === b.name && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                  </button>
+                ))}
+                {remoteBranches.length > 0 && <hr className="my-1 h-px border-0 bg-default-border" />}
+                {remoteBranches.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    role="menuitem"
+                    className="wb-history-menu-item justify-between"
+                    onClick={() => {
+                      setOpenFilterMenu(null)
+                      void setLogBranch(r)
+                    }}
+                  >
+                    <span className="truncate text-secondary-text">{r}</span>
+                    {logBranch === r && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                  </button>
+                ))}
+              </>
+            )}
+
+            {openFilterMenu.kind === 'user' && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="wb-history-menu-item justify-between"
+                  onClick={() => {
+                    setAuthorFilter(null)
+                    setOpenFilterMenu(null)
+                  }}
+                >
+                  <span>{t.filterAllUsers}</span>
+                  {!authorFilter && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                </button>
+                {authors.length > 0 && <hr className="my-1 h-px border-0 bg-default-border" />}
+                {authors.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="menuitem"
+                    className="wb-history-menu-item justify-between"
+                    onClick={() => {
+                      setAuthorFilter(name)
+                      setOpenFilterMenu(null)
+                    }}
+                  >
+                    <span className="truncate">{name}</span>
+                    {authorFilter === name && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                  </button>
+                ))}
+              </>
+            )}
+
+            {openFilterMenu.kind === 'date' && (
+              <>
+                {(
+                  [
+                    ['all', t.filterAllDates, null],
+                    ['1d', t.filterDateDay, 1],
+                    ['7d', t.filterDateWeek, 7],
+                    ['30d', t.filterDateMonth, 30],
+                    ['90d', t.filterDateQuarter, 90]
+                  ] as const
+                ).map(([value, label, days]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="menuitem"
+                    className="wb-history-menu-item justify-between"
+                    onClick={() => {
+                      setDateFilter({ kind: value, cutoffMs: days === null ? null : Date.now() - days * 86400_000 })
+                      setOpenFilterMenu(null)
+                    }}
+                  >
+                    <span>{label}</span>
+                    {dateFilter.kind === value && <Check size={12} className="shrink-0 text-command-blue" aria-hidden />}
+                  </button>
+                ))}
+              </>
+            )}
+
+            {openFilterMenu.kind === 'paths' && (
+              <form
+                className="flex flex-col gap-1.5 p-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const next = pathDraft.trim() || null
+                  setOpenFilterMenu(null)
+                  void setLogPath(next)
+                }}
+              >
+                <input
+                  type="text"
+                  ref={(el) => {
+                    el?.focus()
+                  }}
+                  value={pathDraft}
+                  onChange={(e) => setPathDraft(e.target.value)}
+                  placeholder={t.filterPathsPlaceholder}
+                  aria-label={t.filterPathsLabel}
+                  className="field h-7 w-full px-2 py-0 text-caption"
+                />
+                <div className="flex items-center justify-end gap-1">
+                  {logPath && (
+                    <button
+                      type="button"
+                      className="btn-ghost h-6 px-2 text-meta"
+                      onClick={() => {
+                        setPathDraft('')
+                        setOpenFilterMenu(null)
+                        void setLogPath(null)
+                      }}
+                    >
+                      {t.filterClear}
+                    </button>
+                  )}
+                  <button type="submit" className="btn-primary h-6 px-2.5 text-meta">
+                    {t.filterApply}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>,
+          document.body
+        )}
       <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
       {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
     </div>
@@ -873,10 +1202,6 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             className="wb-history-menu-item"
             onClick={() => {
               const commit = menu.commit
-              setCompareText('')
-              setCompareError(null)
-              setCompareLoading(true)
-              setCompareOpen(true)
               setDiffWithWorking(commit)
               setMenu(null)
             }}
@@ -889,32 +1214,12 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setTagTarget({ hash: commit.hash, shortHash: commit.shortHash }) }}><Tag size={13} aria-hidden />{t.createTagMenu}</button>
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { setRevertTarget(menu.commit); setMenu(null) }}><Undo2 size={13} aria-hidden />{t.revert}</button>
         </div>, document.body)}
-        {compareOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setCompareOpen(false); setDiffWithWorking(null) } }}>
-          <div role="dialog" aria-modal="true" aria-label={t.compareWithLocal} className="flex h-[74vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-default-border bg-obsidian-panel shadow-floating">
-            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-default-border px-4 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="text-caption font-semibold text-primary-text">{t.compareWithLocal}</h2>
-                {diffWithWorking && (
-                  <span className="truncate font-mono text-meta text-tertiary-text" title={diffWithWorking.summary}>
-                    {diffWithWorking.shortHash} · {diffWithWorking.summary}
-                  </span>
-                )}
-              </div>
-              <button type="button" className="btn-ghost size-7 shrink-0 px-0" aria-label="Close" onClick={() => { setCompareOpen(false); setDiffWithWorking(null) }}><X size={14} aria-hidden /></button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-auto">
-              {compareError ? (
-                <p className="p-4 text-caption text-danger-red">{compareError}</p>
-              ) : compareLoading ? (
-                <p className="flex items-center gap-2 p-4 text-caption text-tertiary-text">
-                  <Loader2 size={13} className="animate-spin" aria-hidden />{t.comparing}
-                </p>
-              ) : (
-                <DiffViewer diffText={compareText} />
-              )}
-            </div>
-          </div>
-        </div>}
+      <RevisionDiffModal
+        repoPath={currentRepoPath}
+        revision={diffWithWorking?.hash ?? null}
+        subtitle={diffWithWorking ? `${diffWithWorking.shortHash} · ${diffWithWorking.summary}` : undefined}
+        onClose={() => setDiffWithWorking(null)}
+      />
       <ConfirmDialog
         open={pendingExplore !== null}
         title={t.stopWorkTitle}

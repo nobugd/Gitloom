@@ -157,7 +157,7 @@ export interface Api {
     commitDiff: (hash: string, path: string, cwd: string) => Promise<string>
     commitDetails: (cwd: string, ref: string) => Promise<CommitDetails | null>
     commitPatch: (cwd: string, ref: string) => Promise<string>
-    graphLog: (cwd: string, limit?: number, path?: string, allBranches?: boolean) => Promise<GraphCommit[]>
+    graphLog: (cwd: string, limit?: number, path?: string, allBranches?: boolean, branch?: string) => Promise<GraphCommit[]>
     logWithStats: (cwd: string, limit?: number) => Promise<CommitSummaryWithStats[]>
     searchHistory: (cwd: string, query: string, limit?: number) => Promise<HistorySearchResult>
     commitFileStats: (cwd: string, ref: string) => Promise<CommitFileStat[]>

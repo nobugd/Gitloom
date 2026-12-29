@@ -6227,7 +6227,44 @@
 .wb-branches .branch-list { padding: 4px 10px; }
 .wb-branches .nl-tree-row { grid-template-columns: 16px 16px minmax(0, 1fr) auto 20px !important; }
 .wb-branches .nl-tree-row button { line-height: 24px !important; min-width: 0; }
-.wb-log-filter { padding-left: 8px; }
+.nl-tree-row.is-inspected {
+  background: var(--color-selection);
+  color: var(--color-primary-text);
+}
+.wb-log-filter { padding-inline: 8px; }
+.wb-log-search:focus-within {
+  border-color: color-mix(in srgb, var(--color-command-blue) 75%, var(--color-default-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-command-blue) 18%, transparent);
+}
+.wb-search-flag {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  height: 18px; min-width: 20px; padding: 0 4px; border-radius: 4px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500; line-height: 1;
+  color: var(--color-tertiary-text);
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.wb-search-flag:hover { background: var(--color-hover-overlay); color: var(--color-primary-text); }
+.wb-search-flag.is-active {
+  background: color-mix(in srgb, var(--color-command-blue) 18%, transparent);
+  color: var(--color-command-blue);
+}
+.wb-filter-chip {
+  display: inline-flex; align-items: center; flex-shrink: 0; height: 24px;
+  border-radius: 5px; font-size: 12px; color: var(--color-secondary-text);
+  transition: background-color 110ms ease, color 110ms ease;
+}
+.wb-filter-chip:hover { background: var(--color-hover-overlay); }
+.wb-filter-chip.is-active { background: color-mix(in srgb, var(--color-primary-text) 7%, transparent); }
+.wb-filter-trigger {
+  display: inline-flex; align-items: center; gap: 4px; height: 100%;
+  padding: 0 6px; white-space: nowrap;
+}
+.wb-filter-clear {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; margin-right: 3px; border-radius: 4px;
+  color: var(--color-tertiary-text);
+}
+.wb-filter-clear:hover { background: var(--color-hover-overlay); color: var(--color-primary-text); }
 .wb-log-filter > div:first-child { min-width: 128px; }
 .wb-log-filter [role='radiogroup'] { border: 0; }
 .wb-log-filter [role='radio'] { height: 26px; padding-inline: 6px; }

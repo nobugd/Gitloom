@@ -587,7 +587,11 @@ function installBrowserApiStub(): void {
       isPathIgnored: async () => false,
       isCommitPublished: async () => false,
       undoUnpublishedCommit: async () => undefined,
-      graphLog: async () => demoGraph,
+      graphLog: async (_cwd, _limit, _path, _all, branch) => {
+        if (!branch) return demoGraph
+        const matching = demoGraph.filter((c) => c.refs.some((r) => r.name === branch))
+        return matching.length > 0 ? matching : demoGraph
+      },
       logWithStats: async () => demoGraph.slice(0, 6).map((c, i) => ({ ...c, additions: 12 * (i + 1), deletions: 3 * i, files: i + 1 })),
       // Every demo commit counts as a hit: enough to see search_history's answer.
       searchHistory: async (_cwd: string, query: string) => ({

@@ -9,7 +9,6 @@ import {
   CircleHelp,
   FileCode2,
   FileText,
-  Loader2,
   PackageOpen,
   Trash2
 } from 'lucide-react'
@@ -23,13 +22,13 @@ import { splitPatchByFile } from '../../../shared/patch'
 import type { StashEntry } from '../../../shared/git'
 import { useT } from '../lib/i18n'
 
-interface StashExpanded {
-  loading: boolean
+interface CachedStashPatch {
   files: { path: string; diff: string }[]
   error: string | null
 }
 
 const CODE_EXT = /\.(c|cc|cpp|cs|css|go|h|hpp|html|java|js|jsx|json|kt|mjs|py|rs|scss|sh|sql|svelte|toml|ts|tsx|vue|xml|yaml|yml)$/i
+const PREFETCH_LIMIT = 15
 
 function splitFilePath(path: string): { name: string; dir: string } {
   const slash = path.lastIndexOf('/')
@@ -74,11 +73,45 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   const [message, setMessage] = useState('')
   const [dropTarget, setDropTarget] = useState<StashEntry | null>(null)
   const [popTarget, setPopTarget] = useState<StashEntry | null>(null)
-  const [expanded, setExpanded] = useState<Record<string, StashExpanded>>({})
+  // Stash commits are immutable: cache file diffs by hash separately from open/closed state
+  // so collapsing and re-expanding never flickers "Loading..." or mutates file counts.
+  const [patchCache, setPatchCache] = useState<Record<string, CachedStashPatch>>({})
+  const [openHashes, setOpenHashes] = useState<ReadonlySet<string>>(() => new Set())
+  const [selectedHash, setSelectedHash] = useState<string | null>(null)
   const [localDiff, setLocalDiff] = useState<{ stashHash: string; stashRef: string; title: string; path: string; diff: string } | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; stash: StashEntry } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const inFlightRef = useRef<Set<string>>(new Set())
   const t = useT().stashes
+
+  // Quietly prefetch stash file lists so file counts and expand transitions are instant.
+  useEffect(() => {
+    if (!currentRepoPath || stashes.length === 0) return
+    let alive = true
+    const targets = stashes.slice(0, PREFETCH_LIMIT)
+    for (const stash of targets) {
+      if (patchCache[stash.hash] || inFlightRef.current.has(stash.hash)) continue
+      inFlightRef.current.add(stash.hash)
+      window.api.git
+        .stashPatch(currentRepoPath, stash.ref)
+        .then((patch) => {
+          if (!alive) return
+          const files = splitPatchByFile(patch)
+          setPatchCache((prev) => (prev[stash.hash] ? prev : { ...prev, [stash.hash]: { files, error: null } }))
+        })
+        .catch((err) => {
+          if (!alive) return
+          const error = err instanceof Error ? err.message : String(err)
+          setPatchCache((prev) => (prev[stash.hash] ? prev : { ...prev, [stash.hash]: { files: [], error } }))
+        })
+        .finally(() => {
+          inFlightRef.current.delete(stash.hash)
+        })
+    }
+    return () => {
+      alive = false
+    }
+  }, [currentRepoPath, stashes, patchCache])
 
   useEffect(() => {
     if (!menu) return
@@ -99,34 +132,56 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   const { staged, unstaged, conflicted } = splitStatus(status)
   const hasChanges = staged.length + unstaged.length + conflicted.length > 0
   const aiReady = isAiConfigured(aiSettings, apiKey)
-  const expandedCount = Object.keys(expanded).length
+  const activeStash = stashes.find((s) => s.hash === selectedHash) ?? (stashes.length === 1 ? stashes[0] : null)
+  const anyOpen = stashes.some((s) => openHashes.has(s.hash))
   const activeDiff = embedded ? selectedStashDiff : localDiff
 
-  async function toggleExpand(stash: StashEntry): Promise<void> {
-    if (expanded[stash.hash]) {
-      setExpanded((prev) => {
-        const next = { ...prev }
-        delete next[stash.hash]
-        return next
-      })
-      return
-    }
-    if (!currentRepoPath) return
-    setExpanded((prev) => ({ ...prev, [stash.hash]: { loading: true, files: [], error: null } }))
+  async function ensurePatchLoaded(stash: StashEntry): Promise<CachedStashPatch | null> {
+    const existing = patchCache[stash.hash]
+    if (existing) return existing
+    if (!currentRepoPath || inFlightRef.current.has(stash.hash)) return null
+    inFlightRef.current.add(stash.hash)
     try {
       const files = splitPatchByFile(await window.api.git.stashPatch(currentRepoPath, stash.ref))
-      setExpanded((prev) => (prev[stash.hash] ? { ...prev, [stash.hash]: { loading: false, files, error: null } } : prev))
-      if (!embedded && files[0] && !localDiff) {
-        const { title } = parseStashMessage(stash.message)
-        setLocalDiff({ stashHash: stash.hash, stashRef: stash.ref, title, path: files[0].path, diff: files[0].diff })
-      }
+      const entry: CachedStashPatch = { files, error: null }
+      setPatchCache((prev) => ({ ...prev, [stash.hash]: entry }))
+      return entry
     } catch (err) {
-      const error = err instanceof Error ? err.message : String(err)
-      setExpanded((prev) => (prev[stash.hash] ? { ...prev, [stash.hash]: { loading: false, files: [], error } } : prev))
+      const entry: CachedStashPatch = { files: [], error: err instanceof Error ? err.message : String(err) }
+      setPatchCache((prev) => ({ ...prev, [stash.hash]: entry }))
+      return entry
+    } finally {
+      inFlightRef.current.delete(stash.hash)
+    }
+  }
+
+  function toggleExpand(stash: StashEntry): void {
+    setSelectedHash(stash.hash)
+    const willOpen = !openHashes.has(stash.hash)
+    setOpenHashes((prev) => {
+      const next = new Set(prev)
+      if (willOpen) next.add(stash.hash)
+      else next.delete(stash.hash)
+      return next
+    })
+    if (willOpen) {
+      void ensurePatchLoaded(stash).then((loaded) => {
+        if (!embedded && loaded && loaded.files[0] && !localDiff) {
+          const { title } = parseStashMessage(stash.message)
+          setLocalDiff({
+            stashHash: stash.hash,
+            stashRef: stash.ref,
+            title,
+            path: loaded.files[0].path,
+            diff: loaded.files[0].diff
+          })
+        }
+      })
     }
   }
 
   function selectStashedFile(stash: StashEntry, file: { path: string; diff: string }): void {
+    setSelectedHash(stash.hash)
     const { title } = parseStashMessage(stash.message)
     const payload = { stashHash: stash.hash, stashRef: stash.ref, title, path: file.path, diff: file.diff }
     if (embedded) setSelectedStashDiff(payload)
@@ -134,12 +189,13 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   }
 
   function clearRemovedStash(hash: string): void {
-    setExpanded((prev) => {
-      if (!prev[hash]) return prev
-      const next = { ...prev }
-      delete next[hash]
+    setOpenHashes((prev) => {
+      if (!prev.has(hash)) return prev
+      const next = new Set(prev)
+      next.delete(hash)
       return next
     })
+    if (selectedHash === hash) setSelectedHash(null)
     if (selectedStashDiff?.stashHash === hash) setSelectedStashDiff(null)
     if (localDiff?.stashHash === hash) setLocalDiff(null)
   }
@@ -157,6 +213,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   function openStashMenu(e: React.MouseEvent, stash: StashEntry): void {
     e.preventDefault()
     e.stopPropagation()
+    setSelectedHash(stash.hash)
     setMenu({
       x: Math.max(8, Math.min(e.clientX, window.innerWidth - 224)),
       y: Math.max(8, Math.min(e.clientY, window.innerHeight - 180)),
@@ -166,7 +223,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
 
   const listPane = (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-obsidian-panel">
-      {/* Compact IDEA Shelf-style toolbar: 1 slim row for quick stash + collapse all + help */}
+      {/* Fixed, spatially stable toolbar: controls stay mounted in place so nothing shifts on expand/collapse */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -188,121 +245,107 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
           disabled={!hasChanges || isBusy}
           title={t.stashChanges}
           aria-label={t.stashChanges}
-          className="btn-ghost size-[26px] shrink-0 px-0 text-primary-text disabled:text-tertiary-text"
+          className="btn-ghost size-[24px] shrink-0 px-0 text-primary-text disabled:text-tertiary-text"
         >
-          <Archive size={14} aria-hidden />
+          <Archive size={13} aria-hidden />
         </button>
-        {expandedCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded({})}
-            title={t.collapseAll}
-            aria-label={t.collapseAll}
-            className="btn-ghost size-[26px] shrink-0 px-0"
-          >
-            <ChevronsDownUp size={13} aria-hidden />
-          </button>
-        )}
+        <span className="mx-0.5 h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+        <button
+          type="button"
+          onClick={() => activeStash && void applyStash(activeStash.ref, activeStash.hash)}
+          disabled={!activeStash || isBusy}
+          title={t.applyTitle}
+          aria-label={t.applyTitle}
+          className="btn-ghost size-[24px] shrink-0 px-0"
+        >
+          <ArrowDownToLine size={13} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => activeStash && setPopTarget(activeStash)}
+          disabled={!activeStash || isBusy}
+          title={t.popTitle}
+          aria-label={activeStash ? t.popAria(activeStash.ref) : t.pop}
+          className="btn-ghost size-[24px] shrink-0 px-0"
+        >
+          <PackageOpen size={13} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpenHashes(new Set())}
+          disabled={!anyOpen}
+          title={t.collapseAll}
+          aria-label={t.collapseAll}
+          className="btn-ghost size-[24px] shrink-0 px-0"
+        >
+          <ChevronsDownUp size={13} aria-hidden />
+        </button>
         <button
           type="button"
           onClick={() => void askAiAboutStash()}
           disabled={!aiReady || isAiBusy}
           title={aiReady ? t.askAiTitle : t.aiNotConfigured}
           aria-label={t.askAiAria}
-          className="btn-ghost size-[26px] shrink-0 px-0"
+          className="btn-ghost size-[24px] shrink-0 px-0"
         >
-          <CircleHelp size={14} aria-hidden />
+          <CircleHelp size={13} aria-hidden />
         </button>
       </form>
 
-      {/* High-density expandable Shelf tree */}
+      {/* Calm, high-density Shelf tree — no hover-flashing buttons; right-click for full actions */}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1">
         {stashes.length === 0 ? (
           <EmptyState icon={Archive} title={t.empty} className="py-10" />
         ) : (
           <ul className="flex flex-col gap-0.5">
             {stashes.map((stash) => {
-              const state = expanded[stash.hash]
-              const isOpen = Boolean(state)
+              const cached = patchCache[stash.hash]
+              const isOpen = openHashes.has(stash.hash)
+              const isSelected = activeStash?.hash === stash.hash && selectedHash === stash.hash
               const { title, branch } = parseStashMessage(stash.message)
               const timeStr = formatStashTime(stash.date)
               const metaParts = [
-                state && !state.loading ? t.filesCount(state.files.length) : branch ?? stash.ref,
+                cached && !cached.error ? t.filesCount(cached.files.length) : branch ?? stash.ref,
                 timeStr
               ].filter(Boolean)
 
               return (
                 <li key={stash.hash} className="flex flex-col">
-                  <div className="group/stash flex h-[28px] items-center gap-1 rounded-[5px] px-1 transition-colors hover:bg-hover-overlay">
-                    <button
-                      type="button"
-                      onClick={() => void toggleExpand(stash)}
-                      onContextMenu={(e) => openStashMenu(e, stash)}
-                      aria-expanded={isOpen}
-                      title={`${stash.ref} · ${stash.message}${timeStr ? ` · ${timeStr}` : ''}`}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                    >
-                      <ChevronRight
-                        size={13}
-                        className={`shrink-0 text-tertiary-text transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
-                        aria-hidden
-                      />
-                      <span className="min-w-0 shrink truncate text-[12.5px] font-medium text-primary-text">
-                        {title}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[11px] tabular-nums text-tertiary-text">
-                        {metaParts.join(', ')}
-                      </span>
-                    </button>
-
-                    <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/stash:opacity-100 group-hover/stash:opacity-100">
-                      <button
-                        type="button"
-                        onClick={() => void applyStash(stash.ref, stash.hash)}
-                        disabled={isBusy}
-                        title={t.applyTitle}
-                        aria-label={t.applyTitle}
-                        className="flex size-[22px] items-center justify-center rounded-sm text-tertiary-text hover:bg-active-overlay hover:text-primary-text disabled:opacity-40"
-                      >
-                        <ArrowDownToLine size={13} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPopTarget(stash)}
-                        disabled={isBusy}
-                        title={t.popTitle}
-                        aria-label={t.popAria(stash.ref)}
-                        className="flex size-[22px] items-center justify-center rounded-sm text-tertiary-text hover:bg-active-overlay hover:text-primary-text disabled:opacity-40"
-                      >
-                        <PackageOpen size={13} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDropTarget(stash)}
-                        disabled={isBusy}
-                        title={t.drop}
-                        aria-label={t.dropAria(stash.ref)}
-                        className="flex size-[22px] items-center justify-center rounded-sm text-tertiary-text hover:bg-danger-red-soft hover:text-danger-red disabled:opacity-40"
-                      >
-                        <Trash2 size={13} aria-hidden />
-                      </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(stash)}
+                    onContextMenu={(e) => openStashMenu(e, stash)}
+                    aria-expanded={isOpen}
+                    title={`${stash.ref} · ${stash.message}${timeStr ? ` · ${timeStr}` : ''}`}
+                    className={`flex h-[28px] w-full items-center gap-1.5 rounded-[5px] px-1.5 text-left transition-colors ${
+                      isSelected ? 'bg-selection text-primary-text' : 'hover:bg-hover-overlay'
+                    }`}
+                  >
+                    <ChevronRight
+                      size={13}
+                      className={`shrink-0 text-tertiary-text transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 shrink truncate text-[12.5px] font-medium text-primary-text">
+                      {title}
                     </span>
-                  </div>
+                    <span className="min-w-0 flex-1 truncate text-[11px] tabular-nums text-tertiary-text">
+                      {metaParts.join(', ')}
+                    </span>
+                  </button>
 
-                  {state && (
+                  {isOpen && (
                     <div className="nl-tree-group mb-1">
                       <span className="nl-tree-guide" style={{ left: 10 }} aria-hidden />
-                      {state.loading ? (
-                        <p className="flex items-center gap-1.5 py-1 pl-6 text-caption text-tertiary-text">
-                          <Loader2 size={12} className="animate-spin" aria-hidden /> {t.loadingContent}
-                        </p>
-                      ) : state.error ? (
-                        <p className="py-1 pl-6 text-caption text-danger-red">{state.error}</p>
-                      ) : state.files.length === 0 ? (
+                      {!cached ? (
+                        <p className="py-1 pl-6 text-caption text-tertiary-text">{t.loadingContent}</p>
+                      ) : cached.error ? (
+                        <p className="py-1 pl-6 text-caption text-danger-red">{cached.error}</p>
+                      ) : cached.files.length === 0 ? (
                         <p className="py-1 pl-6 text-caption text-tertiary-text">{t.noTextDiff}</p>
                       ) : (
                         <ul className="flex flex-col">
-                          {state.files.map((file) => {
+                          {cached.files.map((file) => {
                             const { name, dir } = splitFilePath(file.path)
                             const selected = activeDiff?.stashHash === stash.hash && activeDiff.path === file.path
                             return (
@@ -310,6 +353,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
                                 <button
                                   type="button"
                                   onClick={() => selectStashedFile(stash, file)}
+                                  onContextMenu={(e) => openStashMenu(e, stash)}
                                   title={file.path}
                                   className={`flex h-[25px] w-full items-center gap-1.5 rounded-[4px] pr-2 pl-6 text-left transition-colors ${
                                     selected

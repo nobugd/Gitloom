@@ -434,7 +434,7 @@ function WorkbenchView(): JSX.Element {
     activeTool === 'project' ? (
       <ProjectExplorer key={currentRepoPath ?? ''} />
     ) : activeTool === 'stash' ? (
-      <StashesView embedded />
+      <StashesView key={currentRepoPath ?? ''} embedded />
     ) : undefined
 
   const overrideDiffNode = showStashDiff ? (

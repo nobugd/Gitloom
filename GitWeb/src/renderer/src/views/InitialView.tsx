@@ -22,6 +22,7 @@ import {
   Inbox,
   Info,
   Loader2,
+  RefreshCw,
   Search,
   Settings2,
   Trash2,
@@ -58,7 +59,7 @@ import ProgressBar from '../components/ProgressBar'
 type InitialMessages = Messages['initial']
 
 /** Local re-check of the recent repos (no network) while the start screen is visible. */
-const RECENT_LOCAL_INTERVAL_MS = 4000
+const RECENT_LOCAL_INTERVAL_MS = 6000
 /** How often that re-check also fetches, so "behind" counts follow the remote. */
 const RECENT_FETCH_INTERVAL_MS = 5 * 60 * 1000
 /**
@@ -373,6 +374,31 @@ function InitialView(): JSX.Element {
   // and the counts against the remote refs already on disk) is re-read the
   // moment the window comes back and every few seconds while it is visible;
   // the network is touched only every few minutes.
+  const checkedAt = useRepoStore((s) => s.recentRepoCheckedAt)
+  // 用稳定的回调绑定实际挂载的行，筛选、折叠及切换分组时同步停止观察。
+  const [visibility] = useState(() => {
+    if (typeof IntersectionObserver === 'undefined') return null
+    const paths = new Set<string>()
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const path = entry.target.getAttribute('data-repo-path')
+        if (!path) continue
+        if (entry.isIntersecting && entry.target.isConnected) paths.add(path)
+        else paths.delete(path)
+      }
+    })
+    return {
+      paths,
+      observe(row: HTMLLIElement | null) {
+        if (!row) return
+        observer.observe(row)
+        return () => {
+          observer.unobserve(row)
+          paths.delete(row.dataset.repoPath!)
+        }
+      }
+    }
+  })
   const refreshRecentRepoChecks = useRepoStore((s) => s.refreshRecentRepoChecks)
   useEffect(() => {
     let lastFetch = Date.now()
@@ -384,7 +410,7 @@ function InitialView(): JSX.Element {
       if (!event && !fetch && !document.hasFocus() && now - lastCheck < RECENT_BACKGROUND_INTERVAL_MS) return
       if (fetch) lastFetch = now
       lastCheck = now
-      void refreshRecentRepoChecks({ fetch })
+      void refreshRecentRepoChecks({ fetch, visible: visibility?.paths })
       if (event && ownersFailed.current) {
         ownersFailed.current = false
         setOwnersRetry((n) => n + 1)
@@ -398,7 +424,7 @@ function InitialView(): JSX.Element {
       window.removeEventListener('focus', tick)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [refreshRecentRepoChecks])
+  }, [refreshRecentRepoChecks, visibility])
 
   useEffect(() => {
     void loadCurrentUser('github.com').finally(() => setAccountChecked(true))
@@ -532,6 +558,9 @@ function InitialView(): JSX.Element {
       // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
       <li
         key={repo.path}
+        ref={visibility?.observe}
+        data-repo-path={repo.path}
+        title={checkedAt[repo.path] ? t.lastChecked(new Date(checkedAt[repo.path]).toLocaleTimeString(locale)) : undefined}
         // Only the user's own folders take a dragged repository.
         draggable={grouping === 'manual'}
         onDragStart={(e) => {
@@ -871,6 +900,16 @@ function InitialView(): JSX.Element {
 
             {recentRepos.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="rounded-md p-2 text-secondary-text hover:bg-hover-overlay"
+                  disabled={isBatchUpdating}
+                  title={t.refreshAll}
+                  aria-label={t.refreshAll}
+                  onClick={() => void useRepoStore.getState().scanRecentRepos()}
+                >
+                  <RefreshCw size={14} aria-hidden />
+                </button>
                 <label className="relative flex w-52 items-center">
                   <Search size={13} className="pointer-events-none absolute left-2.5 text-tertiary-text" aria-hidden />
                   <input

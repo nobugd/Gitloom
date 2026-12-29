@@ -12,6 +12,7 @@ import {
   FolderGit2,
   GitBranch,
   IdCard,
+  Keyboard,
   LayoutPanelTop,
   ListChecks,
   LockOpen,
@@ -189,6 +190,15 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                       <Moon size={14} className="shrink-0 text-command-blue" aria-hidden />
                     )}
                     <span className="truncate">{t.toggleTheme}</span>
+                  </Command.Item>
+                  <Command.Item
+                    value={`${topBar.shortcuts.title} keyboard shortcuts ?`}
+                    onSelect={() => run(() => window.dispatchEvent(new Event('gitloom:shortcuts')))}
+                    className="cmdk-item"
+                  >
+                    <Keyboard size={14} aria-hidden />
+                    {topBar.shortcuts.title}
+                    <kbd className="ml-auto text-tertiary-text">?</kbd>
                   </Command.Item>
                 </Command.Group>
 

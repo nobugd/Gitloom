@@ -1,4 +1,16 @@
 const ptBR = {
+  shortcuts: {
+    title: 'Atalhos de teclado',
+    navigation: 'Navegação',
+    changes: 'Alterações e commit',
+    review: 'Diff e revisão',
+    overlays: 'Janelas e menus',
+    search: 'Buscar no diff',
+    commit: 'Commit ou confirmar push',
+    unstage: 'Retirar tudo do stage',
+    dismiss: 'Fechar diálogo ou busca',
+    toggle: 'Alternar seleção ou stage do arquivo'
+  },
   neverFetched: 'Nunca buscado',
   justNow: 'Agora mesmo',
   minutesAgo: (minutes: number) => `Há ${minutes} min`,
@@ -216,6 +228,18 @@ const ptBR = {
 type M = typeof ptBR
 
 const en: M = {
+  shortcuts: {
+    title: 'Keyboard shortcuts',
+    navigation: 'Navigation',
+    changes: 'Changes & commit',
+    review: 'Diff & review',
+    overlays: 'Overlays',
+    search: 'Search in diff',
+    commit: 'Commit or confirm push',
+    unstage: 'Unstage all',
+    dismiss: 'Close active dialog or search',
+    toggle: 'Toggle file selection or staging'
+  },
   neverFetched: 'Never fetched',
   justNow: 'Just now',
   minutesAgo: (minutes) => `${minutes} min ago`,
@@ -422,6 +446,18 @@ const en: M = {
 }
 
 const es: M = {
+  shortcuts: {
+    title: 'Atajos de teclado',
+    navigation: 'Navegación',
+    changes: 'Cambios y commit',
+    review: 'Diff y revisión',
+    overlays: 'Ventanas y menús',
+    search: 'Buscar en el diff',
+    commit: 'Commit o confirmar push',
+    unstage: 'Quitar todo del stage',
+    dismiss: 'Cerrar diálogo o búsqueda',
+    toggle: 'Alternar selección o stage del archivo'
+  },
   neverFetched: 'Nunca obtenido',
   justNow: 'Ahora mismo',
   minutesAgo: (minutes) => `Hace ${minutes} min`,
@@ -628,6 +664,18 @@ const es: M = {
 }
 
 const zhCN: M = {
+  shortcuts: {
+    title: '快捷键',
+    navigation: '导航',
+    changes: '更改与提交',
+    review: '差异与审查',
+    overlays: '弹窗与搜索',
+    search: '在差异中搜索',
+    commit: '提交或确认推送',
+    unstage: '全部取消暂存',
+    dismiss: '关闭当前弹窗或搜索',
+    toggle: '切换文件选中或暂存状态'
+  },
   neverFetched: '尚未抓取',
   justNow: '刚刚',
   minutesAgo: (minutes) => `${minutes} 分钟前`,

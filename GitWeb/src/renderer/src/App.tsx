@@ -17,7 +17,8 @@ import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
 import AssistantEdge from './components/AssistantEdge'
 import TopBar, { WorkbenchIconRail } from './components/TopBar'
-import WorkbenchView from './views/WorkbenchView'
+import { isOverlayActive } from './lib/useFocusTrap'
+import WorkbenchView, { panelSkeleton as canvas } from './views/WorkbenchView'
 import UpdateBadge from './components/UpdateBadge'
 import ErrorExplainButton from './components/ErrorExplainButton'
 import { useDocumentLanguage, useT } from './lib/i18n'
@@ -37,7 +38,7 @@ const AiChatView = lazy(() => import('./views/AiChatView'))
 const SettingsView = lazy(() => import('./views/SettingsView'))
 const AboutView = lazy(() => import('./views/AboutView'))
 
-const canvas = <div className="h-full w-full flex-1 bg-midnight-base" aria-busy="true" />
+const ShortcutsDialog = lazy(() => import('./components/ShortcutsDialog'))
 
 // Shown after switching onto a branch whose changes were parked in a stash
 // (typically by the blocked-switch dialog), so getting them back is one click.
@@ -148,6 +149,34 @@ const DEFAULT_CHAT_WIDTH = 400
 const INBOX_POLL_MS = 5 * 60 * 1000
 
 function App(): JSX.Element {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const open = (): void => setShow(true)
+    function onKey(event: KeyboardEvent): void {
+      if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+      if (event.defaultPrevented || event.isComposing || isOverlayActive()) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
+      event.preventDefault()
+      open()
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('gitloom:shortcuts', open)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('gitloom:shortcuts', open)
+    }
+  }, [])
+
+  return (
+    <>
+      <AppContent />
+      {show && <Suspense fallback={null}><ShortcutsDialog close={() => setShow(false)} /></Suspense>}
+    </>
+  )
+}
+
+function AppContent(): JSX.Element {
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const view = useRepoStore((s) => s.view)
   const openRepository = useRepoStore((s) => s.openRepository)
@@ -306,7 +335,7 @@ function App(): JSX.Element {
       // Skip background polls while the document is hidden — focus handler
       // refreshes immediately when the window returns.
       if (document.visibilityState !== 'visible') return
-      void refreshStatus()
+      void refreshStatus({ background: true })
     }
 
     function startPolling(): void {
@@ -497,8 +526,8 @@ function App(): JSX.Element {
                 ) : (
                   <Suspense fallback={canvas}>
                     {baseView === 'changes' && <ChangesView />}
-                    {baseView === 'history' && <HistoryView />}
-                    {baseView === 'stash' && <StashesView />}
+                    {baseView === 'history' && <HistoryView key={currentRepoPath} />}
+                    {baseView === 'stash' && <StashesView key={currentRepoPath} />}
                     {baseView === 'pullRequests' && <PullRequestsView />}
                     {baseView === 'actions' && <ActionsView />}
                     {baseView === 'collaborators' && <CollaboratorsView />}

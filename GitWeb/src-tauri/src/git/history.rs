@@ -906,7 +906,7 @@ fn parse_stat_records(stdout: &str) -> Vec<(CommitSummary, String)> {
 // --- Branches and worktrees --------------------------------------------------
 
 pub async fn get_branches(cwd: &Path) -> AppResult<Vec<BranchInfo>> {
-    if let Some(branches) = fast::resolve_git_dirs(cwd).and_then(|d| d.branches()) { return Ok(branches); }
+    if let Some(branches) = fast::enumerate_refs(cwd, fast::Dirs::branches).await { return Ok(branches); }
     git_branches(cwd).await
 }
 
@@ -1001,7 +1001,7 @@ pub async fn create_branch(name: &str, cwd: &Path, checkout: bool, from: Option<
 /// Remote-tracking branches (origin/foo), minus the symbolic origin/HEAD. Used
 /// to offer branches that exist on the remote but were never checked out here.
 pub async fn get_remote_branches(cwd: &Path) -> AppResult<Vec<String>> {
-    if let Some(branches) = fast::resolve_git_dirs(cwd).and_then(|d| d.remote_branches()) { return Ok(branches); }
+    if let Some(branches) = fast::enumerate_refs(cwd, fast::Dirs::remote_branches).await { return Ok(branches); }
     let result = super::read(&["branch", "-r", "--format=%(refname:lstrip=2)%09%(symref)"], cwd).await?;
     let result = check(result, &["branch", "-r"])?;
     Ok(result
@@ -1316,8 +1316,8 @@ pub async fn get_commit_diff(hash: &str, path: &str, cwd: &Path) -> AppResult<St
 /// whose log need not contain any remote ref to reason from. None when there
 /// is no remote, or git could not answer.
 pub(super) async fn get_unpublished_hashes(cwd: &Path) -> AppResult<Option<HashSet<String>>> {
-    let snapshot = || fast::resolve_git_dirs(cwd).and_then(|d| d.unpublished());
-    let key = match snapshot() {
+    let snapshot = || fast::enumerate_refs(cwd, fast::Dirs::unpublished);
+    let key = match snapshot().await {
         Some(None) => return Ok(None),
         Some(key) => key,
         None => {
@@ -1333,7 +1333,7 @@ pub(super) async fn get_unpublished_hashes(cwd: &Path) -> AppResult<Option<HashS
     }
     let hashes = result.stdout.lines().map(str::trim).filter(|line| !line.is_empty()).map(String::from).collect();
     // rev-list 使用活动引用，执行期间若发生 fetch 或切换分支则不写缓存。
-    if key.is_some() && snapshot().flatten() == key { fast::put(Kind::Unpublished, key, &hashes); }
+    if key.is_some() && snapshot().await.flatten() == key { fast::put(Kind::Unpublished, key, &hashes); }
     Ok(Some(hashes))
 }
 

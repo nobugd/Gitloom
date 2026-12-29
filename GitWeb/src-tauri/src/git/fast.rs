@@ -198,6 +198,13 @@ pub(super) fn resolve_refs_only(cwd: &Path) -> Option<Dirs> {
     Some(dirs)
 }
 
+// 松散引用、packed-refs 和关联工作树的规模没有上限。每次在阻塞线程重新解析目录，
+// 让 rev-list 前后的快照也能感知配置变化，保留 None 触发的 Git 回退。
+pub(super) async fn enumerate_refs<T: Send + 'static>(cwd: &Path, read: fn(&Dirs) -> Option<T>) -> Option<T> {
+    let cwd = cwd.to_owned();
+    crate::ipc::blocking(move || resolve_git_dirs(&cwd).as_ref().and_then(read)).await
+}
+
 pub(super) fn resolve_git_dirs(cwd: &Path) -> Option<Dirs> {
     let mut dirs = resolve_refs_only(cwd)?;
     let home = env::var_os("HOME").map(PathBuf::from).or_else(env::home_dir)?;

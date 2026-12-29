@@ -17,7 +17,8 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { useAiStore, isAiConfigured, countPendingGates } from '../store/aiStore'
+import { providerName } from '../lib/ai/providerOptions'
+import { useAiStore, type UiToolCall, isAiConfigured, countPendingGates } from '../store/aiStore'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 import { useRepoStore } from '../store/repoStore'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -116,6 +117,48 @@ function TextResultToggle({ text }: { text: string }): JSX.Element | null {
         </div>
       )}
     </div>
+  )
+}
+
+// 只展示成功读取的来源，不把检索范围当成文件数量，也不回显工具返回的正文。
+export function readToolSources(calls: UiToolCall[]): string[] {
+  const sources = new Set<string>()
+  for (const { call, resolvedArgs, status, preview } of calls) {
+    if (status !== 'completed' || (preview.severity && preview.severity !== 'read')) continue
+    const { path, ref, hash, pattern, terms, scope } = { ...call.arguments, ...resolvedArgs }
+    switch (call.name) {
+      case 'read_file':
+      case 'explain_file_history':
+        if (path) sources.add(path)
+        break
+      case 'read_commit':
+      case 'get_commit_patch':
+      case 'get_commit_diff':
+        sources.add(`${ref || hash || 'HEAD'}${path ? ':' + path : ''}`)
+        break
+      case 'list_files':
+      case 'read_changes':
+      case 'get_diff':
+      case 'search_history':
+      case 'list_commits':
+        sources.add(path || `${call.name} · ${pattern || terms || scope || ref || '*'}`)
+    }
+  }
+  return [...sources]
+}
+
+function ReadDisclosure({ calls }: { calls: UiToolCall[] }): JSX.Element | null {
+  const t = useT()
+  const provider = useAiStore((s) => s.settings?.activeProvider)
+  const sources = readToolSources(calls)
+  if (!provider || !sources.length) return null
+  return (
+    <details className="max-w-full rounded-lg bg-coal-raised/50 px-2.5 py-1 text-meta text-secondary-text">
+      <summary className="cursor-pointer">{t.tools.readSources(sources.length, providerName(t.aiSettings, provider))}</summary>
+      <ul className="mt-1 font-mono [overflow-wrap:anywhere]">
+        {sources.map((source) => <li key={source}>{source}</li>)}
+      </ul>
+    </details>
   )
 }
 
@@ -609,6 +652,7 @@ function AiChatView(): JSX.Element {
                   // lines up with the replies and tool cards around it.
                   <div key={item.id} className="flex items-start gap-2">
                     <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                      <ReadDisclosure calls={item.steps.map((step) => step.uiCall)} />
                       <ToolRunGroup
                         toolName={item.toolName}
                         steps={item.steps}
@@ -650,6 +694,9 @@ function AiChatView(): JSX.Element {
                             <Markdown text={item.message.content} icons />
                           </div>
                         ))}
+                      {item.message.role === 'assistant' && !item.message.investigation && item.message.toolCalls && (
+                        <ReadDisclosure calls={item.message.toolCalls} />
+                      )}
                       {item.message.toolCalls?.map((uiCall) => (
                         <div key={uiCall.call.id} className="w-full">
                           <ToolCallCard messageId={item.message.id} uiCall={uiCall} />

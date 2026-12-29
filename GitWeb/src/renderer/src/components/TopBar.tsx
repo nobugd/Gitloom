@@ -49,13 +49,12 @@ import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import ConfirmDialog, { PromptDialog } from './ConfirmDialog'
 import Github from './icons/Github'
-import { openSettings } from '../lib/openAiSettings'
+import { openSettings, toggleSettings } from '../lib/openAiSettings'
 import { useT } from '../lib/i18n'
 import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
 import UpstreamSyncCard from './UpstreamSyncCard'
 import { LaneMark } from './RepoLane'
-import SegmentThumb from './SegmentThumb'
 import { isConflicted } from '../../../shared/git'
 
 function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
@@ -1338,7 +1337,6 @@ function TopBar(): JSX.Element {
   const pendingMessages = useInboxStore(pendingMessageCount)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
   const layoutMode = useWorkbenchLayoutStore((s) => s.mode)
-  const setLayoutMode = useWorkbenchLayoutStore((s) => s.setMode)
   const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const [railWidth, setRailWidth] = useState(readSavedRailWidth)
   const railDraggingRef = useRef(false)
@@ -1428,25 +1426,6 @@ function TopBar(): JSX.Element {
 
           <span className="min-w-2 flex-1" />
 
-          <div className="clone-segmented shrink-0" role="radiogroup" aria-label={t.layoutWorkbench}>
-            <SegmentThumb activeKey={layoutMode} />
-            <button
-              type="button"
-              role="radio"
-              aria-checked={false}
-              onClick={() => setLayoutMode('standard')}
-              title={t.switchToStandard}
-              className="clone-segment"
-            >
-              <PanelLeft size={14} aria-hidden />
-              <span>{t.layoutStandard}</span>
-            </button>
-            <button type="button" role="radio" aria-checked={true} className="clone-segment">
-              <LayoutPanelTop size={14} aria-hidden />
-              <span>{t.layoutWorkbench}</span>
-            </button>
-          </div>
-
           <GithubUserCard compact />
           <UpdateIconButton iconBtn={iconBtn} />
         </header>
@@ -1529,19 +1508,10 @@ function TopBar(): JSX.Element {
             <UpstreamSyncCard compact={false} variant="rail" />
           </div>
 
-          {/* Account + layout toggle + back + settings footer — mirrors Northline's bottom bar */}
+          {/* Account + back + layout toggle + settings footer — mirrors Northline's bottom bar */}
           <footer className="flex items-center gap-1 border-t border-default-border px-2 py-2">
             <GithubUserCard compact={false} rail />
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
-              <button
-                type="button"
-                className={iconBtn(false)}
-                onClick={toggleLayoutMode}
-                title={t.switchToWorkbench}
-                aria-label={t.switchToWorkbench}
-              >
-                <LayoutPanelTop size={14} aria-hidden />
-              </button>
               <button
                 type="button"
                 className={iconBtn(false)}
@@ -1554,10 +1524,21 @@ function TopBar(): JSX.Element {
               <UpdateIconButton iconBtn={iconBtn} />
               <button
                 type="button"
+                className={iconBtn(false)}
+                onClick={toggleLayoutMode}
+                title={t.switchToWorkbench}
+                aria-label={t.switchToWorkbench}
+              >
+                <LayoutPanelTop size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                data-settings-trigger="true"
                 className={iconBtn(view === 'settings')}
-                onClick={() => setView('settings')}
+                onClick={toggleSettings}
                 title={t.tabs.settings}
                 aria-label={t.tabs.settings}
+                aria-pressed={view === 'settings'}
                 aria-current={view === 'settings' ? 'page' : undefined}
               >
                 <Settings2 size={14} aria-hidden />
@@ -1640,7 +1621,8 @@ function TopBar(): JSX.Element {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setView(tab.id)}
+              data-settings-trigger={tab.id === 'settings' ? 'true' : undefined}
+              onClick={() => (tab.id === 'settings' ? toggleSettings() : setView(tab.id))}
               onKeyDown={(event) => {
                 if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
                 const last = narrowTabs.length - 1
@@ -1701,6 +1683,7 @@ export function WorkbenchIconRail(): JSX.Element {
   const commitCollapsed = useWorkbenchLayoutStore((s) => s.panes.commitCollapsed)
   const setActiveTool = useWorkbenchLayoutStore((s) => s.setActiveTool)
   const toggleLeftTool = useWorkbenchLayoutStore((s) => s.toggleLeftTool)
+  const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const t = useT().topBar
   const messagesLabel = useT().inbox.title
 
@@ -1786,9 +1769,20 @@ export function WorkbenchIconRail(): JSX.Element {
       <div className="mt-auto flex flex-col items-center gap-1">
         <button
           type="button"
-          onClick={() => setView('settings')}
+          onClick={toggleLayoutMode}
+          title={t.switchToStandard}
+          aria-label={t.switchToStandard}
+          className={railBtn(false)}
+        >
+          <PanelLeft size={18} strokeWidth={1.65} aria-hidden />
+        </button>
+        <button
+          type="button"
+          data-settings-trigger="true"
+          onClick={toggleSettings}
           title={t.tabs.settings}
           aria-label={t.tabs.settings}
+          aria-pressed={view === 'settings'}
           aria-current={view === 'settings' ? 'page' : undefined}
           className={railBtn(view === 'settings')}
         >

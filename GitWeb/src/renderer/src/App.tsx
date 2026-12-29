@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, Archive, CheckCircle2, X } from 'lucide-react'
-import { useRepoStore } from './store/repoStore'
+import { useRepoStore, type ViewName } from './store/repoStore'
 import { usePullRequestStore } from './store/pullRequestStore'
 import { useAppSettingsStore } from './store/appSettingsStore'
 import { isAiConfigured, useAiStore } from './store/aiStore'
@@ -8,6 +8,8 @@ import { useGithubAuthStore } from './store/githubAuthStore'
 import { useInboxStore } from './store/inboxStore'
 import { useWorkbenchLayoutStore } from './store/workbenchLayoutStore'
 import { useResolvedTheme } from './lib/theme'
+import { prefersReducedMotion } from './lib/disintegrate'
+import { circleRevealFrames, SHEET_CLOSE_EASE, SHEET_EXPO, SHEET_SPRING } from './lib/sheetReveal'
 import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/useMediaQuery'
 import InitialView from './views/InitialView'
 import WelcomeView from './views/WelcomeView'
@@ -65,6 +67,76 @@ function BranchStashBanner(): JSX.Element | null {
   )
 }
 
+/**
+ * Settings overlay that blooms out of the bottom-left Settings button and folds
+ * back into it on close, matching Gitin's radial reveal/retract motion.
+ */
+function SettingsSheet({ open }: { open: boolean }): JSX.Element | null {
+  const [closing, setClosing] = useState(false)
+  const [shownOpen, setShownOpen] = useState(open)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  if (shownOpen !== open) {
+    setShownOpen(open)
+    if (open) setClosing(false)
+    else if (!prefersReducedMotion()) setClosing(true)
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const sheet = sheetRef.current
+    if (!sheet || prefersReducedMotion()) return
+    const trigger = document.querySelector<HTMLElement>('[data-settings-trigger="true"]')
+    const reveal = sheet.animate(circleRevealFrames(sheet, trigger), { duration: 540, easing: SHEET_SPRING })
+    const contentAnim = contentRef.current?.animate(
+      [{ opacity: 0, transform: 'translate(-12px, 10px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 340, delay: 100, easing: SHEET_EXPO, fill: 'backwards' }
+    )
+    return () => {
+      reveal.cancel()
+      contentAnim?.cancel()
+    }
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (!closing) return
+    const sheet = sheetRef.current
+    if (!sheet) {
+      setClosing(false)
+      return
+    }
+    const trigger = document.querySelector<HTMLElement>('[data-settings-trigger="true"]')
+    const [shut, full] = circleRevealFrames(sheet, trigger)
+    const contentAnim = contentRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 140,
+      easing: 'ease-out',
+      fill: 'forwards'
+    })
+    const fold = sheet.animate([full, shut], { duration: 420, easing: SHEET_CLOSE_EASE, fill: 'forwards' })
+    let live = true
+    fold.finished.then(
+      () => live && setClosing(false),
+      () => undefined
+    )
+    return () => {
+      live = false
+      contentAnim?.cancel()
+      fold.cancel()
+    }
+  }, [closing])
+
+  if (!open && !closing) return null
+
+  return (
+    <div ref={sheetRef} className="settings-sheet" inert={!open || undefined}>
+      <div ref={contentRef} className="settings-sheet-content">
+        <SettingsView />
+      </div>
+    </div>
+  )
+}
+
 const MIN_CHAT_WIDTH = AI_CHAT_MIN_WIDTH
 const MAX_CHAT_WIDTH = 720
 const DEFAULT_CHAT_WIDTH = 400
@@ -96,7 +168,12 @@ function App(): JSX.Element {
   const setPanelOpen = useAiStore((s) => s.setPanelOpen)
 
   const [chatWidth, setChatWidth] = useState(DEFAULT_CHAT_WIDTH)
+  const [lastContentView, setLastContentView] = useState<Exclude<ViewName, 'settings' | 'about'>>('changes')
   const draggingRef = useRef(false)
+
+  if (view !== 'settings' && view !== 'about' && lastContentView !== view) {
+    setLastContentView(view)
+  }
 
   const handleChatResizeStart = useCallback(
     (e: React.MouseEvent) => {
@@ -333,7 +410,9 @@ function App(): JSX.Element {
   const dockedChat = panelOpen && !floating && !compactShell
   const overlayChat = panelOpen && (floating || compactShell)
   const workbenchShell = !narrowShell && layoutMode === 'workbench'
-  const showWorkbench = workbenchShell && (view === 'changes' || view === 'history' || view === 'stash')
+  const settingsOpen = view === 'settings'
+  const baseView = settingsOpen ? lastContentView : view
+  const showWorkbench = workbenchShell && (baseView === 'changes' || baseView === 'history' || baseView === 'stash')
 
   return (
     <div className={`nl-shell flex h-screen overflow-hidden ${narrowShell || workbenchShell ? 'flex-col' : 'flex-row'}`}>
@@ -386,22 +465,24 @@ function App(): JSX.Element {
           {/* The chat and its island live on this area's right edge. */}
           <div className="relative flex min-h-0 flex-1">
             <main className="view-enter relative min-w-0 flex-1 overflow-hidden">
-              <FileInsightPanel />
-              {showWorkbench ? (
-                <WorkbenchView />
-              ) : (
-                <>
-                  {view === 'changes' && <ChangesView />}
-                  {view === 'history' && <HistoryView />}
-                  {view === 'stash' && <StashesView />}
-                  {view === 'pullRequests' && <PullRequestsView />}
-                  {view === 'actions' && <ActionsView />}
-                  {view === 'collaborators' && <CollaboratorsView />}
-                  {view === 'dashboard' && <DashboardView />}
-                  {view === 'messages' && <MessagesView />}
-                  {view === 'settings' && <SettingsView />}
-                </>
-              )}
+              <div className="h-full w-full" inert={settingsOpen || undefined}>
+                <FileInsightPanel />
+                {showWorkbench ? (
+                  <WorkbenchView />
+                ) : (
+                  <>
+                    {baseView === 'changes' && <ChangesView />}
+                    {baseView === 'history' && <HistoryView />}
+                    {baseView === 'stash' && <StashesView />}
+                    {baseView === 'pullRequests' && <PullRequestsView />}
+                    {baseView === 'actions' && <ActionsView />}
+                    {baseView === 'collaborators' && <CollaboratorsView />}
+                    {baseView === 'dashboard' && <DashboardView />}
+                    {baseView === 'messages' && <MessagesView />}
+                  </>
+                )}
+              </div>
+              <SettingsSheet open={settingsOpen} />
             </main>
 
             {dockedChat && (

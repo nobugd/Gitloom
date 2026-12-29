@@ -2,31 +2,19 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEven
 import { countPendingGates, useAiStore, type ChatUiMessage } from '../store/aiStore'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
+import { circleRevealFrames, SHEET_CLOSE_EASE, SHEET_EXPO, SHEET_SPRING } from '../lib/sheetReveal'
 import { clampOrb, dropOrb, loadOrbPosition, ORB_HOME, saveOrbPosition, type Box, type OrbPosition } from '../lib/orbPosition'
 import { GitinFace, useGitinLife, useGitinMood, useGitinStatus } from './Gitin'
 
 /** How far the pointer must move before a press becomes a drag (and stops being a click). */
 const DRAG_START = 4
 
-const SPRING = 'cubic-bezier(0.32, 0.72, 0, 1)'
 /** The glide after a drop: .edge-orb[data-gliding]'s transform transition in global.css. */
 const GLIDE_MS = 560
-const EXPO = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
 function lastReplyId(messages: ChatUiMessage[]): string | null {
   for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === 'assistant') return messages[i].id
   return null
-}
-
-/** The sheet as a circle the size of the orb (first frame) and grown to cover it all (second). */
-function revealFrames(sheet: HTMLElement, orb: HTMLElement | null): [Keyframe, Keyframe] {
-  const s = sheet.getBoundingClientRect()
-  const o = orb?.getBoundingClientRect()
-  if (!o) return [{ transform: `translateX(${s.width}px)` }, { transform: 'translateX(0px)' }]
-  const cx = o.left + o.width / 2 - s.left
-  const cy = o.top + o.height / 2 - s.top
-  const r = Math.hypot(Math.max(cx, s.width - cx), Math.max(cy, s.height - cy))
-  return [{ clipPath: `circle(${o.width / 2}px at ${cx}px ${cy}px)` }, { clipPath: `circle(${r}px at ${cx}px ${cy}px)` }]
 }
 
 type Measured = { area: Box; orb: Box }
@@ -143,11 +131,11 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
     if (!open) return
     const sheet = sheetRef.current
     if (!sheet || prefersReducedMotion()) return
-    sheet.animate(revealFrames(sheet, orbRef.current), { duration: 620, easing: SPRING })
+    sheet.animate(circleRevealFrames(sheet, orbRef.current), { duration: 620, easing: SHEET_SPRING })
     contentRef.current?.animate([{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], {
       duration: 380,
       delay: 180,
-      easing: EXPO,
+      easing: SHEET_EXPO,
       fill: 'backwards'
     })
   }, [open])
@@ -159,9 +147,9 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
       setClosing(false)
       return
     }
-    const [shut, full] = revealFrames(sheet, orbRef.current)
+    const [shut, full] = circleRevealFrames(sheet, orbRef.current)
     contentRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' })
-    const fold = sheet.animate([full, shut], { duration: 460, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' })
+    const fold = sheet.animate([full, shut], { duration: 460, easing: SHEET_CLOSE_EASE, fill: 'forwards' })
     let live = true
     fold.finished.then(
       () => live && setClosing(false),

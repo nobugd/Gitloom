@@ -532,8 +532,8 @@ const createApi = (invoke: Invoke) => ({
     clear: (): Promise<void> => invoke('aiLog:clear')
   },
   diagnostics: {
-    run: (cwd: string | null): Promise<DiagnosticCheck[]> => invoke('diagnostics:run', cwd),
-    fix: (id: DiagnosticFixId, cwd: string | null): Promise<DiagnosticCheck[]> => invoke('diagnostics:fix', id, cwd)
+    run: (cwd: string | null, includeGithub: boolean): Promise<DiagnosticCheck[]> => invoke('diagnostics:run', cwd, includeGithub),
+    fix: (id: DiagnosticFixId, cwd: string | null, includeGithub: boolean): Promise<DiagnosticCheck[]> => invoke('diagnostics:fix', id, cwd, includeGithub)
   },
   settings: {
     get: (): Promise<AppSettings> => invoke('settings:get'),

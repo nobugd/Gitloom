@@ -103,6 +103,7 @@ pub fn sort_checks(mut checks: Vec<DiagnosticCheck>) -> Vec<DiagnosticCheck> {
 /// Where the checks run: the user's home and git's own environment. Tests
 /// point git at a config file of their own instead of the user's.
 struct Probe {
+    include_github: bool,
     home: PathBuf,
     env: HashMap<String, String>,
 }
@@ -262,9 +263,9 @@ async fn run_checks(ctx: &Ctx, probe: &Probe, cwd: Option<&Path>) -> Vec<Diagnos
         lfs_check(probe, cwd),
         ssh_check(cwd),
         credential_helper_check(probe),
-        github_check(ctx)
+        async { if probe.include_github { Some(github_check(ctx).await) } else { None } }
     );
-    let checks = [Some(git_check), Some(identity), safe_directory, long_paths, Some(lfs), ssh, Some(helper), Some(github)];
+    let checks = [Some(git_check), Some(identity), safe_directory, long_paths, Some(lfs), ssh, Some(helper), github];
     sort_checks(checks.into_iter().flatten().collect())
 }
 
@@ -282,20 +283,20 @@ async fn apply_fix(ctx: &Ctx, probe: &Probe, id: &str, cwd: Option<&Path>) -> Ap
     Ok(run_checks(ctx, probe, cwd).await)
 }
 
-fn user_probe() -> Probe {
-    Probe { home: std::env::home_dir().unwrap_or_else(std::env::temp_dir), env: HashMap::new() }
+fn user_probe(include_github: bool) -> Probe {
+    Probe { include_github, home: std::env::home_dir().unwrap_or_else(std::env::temp_dir), env: HashMap::new() }
 }
 
 pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Option<Value>> {
     let value = match channel {
         "diagnostics:run" => {
             let cwd: Option<PathBuf> = args.get::<Option<String>>(0)?.map(PathBuf::from);
-            json(run_checks(ctx, &user_probe(), cwd.as_deref()).await)?
+            json(run_checks(ctx, &user_probe(args.get::<Option<bool>>(1)?.unwrap_or(false)), cwd.as_deref()).await)?
         }
         "diagnostics:fix" => {
             let id: String = args.get(0)?;
             let cwd: Option<PathBuf> = args.get::<Option<String>>(1)?.map(PathBuf::from);
-            json(apply_fix(ctx, &user_probe(), &id, cwd.as_deref()).await?)?
+            json(apply_fix(ctx, &user_probe(args.get::<Option<bool>>(2)?.unwrap_or(false)), &id, cwd.as_deref()).await?)?
         }
         _ => return Ok(None),
     };
@@ -334,7 +335,7 @@ mod tests {
             ("GIT_CONFIG_GLOBAL".to_string(), dir.path("global.gitconfig")),
             ("GIT_CONFIG_NOSYSTEM".to_string(), "1".to_string()),
         ]);
-        Probe { home: dir.0.clone(), env }
+        Probe { include_github: true, home: dir.0.clone(), env }
     }
 
     fn by_id(checks: &[DiagnosticCheck], id: &str) -> Option<DiagnosticCheck> {
@@ -377,7 +378,9 @@ mod tests {
         crate::testing::init_repo(&repo);
         crate::testing::git(&repo, &["remote", "add", "origin", "git@github.com:acme/site.git"]);
         std::fs::write(repo.join(".gitattributes"), "*.psd filter=lfs diff=lfs merge=lfs -text\n").unwrap();
-        let checks = run_checks(&ctx, &test_probe(&dir), Some(&repo)).await;
+        let probe = Probe { include_github: false, ..test_probe(&dir) };
+        let checks = run_checks(&ctx, &probe, Some(&repo)).await;
+        assert!(by_id(&checks, "github").is_none());
         assert_eq!(by_id(&checks, "safeDirectory").unwrap().status, "ok");
         assert!(by_id(&checks, "ssh").is_some());
         // Either git-lfs is installed here (ok) or the repository needs it (error), never the quiet "info".

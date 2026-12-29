@@ -3,6 +3,7 @@ import type { AiSettings } from '../src/shared/ai'
 import { commitMessageLanguageInstruction } from '../src/shared/aiPrompts'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
 import { buildLocalCommitContext } from '../src/shared/commitContext'
+import { saveProjectCommitPreferences } from '../src/renderer/src/lib/projectCommitPreferences'
 
 const localContext = buildLocalCommitContext({
   repoPath: 'C:/repo', status: { branch: 'feature' } as never, log: [],
@@ -16,11 +17,13 @@ const settings = {
 const draft = { summary: 'Fix {{branch}}', description: 'Details' }
 const send = vi.fn(async (_config: unknown, _key: string, _messages: { content: string }[]) => JSON.stringify(draft))
 vi.mock('../src/renderer/src/lib/ai/providers', () => ({ sendChatRequest: send, wholeContent: (text: string) => text }))
+const config = vi.fn(async () => ({ settings, apiKey: 'mock' }))
+vi.mock('../src/renderer/src/lib/commitAi', () => ({ getCommitAiConfig: config }))
 vi.mock('../src/renderer/src/store/aiStore', () => ({ getActiveAiConfig: async () => ({ settings, apiKey: 'mock' }) }))
 vi.mock('../src/renderer/src/lib/branchProtection', () => ({ directPushBlock: async () => null }))
 
 const git = {
-  status: vi.fn(), operationInProgress: vi.fn(), log: vi.fn(),
+  status: vi.fn(), operationInProgress: vi.fn(), log: vi.fn(), remoteUrl: async () => 'https://user:secret@gitlab.corp/team/repo.git?token=hidden',
   commitTarget: vi.fn(async () => ({ branch: 'feature', head: 'old', tree: 'tree', paths: [] })),
   scanSensitive: vi.fn(async () => ({ findings: [], truncated: false })),
   diffStagedAll: vi.fn(async () => 'diff'), diffUnstagedAll: vi.fn(async () => 'diff')
@@ -28,7 +31,12 @@ const git = {
 const commitChanges = vi.fn(async () => undefined)
 vi.stubGlobal('window', { assistantApi: { git }, api: { git } })
 vi.stubGlobal('navigator', { languages: ['en'] })
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', {
+  getItem: (key: string) => storage.get(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+  removeItem: (key: string) => storage.delete(key)
+})
 const { useAppSettingsStore } = await import('../src/renderer/src/store/appSettingsStore')
 const { useRepoStore } = await import('../src/renderer/src/store/repoStore')
 const { generateCommitMessage } = await import('../src/renderer/src/lib/ai/commitMessage')
@@ -41,6 +49,7 @@ const app = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  storage.clear()
   useAppSettingsStore.setState({ settings: app })
   useRepoStore.setState({ currentRepoPath: 'C:/repo', status: { branch: 'feature' } as never, commitChanges })
 })
@@ -56,6 +65,8 @@ it.each(['M', '?'])('approves and executes the same locally rendered message for
   expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', index === '?' ? 'all' : 'staged')
   const prompt = send.mock.calls[0][2][1].content
   expect(prompt).toContain('Japanese')
+  expect(prompt).toContain('https://gitlab.corp/team/repo')
+  expect(prompt).not.toMatch(/secret|token=hidden/)
   expect(prompt).not.toContain('PRIVATE')
   expect(resolvedArgs).toMatchObject({ summary: 'PRIVATE [feature] Fix {{branch}}', description: 'Details\na.ts' })
   expect(preview.fields.slice(-2).map((field) => field.value)).toEqual([resolvedArgs.summary, resolvedArgs.description])
@@ -64,6 +75,28 @@ it.each(['M', '?'])('approves and executes the same locally rendered message for
   await executeToolCall({ ...call, arguments: resolvedArgs })
   expect(commitChanges).toHaveBeenCalledWith(resolvedArgs.summary, resolvedArgs.description, expect.objectContaining({ tree: 'tree' }), window.assistantApi)
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('uses the repository provider and local preferences until global inheritance is restored', async () => {
+  git.status.mockResolvedValue({ branch: 'feature', entries: [{ index: 'M', worktree: ' ', path: 'a.ts' }] })
+  saveProjectCommitPreferences('C:/repo', { commitLanguage: 'es', commitTemplate: 'LOCAL {{summary}}', commitMaxLength: 160 })
+  const local = await prepareToolCall(call)
+  expect(config).toHaveBeenCalledWith('C:/repo')
+  expect(send.mock.calls[0][2][1].content).toContain('Spanish')
+  expect(send.mock.calls[0][2][1].content).toContain('within 160 characters')
+  expect(send.mock.calls[0][2][1].content).not.toContain('LOCAL')
+  expect(local.resolvedArgs.summary).toBe('LOCAL Fix {{branch}}')
+  saveProjectCommitPreferences('C:/repo', null)
+  const inherited = await prepareToolCall(call)
+  expect(inherited.resolvedArgs.summary).toBe('PRIVATE [feature] Fix {{branch}}')
+  expect(send.mock.calls[1][2][1].content).toContain('Japanese')
+})
+
+it('does not send a diff when the selected commit provider is unavailable', async () => {
+  git.status.mockResolvedValue({ branch: 'feature', entries: [{ index: 'M', worktree: ' ', path: 'a.ts' }] })
+  config.mockRejectedValueOnce(new Error('Provider unavailable'))
+  await expect(prepareToolCall(call)).rejects.toThrow('Provider unavailable')
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('honors the configured generated commit length limit', async () => {

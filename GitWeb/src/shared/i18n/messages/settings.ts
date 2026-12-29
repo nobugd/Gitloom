@@ -16,7 +16,7 @@ const ptBR = {
     aiRules: 'Ações da IA',
     aiRulesHint: 'Regras e registro',
     diagnostics: 'Diagnóstico',
-    diagnosticsHint: 'Git, GitHub e IA',
+    diagnosticsHint: 'Git e IA',
     gitin: 'Gitin',
     gitinHint: 'Aparência e cor do assistente'
   },
@@ -327,7 +327,7 @@ const en: M = {
     aiRules: 'AI actions',
     aiRulesHint: 'Rules and log',
     diagnostics: 'Diagnostics',
-    diagnosticsHint: 'Git, GitHub and AI',
+    diagnosticsHint: 'Git and AI',
     gitin: 'Gitin',
     gitinHint: 'How the assistant looks'
   },
@@ -634,7 +634,7 @@ const es: M = {
     aiRules: 'Acciones de la IA',
     aiRulesHint: 'Reglas y registro',
     diagnostics: 'Diagnóstico',
-    diagnosticsHint: 'Git, GitHub e IA',
+    diagnosticsHint: 'Git e IA',
     gitin: 'Gitin',
     gitinHint: 'Aspecto y color del asistente'
   },
@@ -942,7 +942,7 @@ const zhCN: M = {
     aiRules: 'AI 操作',
     aiRulesHint: '规则和日志',
     diagnostics: '诊断',
-    diagnosticsHint: 'Git、GitHub 和 AI',
+    diagnosticsHint: 'Git 和 AI',
     gitin: 'Gitin',
     gitinHint: '助手的外观和颜色'
   },

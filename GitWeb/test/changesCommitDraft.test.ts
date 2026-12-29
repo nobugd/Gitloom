@@ -2,6 +2,7 @@ import React, { Children, createElement, isValidElement, type ReactNode } from '
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
+import { saveProjectCommitPreferences } from '../src/renderer/src/lib/projectCommitPreferences'
 
 // Run the mounted view's subscriptions explicitly since server rendering skips effects.
 const effects: React.EffectCallback[] = []
@@ -13,15 +14,17 @@ const generate = vi.fn(async () => ({ summary: 'Generated', description: 'Body' 
 const config = vi.fn(async () => ({ settings: {}, apiKey: 'mock' }))
 vi.mock('../src/renderer/src/lib/ai/commitMessage', () => ({ generateCommitMessage: generate }))
 vi.mock('../src/renderer/src/store/aiStore', () => ({
-  getActiveAiConfig: config, useAiStore: () => null, isAiConfigured: () => true
+  useAiStore: () => null, isAiConfigured: () => true
 }))
+vi.mock('../src/renderer/src/lib/commitAi', () => ({ getCommitAiConfig: config, useCommitAiAvailable: () => true }))
 vi.mock('../src/renderer/src/lib/branchProtection', () => ({ directPushBlock: async () => null }))
 vi.stubGlobal('window', {
   matchMedia: () => ({ matches: true }),
-  api: { git: { diffStagedAll: async () => 'diff' } }
+  api: { git: { diffStagedAll: async () => 'diff', remoteUrl: async () => null } }
 })
 vi.stubGlobal('navigator', { languages: ['en'] })
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) })
 const { useRepoStore } = await import('../src/renderer/src/store/repoStore')
 const { useAppSettingsStore } = await import('../src/renderer/src/store/appSettingsStore')
 const { default: ChangesView } = await import('../src/renderer/src/views/ChangesView')
@@ -30,6 +33,7 @@ const commitChanges = vi.fn(async () => undefined)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  storage.clear()
   // SSR normally reads Zustand's initial state, before the repository was opened.
   vi.spyOn(React, 'useSyncExternalStore').mockImplementation((_, snapshot) => snapshot())
   useRepoStore.setState({
@@ -108,6 +112,17 @@ it.each(['edit', 'switch back'])('discards delayed AI output after %s', async (c
   } finally {
     for (const dispose of cleanup) dispose?.()
   }
+})
+
+it('generates with repository preferences and applies its template to the submitted draft', async () => {
+  saveProjectCommitPreferences('C:/repo', { commitLanguage: 'es', commitTemplate: 'Team {{summary}}', commitMaxLength: 140 })
+  useRepoStore.getState().setCommitDraft({ summary: '', description: '' })
+  interact((items) => items.find((p) => p.className?.includes('btn-agent-icon'))!.onClick!())
+  await vi.waitFor(() => expect(useRepoStore.getState().commitSummary).toBe('Generated'))
+  expect(config).toHaveBeenCalledWith('C:/repo')
+  expect(generate).toHaveBeenCalledWith({}, 'mock', expect.anything(), 'es', 140)
+  interact((items) => items.find((p) => p.className?.includes('btn-primary min-w-0'))!.onClick!())
+  await vi.waitFor(() => expect(commitChanges).toHaveBeenCalledWith('Team Generated', 'Body'))
 })
 
 it('restores template use when changing repositories', () => {

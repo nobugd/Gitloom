@@ -32,7 +32,9 @@ import { splitStatus, useRepoStore } from '../store/repoStore'
 import SectionHint from '../components/SectionHint'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 import { aiNotConfiguredMessage } from '../../../shared/aiPrompts'
-import { getActiveAiConfig, isAiConfigured, useAiStore } from '../store/aiStore'
+import { isAiConfigured, useAiStore } from '../store/aiStore'
+import { getCommitAiConfig, useCommitAiAvailable } from '../lib/commitAi'
+import { useProjectCommitPreferences } from '../lib/projectCommitPreferences'
 import { useAiUi } from '../lib/useAiUi'
 import { generateCommitMessage } from '../lib/ai/commitMessage'
 import { collectLocalCommitContext } from '../lib/ai/commitContextStore'
@@ -49,7 +51,7 @@ import SensitiveFilesDialog from '../components/SensitiveFilesDialog'
 import CaseCollisionDialog from '../components/CaseCollisionDialog'
 import { openSettings } from '../lib/openAiSettings'
 import type { SensitiveFinding } from '../../../shared/sensitiveFiles'
-import { DEFAULT_APP_SETTINGS, DEFAULT_COMMIT_MAX_LENGTH } from '../../../shared/settings'
+import { DEFAULT_APP_SETTINGS } from '../../../shared/settings'
 import { directPushBlock } from '../lib/branchProtection'
 import type { BranchRules } from '../../../shared/github'
 import FileContextMenu, { type FileContextMenuTarget } from '../components/FileContextMenu'
@@ -510,6 +512,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const aiBusy = useAiStore((s) => s.isBusy)
   const explainDiff = useAiStore((s) => s.explainDiff)
   const aiConfigured = isAiConfigured(aiSettings, aiApiKey)
+  const commitAiAvailable = useCommitAiAvailable()
 
   // For an untracked file `diffText` holds the file's raw content, so a checked-in
   // .patch/.diff would look like a real diff and offer hunk actions that would then
@@ -535,9 +538,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const [stagedOpen, setStagedOpen] = useState(true)
   const [unstagedOpen, setUnstagedOpen] = useState(true)
   const [generating, setGenerating] = useState(false)
-  const commitTemplate = useAppSettingsStore((s) => s.settings?.commitTemplate ?? '')
-  const commitLanguage = useAppSettingsStore((s) => s.settings?.commitLanguage ?? '')
-  const commitMaxLength = useAppSettingsStore((s) => s.settings?.commitMaxLength ?? DEFAULT_COMMIT_MAX_LENGTH)
+  const projectPreferences = useProjectCommitPreferences(currentRepoPath)
+  const { commitTemplate, commitLanguage, commitMaxLength } = useAppSettingsStore(
+    (s) => projectPreferences ?? s.settings ?? DEFAULT_APP_SETTINGS
+  )
   const activeTemplate = effectiveCommitTemplate(commitTemplate)
   const [applyTemplate, setApplyTemplate] = useState(true)
   const generationRef = useRef({ revision: 0 })
@@ -1005,7 +1009,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     setGenerating(true)
     setAiError(null)
     try {
-      const { settings, apiKey } = await getActiveAiConfig()
+      const { settings, apiKey } = await getCommitAiConfig(currentRepoPath)
       if (request !== generation.revision) return
       const diff = await window.api.git.diffStagedAll(currentRepoPath)
       if (request !== generation.revision) return
@@ -1924,10 +1928,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                   if (summary.trim() || description.trim()) setConfirm({ type: 'generate' })
                   else void handleGenerateWithAi()
                 }}
-                disabled={generating || staged.length === 0 || !aiConfigured}
-                title={aiConfigured ? ui.generateCommitTitle : aiNotConfigured}
+                disabled={generating || staged.length === 0 || !commitAiAvailable}
+                title={commitAiAvailable ? ui.generateCommitTitle : aiNotConfigured}
                 aria-label={
-                  !aiConfigured ? aiNotConfigured : generating ? ui.generatingCommit : ui.generateCommit
+                  !commitAiAvailable ? aiNotConfigured : generating ? ui.generatingCommit : ui.generateCommit
                 }
                 aria-busy={generating}
                 className={`btn-agent btn-agent-icon absolute top-1 right-1.5${generating ? ' is-generating' : ''}`}

@@ -41,6 +41,8 @@ import { AI_SETTINGS_SECTION_ID, useSettingsTabStore, type SettingsTab } from '.
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useLocale, useT } from '../lib/i18n'
 import CommitPreferences from '../components/settings/CommitPreferences'
+import ProjectHostingSettings from '../components/settings/ProjectHostingSettings'
+import { usePublicGithub } from '../store/projectHostingStore'
 
 
 
@@ -51,10 +53,13 @@ function GeneralPanel(): JSX.Element {
   const t = useT().settings
   const locale = useLocale()
   const [reorganizeOpen, setReorganizeOpen] = useState(false)
+  const repoPath = useRepoStore((s) => s.currentRepoPath)
+  const publicGithub = usePublicGithub()
 
   return (
     <>
-      <GithubAccountSection />
+      {publicGithub && <GithubAccountSection />}
+      {repoPath && <ProjectHostingSettings />}
 
       <section className="flex flex-col gap-2.5">
         <h2 className="settings-heading">{t.commit.heading}</h2>
@@ -86,7 +91,7 @@ function GeneralPanel(): JSX.Element {
             {PROJECT_CO_AUTHOR_TRAILER}
           </code>
         </SettingRow>
-        {settings && <CommitPreferences settings={settings} locale={locale} onSave={updateSettings} />}
+        {settings && <CommitPreferences key={repoPath} repoPath={repoPath} settings={settings} locale={locale} onSave={updateSettings} />}
         </div>
       </section>
 

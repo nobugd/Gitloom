@@ -4,12 +4,13 @@ import { LOCALE_NATIVE_NAMES, type Locale } from '../../../../shared/i18n/locale
 import {
   DEFAULT_COMMIT_MAX_LENGTH,
   MAX_COMMIT_MAX_LENGTH,
-  MIN_COMMIT_MAX_LENGTH,
-  type AppSettings
+  MIN_COMMIT_MAX_LENGTH
 } from '../../../../shared/settings'
+import { FolderGit2 } from 'lucide-react'
+import { saveProjectCommitPreferences, useProjectCommitPreferences, validCommitLanguage, type Preferences } from '../../lib/projectCommitPreferences'
+import SettingRow from './SettingRow'
 import { messages } from './commitPreferencesMessages'
 
-type Preferences = Pick<AppSettings, 'commitTemplate' | 'commitLanguage' | 'commitMaxLength'>
 type Props = { settings: Preferences; locale: Locale; onSave: (patch: Preferences) => Promise<void> }
 
 const languages = { ...LOCALE_NATIVE_NAMES, ja: '日本語' }
@@ -20,13 +21,36 @@ const presets = {
 }
 const chip = 'rounded-md border border-default-border px-2 py-1 text-label text-secondary-text hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
 
-export function validCommitLanguage(value: string): boolean {
-  const name = value.trim()
-  return value === '' || (name !== 'system' && Array.from(value).length <= 48 &&
-    !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value) && /^[\p{L}\p{M}][\p{L}\p{M}\p{N} .()（）_-]*$/u.test(name))
+export default function CommitPreferences({ repoPath, settings, locale, onSave }: Props & { repoPath?: string | null }): JSX.Element {
+  const project = useProjectCommitPreferences(repoPath ?? null)
+  const [failed, setFailed] = useState(false)
+  const t = messages[locale]
+  if (!repoPath) return <Editor settings={settings} locale={locale} onSave={onSave} />
+
+  function toggle(enabled: boolean): void {
+    if (!repoPath) return
+    try {
+      saveProjectCommitPreferences(repoPath, enabled ? settings : null)
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  return (
+    <>
+      <SettingRow icon={FolderGit2} label={t.project} description={project ? t.localHint : t.globalHint}
+        checked={!!project} onChange={toggle}>
+        <p className="mt-1 break-all text-label text-tertiary-text">{repoPath}</p>
+        {failed && <p role="alert" className="text-caption text-danger-red">{t.failed}</p>}
+      </SettingRow>
+      <Editor key={project ? 'project' : 'global'} settings={project ?? settings} locale={locale}
+        onSave={project ? async (patch) => saveProjectCommitPreferences(repoPath, patch) : onSave} />
+    </>
+  )
 }
 
-export default function CommitPreferences({ settings, locale, onSave }: Props): JSX.Element {
+function Editor({ settings, locale, onSave }: Props): JSX.Element {
   const t = messages[locale]
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)

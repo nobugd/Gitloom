@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  ExternalLink,
   FileClock,
   FileDiff,
   GitBranch,
@@ -23,6 +24,8 @@ import {
   X
 } from 'lucide-react'
 import { useRepoStore } from '../store/repoStore'
+import { useProjectHosting } from '../store/projectHostingStore'
+import { projectLink } from '../lib/projectHosting'
 import { aiNotConfiguredMessage } from '../../../shared/aiPrompts'
 import { isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
@@ -331,6 +334,14 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const fmt = useFormatters()
 
   const selectedCommitInfo = selectedCommit ? log.find((c) => c.hash === selectedCommit.hash) : undefined
+  const hosting = useProjectHosting()
+  const commitUrl = selectedCommitInfo && projectLink(hosting, 'commit', selectedCommitInfo.hash)
+  const commitLink = commitUrl && (
+    <a href={commitUrl} target="_blank" rel="noreferrer" className="btn-ghost inline-flex h-6 items-center gap-1 px-1.5 text-meta">
+      <ExternalLink size={12} aria-hidden />
+      {t.openCommit}
+    </a>
+  )
 
   const aiSettings = useAiStore((s) => s.settings)
   const aiApiKey = useAiStore((s) => s.apiKey)
@@ -1144,6 +1155,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             {copiedHash === selectedCommitInfo.hash ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
             {copiedHash === selectedCommitInfo.hash ? t.copied : t.copyHash}
           </button>
+          {commitLink}
           <button
             type="button"
             className="btn-ghost h-6 gap-1 px-2 text-meta"
@@ -1510,6 +1522,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                         {copiedHash === selectedCommitInfo.hash ? <Check size={11} aria-hidden /> : <Copy size={11} aria-hidden />}
                         {copiedHash === selectedCommitInfo.hash ? t.copied : t.copyHash}
                       </button>
+                      {commitLink}
                       <button
                         type="button"
                         className="btn-ghost h-6 gap-1 px-1.5 text-meta"

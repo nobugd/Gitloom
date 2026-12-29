@@ -4,6 +4,8 @@ import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
 const status = (branch: string, entries: object[] = []): object => ({ branch, upstream: null, ahead: 0, behind: 0, entries })
 const api = {
   git: {
+    remoteUrl: vi.fn(async () => null),
+    log: vi.fn(async () => []),
     status: vi.fn(),
     graphLog: vi.fn(async () => []),
     branches: vi.fn(),
@@ -23,6 +25,7 @@ const api = {
     conflictDiff3: vi.fn(async () => null),
     resolveConflictWithSide: vi.fn(async () => undefined)
   },
+  github: { getSession: vi.fn(async () => null), searchRepositories: vi.fn() },
   aiLog: { record: vi.fn(async (_entry: { repoPath: string; outcome: string }) => null) },
   ai: { sendToolAwareChatRequest: vi.fn(), sendChatRequest: vi.fn(), abortChatRequest: vi.fn(async () => undefined) },
   fs: { readRepoFile: vi.fn(), writeRepoFile: vi.fn(async () => undefined) }
@@ -65,6 +68,44 @@ beforeEach(() => {
   useAppSettingsStore.setState({ settings: { ...DEFAULT_APP_SETTINGS } })
   useRepoStore.setState({ currentRepoPath: 'C:/r', status: status('feature') as never, error: null })
   useAiStore.setState({ settings: settings('m'), apiKey: 'k', messages: [], isBusy: false, phase: 'idle', error: null, pendingFix: null } as never)
+})
+
+describe('assistant project hosting', () => {
+  it('keeps Git and commit context while excluding GitHub playbooks, tools and sign-in for an unrecognized project', async () => {
+    await useAiStore.getState().sendMessage('Publish this repository, create a pull request and check CODEOWNERS')
+    const [, , history, tools] = api.ai.sendToolAwareChatRequest.mock.calls[0]
+    const names = tools.map((tool: { name: string }) => tool.name)
+    expect(names).toEqual(expect.arrayContaining(['commit', 'read_commit', 'search_history', 'push', 'clone_repository']))
+    for (const name of ['read_ci_failure', 'search_pull_requests', 'create_issue', 'read_messages', 'read_workflow_draft', 'add_collaborator', 'publish_repository']) {
+      expect(names).not.toContain(name)
+    }
+    expect(history[0].content).toContain('C:/r')
+    expect(history[0].content).toContain('feature')
+    expect(history[0].content).not.toMatch(/publish_repository|create_pull_request|\.github\/CODEOWNERS/)
+    expect(api.github.getSession).not.toHaveBeenCalled()
+  })
+
+  it('blocks a hidden tool from a textual fallback response and from retry', async () => {
+    useAiStore.setState({ settings: settings('local-fallback') } as never)
+    api.ai.sendToolAwareChatRequest
+      .mockResolvedValueOnce({ ok: false, statusCode: 404 })
+      .mockResolvedValueOnce(answer('<tool_call>{"tool":"search_github_repositories","args":{"query":"example"}}</tool_call>'))
+    await useAiStore.getState().sendMessage('search')
+    const prompt = api.ai.sendToolAwareChatRequest.mock.calls[1][2][0].content
+    expect(prompt).toContain('- read_commit ')
+    expect(prompt).not.toContain('search_github_repositories')
+    const message = useAiStore.getState().messages.find((m) => m.toolCalls?.length)!
+    expect(message.toolCalls![0].status).toBe('failed')
+    await useAiStore.getState().retryToolCall(message.id, message.toolCalls![0].call.id)
+    expect(api.github.searchRepositories).not.toHaveBeenCalled()
+  })
+
+  it('keeps global discovery available without an open repository', async () => {
+    useRepoStore.setState({ currentRepoPath: null })
+    await useAiStore.getState().sendMessage('search')
+    const tools = api.ai.sendToolAwareChatRequest.mock.calls[0][3]
+    expect(tools).toContainEqual(expect.objectContaining({ name: 'search_github_repositories' }))
+  })
 })
 
 describe('a chat turn', () => {

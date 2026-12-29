@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import CommitPreferences, { validCommitLanguage } from '../src/renderer/src/components/settings/CommitPreferences'
+import CommitPreferences from '../src/renderer/src/components/settings/CommitPreferences'
+import { validCommitLanguage, projectCommitPreferences, saveProjectCommitPreferences } from '../src/renderer/src/lib/projectCommitPreferences'
 import { messages } from '../src/renderer/src/components/settings/commitPreferencesMessages'
 import { SUPPORTED_LOCALES, type Locale } from '../src/shared/i18n/locales'
 import { commitLanguageName } from '../src/shared/commitTemplate'
@@ -15,6 +16,41 @@ function render(locale: Locale, commitTemplate = '', commitLanguage = '', commit
   expect(onSave).not.toHaveBeenCalled()
   return html
 }
+
+describe('repository commit preferences', () => {
+  it('isolates local overrides, handles equivalent Windows paths and restores inheritance', () => {
+    const values = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key)
+    })
+    try {
+      const preferences = { commitLanguage: 'es', commitTemplate: 'Team {{summary}}', commitMaxLength: 150 }
+      saveProjectCommitPreferences('C:\\Work\\App', { ...DEFAULT_APP_SETTINGS, ...preferences })
+      expect(projectCommitPreferences('c:/work/app/')).toEqual(preferences)
+      expect(projectCommitPreferences('c:/other/app')).toBeNull()
+      expect(JSON.parse([...values.values()][0])).toEqual(preferences)
+      saveProjectCommitPreferences('C:/work/app', null)
+      expect(projectCommitPreferences('C:/Work/App')).toBeNull()
+      saveProjectCommitPreferences('/work/App', preferences)
+      expect(projectCommitPreferences('/work/app')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it.each(['{', JSON.stringify({ ...DEFAULT_APP_SETTINGS, commitTemplate: '{{unknown}}' }),
+    JSON.stringify({ ...DEFAULT_APP_SETTINGS, commitLanguage: 'es\n' }),
+    JSON.stringify({ ...DEFAULT_APP_SETTINGS, commitMaxLength: 10 })])('ignores damaged local preferences', (raw) => {
+    vi.stubGlobal('localStorage', { getItem: () => raw })
+    try {
+      expect(projectCommitPreferences('C:/repo')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
 
 describe('commit preferences', () => {
   it.each(SUPPORTED_LOCALES)('renders localized defaults and a local preview in %s', (locale) => {

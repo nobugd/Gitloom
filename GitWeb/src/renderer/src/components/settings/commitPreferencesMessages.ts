@@ -1,6 +1,9 @@
 import type { Locale } from '../../../../shared/i18n/locales'
 
 const en = {
+  project: 'Customize commit messages for this repository',
+  globalHint: 'The settings below apply globally. Turn this on to copy them to this repository.',
+  localHint: 'The settings below apply only to this repository. Turn this off to remove the override and follow global settings.',
   language: 'Commit language', follow: 'Follow interface', languageHint: 'Choose a language or type a name such as Korean for generated messages.',
   invalidLanguage: 'Use a language name or tag on one line (up to 48 characters). Clear the field to follow the interface.',
   maxLength: 'Commit length limit',
@@ -16,6 +19,9 @@ const en = {
 }
 
 const ja = {
+  project: 'このリポジトリのコミットメッセージをカスタマイズ',
+  globalHint: '以下は全体設定です。オンにすると、このリポジトリに設定をコピーします。',
+  localHint: '以下の設定はこのリポジトリのみに適用されます。オフにすると個別設定を削除し、全体設定に戻ります。',
   language: 'コミット言語', follow: 'インターフェースに合わせる', languageHint: '生成されるコミットメッセージの言語を選択します。「韓国語」のような名前も入力できます。',
   invalidLanguage: '言語名またはタグを1行で入力してください（48文字まで）。空にするとインターフェースに合わせます。',
   maxLength: 'コミットの長さ上限',
@@ -33,6 +39,9 @@ const ja = {
 export const messages: Record<Locale, typeof en> & { ja: typeof en } = {
   en,
   'zh-CN': {
+    project: '为当前仓库单独设置提交信息',
+    globalHint: '下方为全局设置。开启后，会将这些设置复制到当前仓库。',
+    localHint: '下方设置仅对当前仓库生效。关闭后将删除仓库专属设置，恢复跟随全局设置。',
     language: '提交语言', follow: '跟随界面', languageHint: '选择生成提交信息时使用的语言，也可直接输入名称，如「韩语」。',
     invalidLanguage: '请输入单行语言名或地区标签，最多 48 个字符。清空即可跟随界面。',
     maxLength: '提交长度限制',
@@ -47,6 +56,9 @@ export const messages: Record<Locale, typeof en> & { ja: typeof en } = {
     save: '保存', reset: '恢复默认', saved: '已保存', saving: '保存中…', failed: '保存失败，请重试。', dirty: '有未保存的更改'
   },
   'pt-BR': {
+    project: 'Personalizar mensagens de commit deste repositório',
+    globalHint: 'As configurações abaixo são globais. Ative para copiá-las para este repositório.',
+    localHint: 'As configurações abaixo valem só para este repositório. Desative para removê-las e voltar às configurações globais.',
     language: 'Idioma do commit', follow: 'Usar idioma da interface', languageHint: 'Escolha o idioma das mensagens geradas ou digite um nome, como coreano.',
     invalidLanguage: 'Use um nome ou código de idioma em uma linha (até 48 caracteres). Deixe em branco para seguir a interface.',
     maxLength: 'Limite de tamanho do commit',
@@ -61,6 +73,9 @@ export const messages: Record<Locale, typeof en> & { ja: typeof en } = {
     save: 'Salvar', reset: 'Restaurar padrões', saved: 'Salvo', saving: 'Salvando…', failed: 'Falha ao salvar. Tente novamente.', dirty: 'Alterações não salvas'
   },
   es: {
+    project: 'Personalizar los mensajes de commit de este repositorio',
+    globalHint: 'Los ajustes siguientes son globales. Activa esta opción para copiarlos a este repositorio.',
+    localHint: 'Los ajustes siguientes solo se aplican a este repositorio. Desactiva esta opción para eliminarlos y volver a los ajustes globales.',
     language: 'Idioma del commit', follow: 'Usar idioma de la interfaz', languageHint: 'Elige el idioma de los mensajes generados o escribe un nombre, como coreano.',
     invalidLanguage: 'Usa un nombre o código de idioma de una sola línea (hasta 48 caracteres). Déjalo vacío para seguir la interfaz.',
     maxLength: 'Límite de longitud del commit',

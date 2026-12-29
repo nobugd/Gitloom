@@ -9,6 +9,7 @@ import {
   type RemoteInfo
 } from '../lib/github'
 import { useRepoStore } from './repoStore'
+import { githubProjectUrl } from './projectHostingStore'
 import { useGithubAuthStore } from './githubAuthStore'
 import { getT } from '../lib/i18n'
 
@@ -186,8 +187,7 @@ export const usePullRequestStore = create<PullRequestStoreState>((set, get) => (
     if (!repoPath) return
 
     try {
-      const url = await window.api.git.remoteUrl(repoPath)
-      if (generation !== detectRemoteGeneration) return
+      const url = githubProjectUrl(repoPath)
       if (!url) return
       const remote = parseGitHubRemote(url)
       if (!remote) return

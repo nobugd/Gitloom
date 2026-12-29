@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
+import type * as ProjectHostingStore from '../src/renderer/src/store/projectHostingStore'
 import { looksLikeToolCall, parseTextualToolCall } from '../src/shared/aiChat'
 
 const onDisk = new Set<string>()
@@ -55,6 +56,10 @@ vi.stubGlobal('navigator', { languages: ['pt-BR'] })
 // The inbox store (roles' names) keeps when stars were last seen.
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
 vi.mock('../src/renderer/src/lib/branchProtection', () => ({ directPushBlock: async () => null }))
+const githubEnabled = vi.fn(() => true)
+vi.mock('../src/renderer/src/store/projectHostingStore', async (importOriginal) => ({
+  ...await importOriginal<typeof ProjectHostingStore>(), githubEnabled
+}))
 
 const { executeToolCall } = await import('../src/renderer/src/lib/ai/tools')
 const { useAppSettingsStore } = await import('../src/renderer/src/store/appSettingsStore')
@@ -64,6 +69,7 @@ const { usePullRequestStore } = await import('../src/renderer/src/store/pullRequ
 
 beforeEach(() => {
   vi.clearAllMocks()
+  githubEnabled.mockReturnValue(true)
   useAppSettingsStore.setState({ settings: { ...DEFAULT_APP_SETTINGS } })
   useRepoStore.setState({ currentRepoPath: 'C:/b', status: { branch: 'feature' } as never, error: null })
 })
@@ -93,6 +99,27 @@ describe('approval cards', () => {
     expect(card?.status).toBe('failed')
     expect(card?.result).toContain('C:/a')
     expect(api.github.mergePullRequest).not.toHaveBeenCalled()
+  })
+
+  it('blocks an approved merge after GitHub is disabled for the same path, even with a cached remote', async () => {
+    usePullRequestStore.setState({ remote: { host: 'github.com', owner: 'acme', repo: 'site' }, user: { login: 'me' } } as never)
+    useAiStore.setState({
+      settings: null,
+      messages: [{
+        id: 'm', role: 'assistant', content: '',
+        toolCalls: [{
+          call: { id: 'c', name: 'merge_pull_request', arguments: { pull_request_number: '12' } },
+          preview: { headline: 'merge', fields: [], severity: 'danger' },
+          resolvedArgs: { pull_request_number: '12', merge_method: 'merge', head_sha: 'abc' },
+          repoPath: 'C:/b', status: 'pending'
+        }]
+      }]
+    })
+    githubEnabled.mockReturnValue(false)
+    await useAiStore.getState().approveToolCall('m', 'c')
+    expect(useAiStore.getState().messages[0].toolCalls?.[0].status).toBe('failed')
+    expect(api.github.mergePullRequest).not.toHaveBeenCalled()
+    expect(api.aiLog.record).toHaveBeenCalledWith(expect.objectContaining({ decision: 'blocked' }))
   })
 
   it('stay stopped when Stop comes while an approved action runs', async () => {
@@ -165,6 +192,15 @@ describe('proposed fixes', () => {
     expect(useAiStore.getState().pendingFix).toBeNull()
     expect(useAiStore.getState().error).toContain('C:/a')
   })
+})
+
+it('rejects a stale GitHub remote for a repository using another provider', async () => {
+  githubEnabled.mockReturnValue(false)
+  usePullRequestStore.setState({ remote: { host: 'github.com', owner: 'acme', repo: 'site' }, user: { login: 'me' } } as never)
+  await expect(executeToolCall({ id: 'c', name: 'list_issues', arguments: {} })).rejects.toThrow()
+  await expect(executeToolCall({ id: 'c', name: 'add_collaborator', arguments: { username: 'ana', remote: 'github.com/acme/site' } })).rejects.toThrow()
+  expect(api.github.listIssues).not.toHaveBeenCalled()
+  expect(api.github.getRepositoryCollaborators).not.toHaveBeenCalled()
 })
 
 describe('merge_pull_request', () => {

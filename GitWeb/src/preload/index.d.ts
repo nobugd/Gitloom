@@ -419,8 +419,8 @@ export interface Api {
     clear: () => Promise<void>
   }
   diagnostics: {
-    run: (cwd: string | null) => Promise<DiagnosticCheck[]>
-    fix: (id: DiagnosticFixId, cwd: string | null) => Promise<DiagnosticCheck[]>
+    run: (cwd: string | null, includeGithub: boolean) => Promise<DiagnosticCheck[]>
+    fix: (id: DiagnosticFixId, cwd: string | null, includeGithub: boolean) => Promise<DiagnosticCheck[]>
   }
   settings: {
     get: () => Promise<AppSettings>

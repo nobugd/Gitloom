@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Info, Loader2, RefreshCw, Wrench, XCircle } from 'lucide-react'
 import { useAiStore, isAiConfigured } from '../../store/aiStore'
 import { useRepoStore } from '../../store/repoStore'
+import { usePublicGithub } from '../../store/projectHostingStore'
 import { useLocale, useT } from '../../lib/i18n'
 import { listModels } from '../../lib/ai/providers'
 import { relativeTime } from '../../lib/relativeTime'
@@ -148,6 +149,7 @@ export default function DiagnosticsPanel(): JSX.Element {
   const t = useT().settings.diagnostics
   const locale = useLocale()
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
+  const includeGithub = usePublicGithub()
   const setTab = useSettingsTabStore((s) => s.setTab)
   const [checks, setChecks] = useState<DiagnosticCheck[] | null>(null)
   const [running, setRunning] = useState(false)
@@ -160,21 +162,21 @@ export default function DiagnosticsPanel(): JSX.Element {
     setRunning(true)
     setError(null)
     try {
-      setChecks(await window.api.diagnostics.run(currentRepoPath))
+      setChecks(await window.api.diagnostics.run(currentRepoPath, includeGithub))
       setCheckedAt(new Date().toISOString())
     } catch (err) {
       setError(t.failed(errorText(err)))
     } finally {
       setRunning(false)
     }
-  }, [currentRepoPath, t])
+  }, [currentRepoPath, includeGithub, t])
 
   useEffect(() => {
     // Once per visit: re-running on every translation change is not wanted.
     // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-effect-dependencies -- runs the checks over IPC; currentRepoPath is the trigger, run would also follow the language
     void run()
     // oxlint-disable-next-line react/exhaustive-deps -- currentRepoPath is the trigger, not run
-  }, [currentRepoPath])
+  }, [currentRepoPath, includeGithub])
 
   // Keeps "verificado há 2 min" honest while the tab stays open.
   useEffect(() => {
@@ -186,7 +188,7 @@ export default function DiagnosticsPanel(): JSX.Element {
     setFixing(id)
     setError(null)
     try {
-      setChecks(await window.api.diagnostics.fix(id, currentRepoPath))
+      setChecks(await window.api.diagnostics.fix(id, currentRepoPath, includeGithub))
       setCheckedAt(new Date().toISOString())
     } catch (err) {
       setError(t.failed(errorText(err)))

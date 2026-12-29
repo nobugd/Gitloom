@@ -37,6 +37,8 @@ const { useAppSettingsStore } = await import('../src/renderer/src/store/appSetti
 const { useRepoStore } = await import('../src/renderer/src/store/repoStore')
 const { usePullRequestStore } = await import('../src/renderer/src/store/pullRequestStore')
 const { useAiStore } = await import('../src/renderer/src/store/aiStore')
+// The store imports the IPC bridge, so load it after installing the window fixture.
+const { refreshProject } = await import('../src/renderer/src/store/projectHostingStore')
 
 function protect(...branches: string[]): void {
   useAppSettingsStore.setState({ settings: { ...DEFAULT_APP_SETTINGS, aiProtectedBranches: branches } })
@@ -50,9 +52,10 @@ function onBranch(statusBranch: string | null, listedCurrent: string): void {
   })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   protect()
   onBranch('feature', 'feature')
+  await refreshProject('C:/r')
   vi.clearAllMocks()
 })
 

@@ -6,7 +6,7 @@
 1. Cambios sin commit en el estado → ofrece `stash` o `commit` antes del merge.
 2. Confirma que la rama de origen existe: `list_branches` (añade `include_remote: "true"` si puede existir solo en el remoto).
 3. Estima el riesgo:
-   - La rama de origen tiene PR (`list_pull_requests` con `head_branch`) → `read_pull_request` muestra sus archivos y las líneas +/-.
+   - Si hay herramientas de pull request, consulta el PR de la rama de origen para ver sus archivos y las líneas +/-.
    - `check_incoming_commits` muestra si la rama actual está por detrás del remoto.
    - **BAJO**: pocos archivos, ningún archivo central (configuraciones, schemas, APIs públicas, tipos compartidos), rama actualizada.
    - **MEDIO**: muchos archivos, archivos centrales, o la rama actual está por detrás.
@@ -28,4 +28,4 @@
 
 ## Deshacer
 - `merge_abort` solo funciona mientras la operación sigue en curso, incluso después de resolver todos los conflictos.
-- Merge ya confirmado o enviado, o un PR ya fusionado → necesita un revert, que no tiene herramienta. Es un paso manual: el botón "Revert" en el PR de GitHub, o `git revert` en una terminal. Prefiere un revert a reescribir el historial.
+- Merge ya confirmado o enviado, o un PR ya fusionado → necesita un revert, que no tiene herramienta. Usa el botón "Revert" del PR si está disponible, o `git revert` en una terminal. Prefiere un revert a reescribir el historial.

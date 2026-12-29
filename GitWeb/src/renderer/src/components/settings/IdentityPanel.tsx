@@ -3,6 +3,7 @@ import { AlertTriangle, Check, FolderOpen, Loader2, Pencil, Plus, Trash2, UserRo
 import GithubIcon from '../icons/Github'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useGithubAuthStore } from '../../store/githubAuthStore'
+import { usePublicGithub } from '../../store/projectHostingStore'
 import { useRepoStore } from '../../store/repoStore'
 import { useT } from '../../lib/i18n'
 import {
@@ -234,7 +235,8 @@ function ProfileForm({
 }): JSX.Element {
   const t = useT().settings.identity
   const settings = useAppSettingsStore((s) => s.settings)
-  const githubUser = useGithubAuthStore((s) => s.user)
+  const publicGithub = usePublicGithub()
+  const githubUser = useGithubAuthStore((s) => publicGithub ? s.user : null)
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -288,7 +290,7 @@ function ProfileForm({
     }
   }
 
-  const emailChoices = suggestion
+  const emailChoices = githubUser && suggestion
     ? [{ email: suggestion.noreply, noreply: true }, ...suggestion.emails.map((email) => ({ email, noreply: false }))]
     : []
 

@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   Clock,
   DownloadCloud,
+  ExternalLink,
   FileDiff,
   Folder,
   FolderGit2,
@@ -43,7 +44,9 @@ import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
-import { useRepoStore } from '../store/repoStore'
+import { useRepoStore, type ViewName } from '../store/repoStore'
+import { destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
+import { hostingMessages } from '../lib/projectHostingMessages'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { usePullRequestStore } from '../store/pullRequestStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
@@ -51,7 +54,7 @@ import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import ConfirmDialog, { PromptDialog } from './ConfirmDialog'
 import Github from './icons/Github'
 import { openSettings, toggleSettings } from '../lib/openAiSettings'
-import { useT } from '../lib/i18n'
+import { useLocale, useT } from '../lib/i18n'
 import type { Messages } from '../../../shared/i18n'
 import PublishRepositoryDialog from './PublishRepositoryDialog'
 import RevisionDiffModal from './RevisionDiffModal'
@@ -1184,22 +1187,8 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const t = useT().topBar
   const tp = useT().publish
   const [publishOpen, setPublishOpen] = useState(false)
-  // Without an upstream, "publish" means two different things: with an origin
-  // it pushes the branch; without one there is nowhere to push, so it creates
-  // the repository on GitHub first. Looked up only while there's no upstream.
-  const [hasOrigin, setHasOrigin] = useState(true)
-  const noUpstream = Boolean(status && !status.upstream)
-  const checkOrigin = useCallback(async (): Promise<boolean> => {
-    if (!currentRepoPath) return true
-    const found = Boolean(await window.api.git.remoteUrl(currentRepoPath).catch(() => 'unknown'))
-    setHasOrigin(found)
-    return found
-  }, [currentRepoPath])
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- asks main over IPC whether an origin exists once the branch has no upstream
-    if (noUpstream) void checkOrigin()
-  }, [noUpstream, checkOrigin])
-  const needsRepository = noUpstream && !hasOrigin
+  const project = useProjectHosting()
+  const needsRepository = !!status && !status.upstream && !!project.path && !project.hasOrigin
   // "Create and publish" from the start screen lands here with the repo open.
   const publishPrompt = useRepoStore((s) => s.publishPrompt)
   const clearPublishPrompt = useRepoStore((s) => s.clearPublishPrompt)
@@ -1212,7 +1201,13 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   // Re-checked on click and when the dialog closes: an origin added outside
   // the app, or by a publish whose push failed, turns this into "Publish branch".
   async function onActivate(): Promise<void> {
-    if (needsRepository && !(await checkOrigin())) {
+    if (needsRepository && currentRepoPath) {
+      const found = await refreshProject(currentRepoPath)
+      if (found === undefined || useRepoStore.getState().currentRepoPath !== currentRepoPath) return
+      if (found) {
+        if (status?.branch) openPushPreview(status.branch, 'publish')
+        return
+      }
       setPublishOpen(true)
       return
     }
@@ -1224,7 +1219,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   }
   function closePublish(): void {
     setPublishOpen(false)
-    void checkOrigin()
+    void refreshProject(currentRepoPath)
   }
 
   const forcePushDialog = (
@@ -1244,6 +1239,8 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   let subtitle = timeAgo(t, lastFetchedAt)
   // The segment takes the tint of a pending step, so it reads from any tab.
   let tone: 'idle' | 'command' | 'warning' = 'idle'
+
+  if (needsRepository && !publishOpen && (project.preferences.provider === 'git' || project.preferences.provider === 'gitlab' || project.webUrl)) return forcePushDialog
 
   if (needsRepository) {
     icon = <Github size={16} className="text-command-blue" />
@@ -1516,17 +1513,64 @@ function WorktreeBlockedDialog(): JSX.Element {
   )
 }
 
+interface RepoTab {
+  id: ViewName
+  label: string
+  icon: typeof Inbox
+  count?: number
+  attention?: boolean
+  href?: string
+}
+
+function useProjectTabs(): RepoTab[] {
+  const project = useProjectHosting()
+  const { topBar: { tabs }, inbox } = useT()
+  const labels = hostingMessages[useLocale()]
+  const github = project.provider === 'github'
+  const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
+  const pending = useInboxStore(pendingMessageCount)
+  const items: RepoTab[] = [
+    { id: 'pullRequests', label: github ? tabs.pullRequests : labels.review, icon: GitPullRequest, count: openPrCount },
+    { id: 'actions', label: github ? tabs.actions : labels.ci, icon: Workflow },
+    { id: 'collaborators', label: github ? tabs.collaborators : labels.members, icon: Users },
+    { id: 'dashboard', label: tabs.dashboard, icon: LayoutDashboard },
+    { id: 'messages', label: inbox.title, icon: Inbox, count: pending, attention: pending > 0 }
+  ]
+  return items.flatMap((item) => {
+    const target = destination(project, item.id)
+    if (!target) return []
+    return target === 'native' ? item : { ...item, href: target, count: undefined, label: item.label + ' ↗' }
+  })
+}
+
+function activateTab(tab: RepoTab): void {
+  if (tab.href) window.open(tab.href, '_blank', 'noopener,noreferrer')
+  else if (tab.id === 'settings') toggleSettings()
+  else useRepoStore.getState().setView(tab.id)
+}
+
+function ProjectAccount({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element | null {
+  const project = useProjectHosting()
+  const title = hostingMessages[useLocale()].open
+  if (usePublicGithub()) return <GithubUserCard compact={compact} rail={rail} />
+  if (!project.webUrl) return null
+  return (
+    <a href={project.webUrl} target="_blank" rel="noreferrer" title={project.webUrl} aria-label={title}
+      className="inline-flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 py-1 text-caption text-secondary-text hover:bg-hover-overlay hover:text-primary-text">
+      <ExternalLink size={14} className="shrink-0" />
+      {!compact && <span className="truncate">{project.host}</span>}
+    </a>
+  )
+}
+
 function TopBar(): JSX.Element {
   const view = useRepoStore((s) => s.view)
-  const setView = useRepoStore((s) => s.setView)
   const closeRepository = useRepoStore((s) => s.closeRepository)
   const leaveView = useRepoStore((s) => s.leaveView)
   const status = useRepoStore((s) => s.status)
   const stashCount = useRepoStore((s) => s.stashes.length)
-  const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
   const t = useT().topBar
-  const messagesLabel = useT().inbox.title
-  const pendingMessages = useInboxStore(pendingMessageCount)
+  const projectTabs = useProjectTabs()
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
   const layoutMode = useWorkbenchLayoutStore((s) => s.mode)
   const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
@@ -1572,18 +1616,13 @@ function TopBar(): JSX.Element {
   const changeCount = changeEntries.length
   const hasConflicts = changeEntries.some(isConflicted)
 
-  const railTabs: { id: typeof view; label: string; icon: typeof Inbox; count?: number; attention?: boolean }[] = [
+  const railTabs: RepoTab[] = [
     { id: 'changes', label: t.tabs.changes, icon: FileDiff, count: changeCount, attention: hasConflicts },
     { id: 'history', label: t.tabs.history, icon: Clock },
     { id: 'stash', label: t.tabs.stash, icon: Archive, count: stashCount },
-    { id: 'pullRequests', label: t.tabs.pullRequests, icon: GitPullRequest, count: openPrCount },
-    { id: 'actions', label: t.tabs.actions, icon: Workflow },
-    { id: 'collaborators', label: t.tabs.collaborators, icon: Users },
-    { id: 'dashboard', label: t.tabs.dashboard, icon: LayoutDashboard },
-    { id: 'messages', label: messagesLabel, icon: Inbox, count: pendingMessages, attention: pendingMessages > 0 }
+    ...projectTabs
   ]
-
-  const narrowTabs = [...railTabs, { id: 'settings' as const, label: t.tabs.settings, icon: Settings2 }]
+  const narrowTabs: RepoTab[] = [...railTabs, { id: 'settings', label: t.tabs.settings, icon: Settings2 }]
 
   const iconBtn = (active: boolean): string =>
     active
@@ -1618,7 +1657,7 @@ function TopBar(): JSX.Element {
 
           <span className="min-w-2 flex-1" />
 
-          <GithubUserCard compact />
+          <ProjectAccount compact />
           <UpdateIconButton iconBtn={iconBtn} />
         </header>
         <SwitchBlockedDialog />
@@ -1649,7 +1688,7 @@ function TopBar(): JSX.Element {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setView(tab.id)}
+                  onClick={() => activateTab(tab)}
                   onKeyDown={(event) => {
                     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
                     const last = railTabs.length - 1
@@ -1702,7 +1741,7 @@ function TopBar(): JSX.Element {
 
           {/* Account + back + layout toggle + settings footer — mirrors Northline's bottom bar */}
           <footer className="flex items-center gap-1 border-t border-default-border px-2 py-2">
-            <GithubUserCard compact={false} rail />
+            <ProjectAccount compact={false} rail />
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
@@ -1798,7 +1837,7 @@ function TopBar(): JSX.Element {
           <UpstreamSyncCard compact={narrow} />
         </div>
         <span className="min-w-1 flex-1" />
-        <GithubUserCard compact={narrow} />
+        <ProjectAccount compact={narrow} />
         <UpdateIconButton iconBtn={iconBtn} />
       </header>
 
@@ -1814,7 +1853,7 @@ function TopBar(): JSX.Element {
               key={tab.id}
               type="button"
               data-settings-trigger={tab.id === 'settings' ? 'true' : undefined}
-              onClick={() => (tab.id === 'settings' ? toggleSettings() : setView(tab.id))}
+              onClick={() => activateTab(tab)}
               onKeyDown={(event) => {
                 if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
                 const last = narrowTabs.length - 1
@@ -1869,15 +1908,13 @@ export function WorkbenchIconRail(): JSX.Element {
   const setView = useRepoStore((s) => s.setView)
   const status = useRepoStore((s) => s.status)
   const stashCount = useRepoStore((s) => s.stashes.length)
-  const openPrCount = usePullRequestStore((s) => s.pullRequests.filter((p) => p.state === 'open').length)
-  const pendingMessages = useInboxStore(pendingMessageCount)
+  const secondaryItems = useProjectTabs()
   const activeTool = useWorkbenchLayoutStore((s) => s.activeTool)
   const commitCollapsed = useWorkbenchLayoutStore((s) => s.panes.commitCollapsed)
   const setActiveTool = useWorkbenchLayoutStore((s) => s.setActiveTool)
   const toggleLeftTool = useWorkbenchLayoutStore((s) => s.toggleLeftTool)
   const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const t = useT().topBar
-  const messagesLabel = useT().inbox.title
 
   const changeCount = status?.entries.length ?? 0
   const hasConflicts = (status?.entries ?? []).some(isConflicted)
@@ -1898,13 +1935,7 @@ export function WorkbenchIconRail(): JSX.Element {
     setView(tool === 'stash' ? 'stash' : 'changes')
   }
 
-  const secondaryItems: { id: typeof view; label: string; icon: typeof Inbox; active: boolean; count?: number; attention?: boolean }[] = [
-    { id: 'pullRequests', label: t.tabs.pullRequests, icon: GitPullRequest, active: view === 'pullRequests', count: openPrCount },
-    { id: 'actions', label: t.tabs.actions, icon: Workflow, active: view === 'actions' },
-    { id: 'collaborators', label: t.tabs.collaborators, icon: Users, active: view === 'collaborators' },
-    { id: 'dashboard', label: t.tabs.dashboard, icon: LayoutDashboard, active: view === 'dashboard' },
-    { id: 'messages', label: messagesLabel, icon: Inbox, active: view === 'messages', count: pendingMessages, attention: pendingMessages > 0 }
-  ]
+
 
   const railBtn = (active: boolean): string =>
     `relative flex size-[30px] shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
@@ -1946,11 +1977,11 @@ export function WorkbenchIconRail(): JSX.Element {
             <button
               key={item.id}
               type="button"
-              onClick={() => setView(item.id)}
+              onClick={() => activateTab(item)}
               title={item.count ? `${item.label} (${item.count})` : item.label}
               aria-label={item.count ? `${item.label} (${item.count})` : item.label}
-              aria-current={item.active ? 'page' : undefined}
-              className={railBtn(item.active)}
+              aria-current={view === item.id ? 'page' : undefined}
+              className={railBtn(view === item.id)}
             >
               <Icon size={18} strokeWidth={1.65} aria-hidden />
               <RailBadge count={item.count} attention={item.attention} />

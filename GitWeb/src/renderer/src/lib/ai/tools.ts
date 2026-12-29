@@ -1,5 +1,9 @@
 import { useRepoStore } from '../../store/repoStore'
+import { githubEnabled } from '../../store/projectHostingStore'
+import { projectCommitPreferences } from '../projectCommitPreferences'
+import { getCommitAiConfig } from '../commitAi'
 import { validateBranchName } from '../branchName'
+import type { RemoteInfo } from '../github'
 import { usePullRequestStore } from '../../store/pullRequestStore'
 import { useWorkflowDraftStore, type WorkflowDraft } from '../../store/workflowDraftStore'
 import { chatToolAiConfig, getActiveAiConfig } from '../../store/aiStore'
@@ -564,14 +568,16 @@ function findWorktree(worktrees: WorktreeInfo[], branch: string | undefined, pat
   )
 }
 
+function currentGitHubRemote(): RemoteInfo | null {
+  return githubEnabled(useRepoStore.getState().currentRepoPath) ? usePullRequestStore.getState().remote : null
+}
+
 // Returns the addressing the GitHub IPC calls need. There is no token here on
 // purpose: main resolves it from the host on every call.
 function requireGitHubRemote(): { host: string; owner: string; repo: string } {
-  const pr = usePullRequestStore.getState()
-  if (!pr.remote || !pr.user) {
-    throw new Error(getT().tools.noGithubRemote)
-  }
-  return { host: pr.remote.host, owner: pr.remote.owner, repo: pr.remote.repo }
+  const remote = currentGitHubRemote()
+  if (!remote || !usePullRequestStore.getState().user) throw new Error(getT().tools.noGithubRemote)
+  return { host: remote.host, owner: remote.owner, repo: remote.repo }
 }
 
 function remoteKey(remote: { host: string; owner: string; repo: string }): string {
@@ -580,7 +586,7 @@ function remoteKey(remote: { host: string; owner: string; repo: string }): strin
 
 /** Refuses when the GitHub repository open now is not `approved` (a remoteKey), the one shown on the card. */
 function requireApprovedRemote(approved: string | undefined): void {
-  const { remote } = usePullRequestStore.getState()
+  const remote = currentGitHubRemote()
   if (!approved || !remote || remoteKey(remote).toLowerCase() !== approved.toLowerCase()) {
     throw new Error(getT().tools.collabRemoteChanged(approved ?? ''))
   }
@@ -1038,15 +1044,16 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
         if (truncated) sensitiveWarning = [sensitiveWarning, security.scanPartial].filter(Boolean).join(' ')
       }
 
-      const { settings, apiKey } = await getActiveAiConfig()
+      const preferences = projectCommitPreferences(repoPath) ?? appSettings
+      const { settings, apiKey } = await getCommitAiConfig(repoPath)
 
       const diff = autoStage ? await window.assistantApi.git.diffUnstagedAll(repoPath) : await window.assistantApi.git.diffStagedAll(repoPath)
       const branch = status.branch ?? '?'
       const context = await collectLocalCommitContext(repoPath, diff)
-      const draft = await generateCommitMessage(settings, apiKey, context, appSettings.commitLanguage, appSettings.commitMaxLength)
+      const draft = await generateCommitMessage(settings, apiKey, context, preferences.commitLanguage, preferences.commitMaxLength)
       if (!draft.summary) throw new Error(t.aiNoCommitMessage)
       const suggestion = renderCommitTemplate(
-        effectiveCommitTemplate(appSettings.commitTemplate ?? ''),
+        effectiveCommitTemplate(preferences.commitTemplate),
         {
           ...draft,
           branch,
@@ -1521,7 +1528,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
     }
 
     case 'fork_repository': {
-      const remote = usePullRequestStore.getState().remote
+      const remote = currentGitHubRemote()
       const target = a.repo?.trim()
         ? parseForkTarget(a.repo)
         : remote?.host === 'github.com'
@@ -2179,6 +2186,7 @@ export async function executeToolCall(call: ToolCallRequest): Promise<string | T
     }
 
     case 'create_pull_request': {
+      requireGitHubRemote()
       const ok = await pr.createPullRequest({
         title: a.title,
         body: a.body ?? '',
@@ -2718,7 +2726,8 @@ export async function executeToolCall(call: ToolCallRequest): Promise<string | T
       if (!query) throw new Error(t.paramRequired('query'))
       // One snapshot of the open repository for the whole answer: the access read below and its label.
       // Only on github.com, where the search runs: a login on another host is another account.
-      const { remote, user } = usePullRequestStore.getState()
+      const remote = currentGitHubRemote()
+      const { user } = usePullRequestStore.getState()
       const onGithub = remote?.host === 'github.com' && user ? { remote, user } : null
       // The search and the access read don't depend on each other.
       const [{ users: people, total }, accessRead] = await Promise.all([

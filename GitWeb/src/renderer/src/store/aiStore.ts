@@ -59,6 +59,7 @@ import { useWorkflowDraftStore } from './workflowDraftStore'
 import type { AiActionDecision, AiActionOutcome } from '../../../shared/aiActionLog'
 import { toToolOutput, type ToolVisual } from '../lib/ai/toolVisuals'
 import { useRepoStore } from './repoStore'
+import { getProjectHosting, githubEnabled } from './projectHostingStore'
 import CREATE_PULL_REQUEST_SKILL_PT from '../lib/ai/skills/pt-BR/create-pull-request.md?raw'
 import MERGE_PULL_REQUEST_SKILL_PT from '../lib/ai/skills/pt-BR/merge-pull-request.md?raw'
 import REVIEW_PULL_REQUEST_SKILL_PT from '../lib/ai/skills/pt-BR/review-pull-request.md?raw'
@@ -91,6 +92,48 @@ import type { InvestigationFinding, InvestigationStep } from '../lib/ai/commitIn
 import { proposeFileFix } from '../lib/ai/proposeFix'
 import { formatAiError } from '../lib/ai/errors'
 import { getLocale, getT } from '../lib/i18n'
+
+// Without an open project, global GitHub search, inbox and fork tools stay available.
+function allowsGitHub(repoPath: string | null): boolean {
+  return repoPath === null || githubEnabled(repoPath)
+}
+
+const GITHUB_TOOLS: Record<string, true> = {
+  create_pull_request: true,
+  list_pull_requests: true,
+  search_pull_requests: true,
+  read_pull_request: true,
+  check_pull_request_status: true,
+  merge_pull_request: true,
+  review_pull_request: true,
+  comment_pull_request: true,
+  set_pull_request_state: true,
+  read_ci_failure: true,
+  check_action_versions: true,
+  read_workflow_draft: true,
+  edit_workflow_draft: true,
+  read_messages: true,
+  mark_messages_read: true,
+  answer_invitation: true,
+  search_github_repositories: true,
+  find_github_user: true,
+  add_collaborator: true,
+  change_collaborator_role: true,
+  remove_collaborator: true,
+  list_issues: true,
+  read_issue: true,
+  create_issue: true,
+  comment_issue: true,
+  set_issue_state: true,
+  fork_repository: true,
+  publish_repository: true
+}
+const GIT_TOOLS = TOOL_CATALOG.filter((tool) => !GITHUB_TOOLS[tool.name])
+
+// Models can return unadvertised calls, and hosting can change while a card waits.
+function requireAvailableTool(name: string, repoPath: string | null): void {
+  if (GITHUB_TOOLS[name] && !allowsGitHub(repoPath)) throw new AiRuleBlockedError(getT().actions.noRemote)
+}
 
 // Same language as the rest of the prompt: small models follow a playbook far
 // better when it doesn't switch language mid-prompt.
@@ -279,7 +322,7 @@ function workflowDraftContext(): WorkflowDraftContext | null {
   return draft ? { ...draft, gitinChanged: beforeGitin !== null } : null
 }
 
-function buildRepoContext(language: AiLanguage): string {
+function buildRepoContext(language: AiLanguage, github: boolean): string {
   const repo = useRepoStore.getState()
   const branch = repo.branches.find((b) => b.isCurrent)?.name ?? repo.status?.branch ?? '?'
   const statusLines = (repo.status?.entries ?? []).map((e) => `${e.index}${e.worktree} ${e.path}`).join('\n')
@@ -298,8 +341,8 @@ function buildRepoContext(language: AiLanguage): string {
     lastCommits,
     caseCollisions: repo.status?.caseCollisions,
     protectedBranches: useAppSettingsStore.getState().settings?.aiProtectedBranches ?? [],
-    workflowDraft: workflowDraftContext(),
-    onActionsTab: repo.view === 'actions'
+    workflowDraft: github ? workflowDraftContext() : null,
+    onActionsTab: github && repo.view === 'actions'
   })
 }
 
@@ -352,22 +395,21 @@ async function unwantedFileFacts(messages: ChatUiMessage[], language: AiLanguage
 
 // Read fresh each turn while the publish skill is active, so the next step
 // follows the repo (a commit made, a sign-in done). Best effort, like above.
-async function publishFacts(language: AiLanguage): Promise<string> {
-  const repoPath = useRepoStore.getState().currentRepoPath
-  if (!repoPath) return ''
+async function publishFacts(language: AiLanguage, repoPath: string): Promise<string> {
   try {
+    const project = getProjectHosting()
     const [origin, status, log, user] = await Promise.all([
-      window.api.git.remoteUrl(repoPath),
+      project.originWebUrl,
       window.api.git.status(repoPath),
       window.api.git.log(repoPath, 100),
-      window.api.github.getSession('github.com').catch(() => null)
+      project.provider === 'github' && project.host === 'github.com' ? window.api.github.getSession('github.com').catch(() => null) : null
     ])
     return formatPublishFacts(language, {
       hasOrigin: Boolean(origin),
       branch: status.branch,
       commits: log.length,
       uncommitted: status.entries.length,
-      githubLogin: user?.login ?? null,
+      githubLogin: project.provider === 'github' ? user?.login ?? null : null,
       folderName: sanitizeRepositoryName(basename(repoPath))
     })
   } catch {
@@ -973,7 +1015,7 @@ async function runToolCall(
   updateToolCall(set, messageId, callId, 'running', uiCall.result ?? '')
 
   const openRepo = useRepoStore.getState().currentRepoPath
-  if (toolSeverity(uiCall.call.name) !== 'read' && uiCall.repoPath !== openRepo) {
+  if (uiCall.repoPath !== openRepo) {
     const refusal = getT().stores.actionRepoChanged(uiCall.repoPath ?? '—')
     updateToolCall(set, messageId, callId, 'failed', refusal)
     return { status: 'failed', result: refusal, blocked: false }
@@ -986,6 +1028,7 @@ async function runToolCall(
   let status: 'completed' | 'failed'
   let blocked = false
   try {
+    requireAvailableTool(uiCall.call.name, openRepo)
     const output = toToolOutput(await executeToolCall({ ...uiCall.call, arguments: uiCall.resolvedArgs }))
     result = output.text
     visual = output.visual
@@ -1074,6 +1117,7 @@ async function buildUiToolCalls(calls: ToolCallRequest[]): Promise<UiToolCall[]>
     calls.map(async (call): Promise<UiToolCall> => {
       const repoPath = useRepoStore.getState().currentRepoPath
       try {
+        requireAvailableTool(call.name, repoPath)
         const { preview, resolvedArgs } = await prepareToolCall(call)
         return { call, preview, resolvedArgs, repoPath, status: 'pending' }
       } catch (err) {
@@ -1164,11 +1208,15 @@ async function requestAssistantTurn(
   const playbookLocale = locale === 'zh-CN' ? 'en' : locale
   const reasoning = reasoningInstruction(locale, chatEffort)
   const language = languageInstruction(locale)
-  const includePrSkills = shouldIncludePrSkills(messages)
-  const scmSkillIds = selectScmSkills(messages)
+  const repoPath = useRepoStore.getState().currentRepoPath
+  const github = allowsGitHub(repoPath)
+  const tools = github ? TOOL_CATALOG : GIT_TOOLS
+  const includePrSkills = github && shouldIncludePrSkills(messages)
+  const scmSkillIds = selectScmSkills(messages).filter((id) => github || (id !== 'publish-repository' && id !== 'codeowners'))
   const scmSkills = scmSkillIds.map((id) => SCM_SKILLS[playbookLocale][id])
   const fileFacts = scmSkillIds.includes('unwanted-file') ? await unwantedFileFacts(messages, locale) : ''
-  const repoFacts = scmSkillIds.includes('publish-repository') ? await publishFacts(locale) : ''
+  const projectChanged = (): boolean => repoPath !== useRepoStore.getState().currentRepoPath || (github && !allowsGitHub(repoPath))
+  const repoFacts = repoPath && scmSkillIds.includes('publish-repository') && !projectChanged() ? await publishFacts(locale, repoPath) : ''
   // No request is registered yet, so a Stop meanwhile has nothing to abort.
   if (turn !== activeTurn) return
 
@@ -1176,13 +1224,13 @@ async function requestAssistantTurn(
     return [
       appSystemPrompt(locale),
       language,
-      useNative ? TOOL_RULES_SECTION : buildTextualToolsPrompt(TOOL_CATALOG),
+      useNative ? TOOL_RULES_SECTION : buildTextualToolsPrompt(tools),
       ...(includePrSkills ? PR_SKILLS[playbookLocale] : []),
       ...scmSkills,
       fileFacts,
       repoFacts,
       reasoning,
-      buildRepoContext(locale),
+      buildRepoContext(locale, github),
       personaReminder(locale)
     ]
       .filter(Boolean)
@@ -1192,11 +1240,12 @@ async function requestAssistantTurn(
   async function attempt(
     useNative: boolean
   ): Promise<{ content: string; toolCalls: ToolCallRequest[]; malformed?: boolean; truncated?: boolean } | null> {
+    if (projectChanged()) throw new Error(getT().stores.actionRepoChanged(repoPath ?? '—'))
     const history = buildApiHistory(messages, useNative, getLocale())
     const fullHistory: ChatMessage[] = [{ role: 'system', content: buildSystemContent(useNative) }, ...history]
     const requestId = nextRequestId()
     activeRequestId = requestId
-    const outcome = await sendToolAwareChatRequest(config, apiKey, fullHistory, useNative ? TOOL_CATALOG : [], requestId)
+    const outcome = await sendToolAwareChatRequest(config, apiKey, fullHistory, useNative ? tools : [], requestId)
     if (activeRequestId === requestId) activeRequestId = null
 
     if (outcome.ok && outcome.response) {
@@ -1261,6 +1310,7 @@ async function requestAssistantTurn(
     // checker for what is otherwise an unreachable case.
     if (result === null) throw new Error(contactProviderFailedMessage(getLocale()))
 
+    if (projectChanged()) throw new Error(getT().stores.actionRepoChanged(repoPath ?? '—'))
     // Cards and results are paired by id, which some servers leave out or repeat.
     const seenIds = new Set<string>()
     const calls = result.toolCalls.map((call) => {

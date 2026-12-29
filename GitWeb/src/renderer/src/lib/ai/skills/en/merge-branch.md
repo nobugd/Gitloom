@@ -6,7 +6,7 @@ Use when the user asks to merge a branch into the current one, or when a merge o
 1. Uncommitted changes in the status → offer `stash` or `commit` before merging.
 2. Check that the source branch exists: `list_branches` (add `include_remote: "true"` if it may exist only on the remote).
 3. Estimate the risk:
-   - The source branch has a PR (`list_pull_requests` with `head_branch`) → `read_pull_request` shows its files and +/- lines.
+   - If pull request tools are available, look up the source branch's PR to see its files and +/- lines.
    - `check_incoming_commits` shows whether the current branch is behind the remote.
    - **LOW**: few files, no central files (configs, schemas, public APIs, shared types), branch up to date.
    - **MEDIUM**: many files, central files, or the current branch is behind.
@@ -28,4 +28,4 @@ Use when the user asks to merge a branch into the current one, or when a merge o
 
 ## Undo
 - `merge_abort` only works while the operation is still in progress, even after every conflict is resolved.
-- A merge already committed or pushed, or a merged PR → needs a revert, which has no tool. It is a manual step: the "Revert" button on the GitHub PR, or `git revert` in a terminal. Prefer a revert over rewriting history.
+- A merge already committed or pushed, or a merged PR → needs a revert, which has no tool. Use the PR's Revert button if available, or `git revert` in a terminal. Prefer a revert over rewriting history.

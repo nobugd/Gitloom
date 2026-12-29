@@ -439,7 +439,7 @@ const demoAiLog: AiActionEntry[] = [
 ]
 
 let demoLongPaths = false
-function demoDiagnostics(cwd: string | null): DiagnosticCheck[] {
+function demoDiagnostics(cwd: string | null, includeGithub: boolean): DiagnosticCheck[] {
   const checks: DiagnosticCheck[] = [
     { id: 'git', status: 'ok', reason: 'ok', value: '2.56.1.windows.1', fix: null },
     { id: 'identity', status: 'ok', reason: 'ok', value: `${demoGlobalIdentity.name} <${demoGlobalIdentity.email}>`, fix: null },
@@ -451,7 +451,7 @@ function demoDiagnostics(cwd: string | null): DiagnosticCheck[] {
     { id: 'github', status: 'ok', reason: 'ok', value: 'demo-dev', fix: null }
   ]
   if (cwd) checks.splice(2, 0, { id: 'safeDirectory', status: 'ok', reason: 'ok', value: cwd, fix: null })
-  return sortChecks(checks)
+  return sortChecks(includeGithub ? checks : checks.filter((check) => check.id !== 'github'))
 }
 
 function installBrowserApiStub(): void {
@@ -990,10 +990,10 @@ function installBrowserApiStub(): void {
       }
     },
     diagnostics: {
-      run: async (cwd) => demoDiagnostics(cwd),
-      fix: async (id, cwd) => {
+      run: async (cwd, includeGithub) => demoDiagnostics(cwd, includeGithub),
+      fix: async (id, cwd, includeGithub) => {
         if (id === 'enableLongPaths') demoLongPaths = true
-        return demoDiagnostics(cwd)
+        return demoDiagnostics(cwd, includeGithub)
       }
     },
     settings: {

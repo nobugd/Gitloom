@@ -1,4 +1,6 @@
 import { usePullRequestStore } from '../store/pullRequestStore'
+import { githubEnabled } from '../store/projectHostingStore'
+import { useRepoStore } from '../store/repoStore'
 import type { BranchRules } from '../../../shared/github'
 import { pushTargetBranch, type RepoStatus } from '../../../shared/git'
 
@@ -22,7 +24,7 @@ export async function directPushBlock(
 ): Promise<{ branch: string; rules: BranchRules } | null> {
   const branch = status ? pushTargetBranch(status) : null
   const { remote, user } = usePullRequestStore.getState()
-  if (!branch || !remote || !user) return null
+  if (!branch || !remote || !user || !githubEnabled(useRepoStore.getState().currentRepoPath)) return null
 
   const key = `${remote.host}/${remote.owner}/${remote.repo}#${branch}`
   const hit = cache.get(key)

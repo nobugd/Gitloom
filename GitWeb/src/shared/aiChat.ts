@@ -137,7 +137,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
   {
     name: 'read_commit',
     description:
-      'Lê os detalhes de um commit do repositório aberto: autor, data, mensagem completa, arquivos alterados e, opcionalmente, o diff. Use esta tool (e não read_pull_request) quando o usuário falar em commit. Se o usuário citar um arquivo específico, chame com include_diff="true" e path=<arquivo> — o diff do commit inteiro é truncado e pode cortar justamente o arquivo pedido. Padrão: o último commit (HEAD).',
+      'Lê os detalhes de um commit do repositório aberto: autor, data, mensagem completa, arquivos alterados e, opcionalmente, o diff. Use esta ferramenta quando o usuário falar em commit. Se o usuário citar um arquivo específico, chame com include_diff="true" e path=<arquivo> — o diff do commit inteiro é truncado e pode cortar justamente o arquivo pedido. Padrão: o último commit (HEAD).',
     parameters: {
       type: 'object',
       properties: {

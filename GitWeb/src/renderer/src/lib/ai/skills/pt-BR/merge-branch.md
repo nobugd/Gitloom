@@ -6,7 +6,7 @@ Use quando o usuário pedir para mesclar uma branch na atual, ou quando um merge
 1. Mudanças não commitadas no status → ofereça `stash` ou `commit` antes do merge.
 2. Confirme que a branch de origem existe: `list_branches` (acrescente `include_remote: "true"` se ela puder existir só no remoto).
 3. Estime o risco:
-   - A branch de origem tem PR (`list_pull_requests` com `head_branch`) → `read_pull_request` mostra os arquivos e as linhas +/-.
+   - Se houver ferramentas de pull request, consulte o PR da branch de origem para ver os arquivos e as linhas +/-.
    - `check_incoming_commits` mostra se a branch atual está atrás do remoto.
    - **BAIXO**: poucos arquivos, nenhum arquivo central (configurações, schemas, APIs públicas, tipos compartilhados), branch atualizada.
    - **MÉDIO**: muitos arquivos, arquivos centrais, ou a branch atual está atrás.
@@ -28,4 +28,4 @@ Use quando o usuário pedir para mesclar uma branch na atual, ou quando um merge
 
 ## Desfazer
 - `merge_abort` só funciona enquanto a operação ainda está em andamento, mesmo depois de resolver todos os conflitos.
-- Merge já commitado ou enviado, ou PR já mesclado → precisa de um revert, que não tem ferramenta. É um passo manual: o botão "Revert" no PR do GitHub, ou `git revert` num terminal. Prefira revert a reescrever o histórico.
+- Merge já commitado ou enviado, ou PR já mesclado → precisa de um revert, que não tem ferramenta. Use o botão "Revert" no PR se disponível, ou `git revert` num terminal. Prefira revert a reescrever o histórico.

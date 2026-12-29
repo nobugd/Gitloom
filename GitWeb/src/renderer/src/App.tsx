@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AlertCircle, Archive, CheckCircle2, X } from 'lucide-react'
 import { useRepoStore, type ViewName } from './store/repoStore'
 import { usePullRequestStore } from './store/pullRequestStore'
+import { destination, refreshProject, useProjectHosting } from './store/projectHostingStore'
 import { useAppSettingsStore } from './store/appSettingsStore'
 import { isAiConfigured, useAiStore } from './store/aiStore'
 import { useGithubAuthStore } from './store/githubAuthStore'
@@ -154,6 +155,9 @@ function App(): JSX.Element {
   const prSuccessMessage = usePullRequestStore((s) => s.successMessage)
   const clearPrSuccessMessage = usePullRequestStore((s) => s.clearSuccessMessage)
   const detectRemote = usePullRequestStore((s) => s.detectRemote)
+  const project = useProjectHosting()
+  const githubUrl = project.provider === 'github' ? project.webUrl : null
+  const [restored, setRestored] = useState(false)
   const loadAppSettings = useAppSettingsStore((s) => s.loadSettings)
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
   const welcomePending = useAppSettingsStore((s) => s.settings?.welcomePending ?? false)
@@ -214,24 +218,32 @@ function App(): JSX.Element {
       if (document.documentElement.dataset.browserPreview === 'true') {
         setPanelOpen(true)
       }
-    })
+    }).finally(() => setRestored(true))
     // Runs once on startup to restore the last-opened repository, mirroring
     // RepositoryService's behavior in the WinUI app. The dependencies are store
     // actions, whose references never change.
   }, [loadAppSettings, openRepository, setPanelOpen])
 
   useEffect(() => {
-    if (currentRepoPath) detectRemote()
+    void refreshProject(currentRepoPath)
+  }, [currentRepoPath])
+
+  useLayoutEffect(() => {
+    if (githubUrl) void detectRemote()
     else usePullRequestStore.getState().reset()
-  }, [currentRepoPath, detectRemote])
+  }, [currentRepoPath, githubUrl, detectRemote])
+
+  useEffect(() => {
+    if (currentRepoPath && destination(project, view) !== 'native') useRepoStore.getState().setView('changes')
+  }, [currentRepoPath, project, view])
 
   // Pull Requests follow the checked-out branch: switching branches (here or
   // from a terminal) brings up that branch's open PR.
   const checkedOutBranch = useRepoStore((s) => s.status?.branch ?? null)
   const prSessionUser = usePullRequestStore((s) => s.user?.login ?? null)
   useEffect(() => {
-    if (checkedOutBranch && prSessionUser) void usePullRequestStore.getState().syncWithBranch(checkedOutBranch)
-  }, [checkedOutBranch, prSessionUser])
+    if (githubUrl && checkedOutBranch && prSessionUser) void usePullRequestStore.getState().syncWithBranch(checkedOutBranch)
+  }, [githubUrl, checkedOutBranch, prSessionUser])
 
   // A switch made outside the app (terminal, editor) only shows up through the
   // status poll; History and the branch list have to follow it too. Switches
@@ -302,6 +314,7 @@ function App(): JSX.Element {
     }
 
     function onFocus(): void {
+      void refreshProject(useRepoStore.getState().currentRepoPath)
       refreshFromDisk()
       startPolling()
     }
@@ -335,18 +348,20 @@ function App(): JSX.Element {
   const prLogin = usePullRequestStore((s) => s.user?.login)
   const startScreenLogin = useGithubAuthStore((s) => s.user?.login)
   const refreshInbox = useInboxStore((s) => s.refresh)
+  const inboxEnabled = currentRepoPath ? destination(project, 'messages') === 'native' : restored
   useEffect(() => {
-    void refreshInbox()
+    if (inboxEnabled) void refreshInbox()
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- prLogin and startScreenLogin are the triggers: signing in or out changes whose invitations these are
-  }, [prLogin, startScreenLogin, refreshInbox])
+  }, [inboxEnabled, prLogin, startScreenLogin, refreshInbox])
   useEffect(() => {
+    if (!inboxEnabled) return
     const id = setInterval(() => void refreshInbox(), INBOX_POLL_MS)
     const stopListening = window.api.app.onNotificationClicked(() => useRepoStore.getState().setView('messages'))
     return () => {
       clearInterval(id)
       stopListening()
     }
-  }, [refreshInbox])
+  }, [inboxEnabled, refreshInbox])
 
   if (welcomePending) return <WelcomeView />
 
@@ -399,7 +414,7 @@ function App(): JSX.Element {
     }
     return (
       <div className="relative h-screen overflow-hidden">
-        <InitialView />
+        {restored && <InitialView />}
         <UpdateBadge />
         {/* Without a repository Gitin can still clone one or change the theme, but only with an AI that works. */}
         {aiConfigured && assistantEdge(panelOpen)}
@@ -412,7 +427,8 @@ function App(): JSX.Element {
   const overlayChat = panelOpen && (floating || compactShell)
   const workbenchShell = !narrowShell && layoutMode === 'workbench'
   const settingsOpen = view === 'settings'
-  const baseView = settingsOpen ? lastContentView : view
+  const requestedView = settingsOpen ? lastContentView : view
+  const baseView = destination(project, requestedView) === 'native' ? requestedView : 'changes'
   const showWorkbench = workbenchShell && (baseView === 'changes' || baseView === 'history' || baseView === 'stash')
 
   return (

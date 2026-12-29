@@ -256,10 +256,13 @@ pub struct StashEntry {
     /// The stash commit: what identifies this stash across those shifts.
     pub hash: String,
     pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub date: Option<String>,
 }
 
 pub async fn list_stashes(cwd: &Path) -> AppResult<Vec<StashEntry>> {
-    let result = read(&["stash".to_string(), "list".into(), format!("--pretty=format:%gd{FS}%H{FS}%s")], cwd).await?;
+    let result = read(&["stash".to_string(), "list".into(), format!("--pretty=format:%gd{FS}%H{FS}%s{FS}%aI")], cwd).await?;
     let result = check(result, &["stash", "list"])?;
     Ok(result
         .stdout
@@ -268,16 +271,36 @@ pub async fn list_stashes(cwd: &Path) -> AppResult<Vec<StashEntry>> {
         .map(|line| {
             let mut fields = line.split(FS).map(str::to_string);
             let mut field = || fields.next().unwrap_or_default();
-            StashEntry { reference: field(), hash: field(), message: field() }
+            let reference = field();
+            let hash = field();
+            let message = field();
+            let date = Some(field()).filter(|d| !d.is_empty());
+            StashEntry { reference, hash, message, date }
         })
         .collect())
 }
 
-pub async fn push_stash(cwd: &Path, message: &str) -> AppResult<()> {
+pub async fn push_stash(cwd: &Path, message: &str, paths: Option<&[String]>) -> AppResult<()> {
     // -u takes the untracked files too, deleting them from where git found them.
     super::repo::assert_changes_within_repo(cwd).await?;
     let message = js::trim(message);
-    let args = if message.is_empty() { vec!["stash", "push", "-u"] } else { vec!["stash", "push", "-u", "-m", message] };
+    let mut args: Vec<String> = vec!["stash".into(), "push".into(), "-u".into()];
+    if !message.is_empty() {
+        args.push("-m".into());
+        args.push(message.into());
+    }
+    if let Some(paths) = paths {
+        let filtered: Vec<String> = paths
+            .iter()
+            .map(|p| p.trim())
+            .filter(|p| !p.is_empty())
+            .map(literal_path)
+            .collect();
+        if !filtered.is_empty() {
+            args.push("--".into());
+            args.extend(filtered);
+        }
+    }
     check(run(&args, cwd, GitOptions::default()).await?, &args)?;
     Ok(())
 }
@@ -1007,7 +1030,10 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:conflictDiff3" => json(get_conflict_diff3(Path::new(&string(0)?), &string(1)?).await?)?,
 
         "git:stashList" => json(list_stashes(Path::new(&string(0)?)).await?)?,
-        "git:stashPush" => json(push_stash(Path::new(&string(0)?), &string(1)?).await?)?,
+        "git:stashPush" => {
+            let paths: Option<Vec<String>> = args.get(2)?;
+            json(push_stash(Path::new(&string(0)?), &string(1)?, paths.as_deref()).await?)?
+        }
         "git:stashPatch" => json(get_stash_patch(Path::new(&string(0)?), &string(1)?).await?)?,
         "git:stashApply" | "git:stashPop" | "git:stashDrop" => {
             let (cwd, reference, hash): (String, String, Option<String>) = (string(0)?, string(1)?, args.get(2)?);
@@ -1581,7 +1607,7 @@ mod tests {
         assert_eq!(key(stage_files(&["leak".to_string()], &dir.0).await.unwrap_err()), "paths.outsideRepo");
         assert_eq!(key(discard_files(&paths, &dir.0, &HashMap::new()).await.unwrap_err()), "paths.outsideRepo");
         assert_eq!(key(get_file_blame(&dir.0, "leak/secret.txt", None).await.unwrap_err()), "paths.outsideRepo");
-        assert_eq!(key(push_stash(&dir.0, "").await.unwrap_err()), "paths.outsideRepo");
+        assert_eq!(key(push_stash(&dir.0, "", None).await.unwrap_err()), "paths.outsideRepo");
         assert_eq!(fs::read_to_string(outside.path("secret.txt")).unwrap(), "outside\n");
         // The file outside is neither read by the scan nor kept from it by name.
         let token = format!("gh{}_{}", "p", "A1b2C3d4E5".repeat(4));

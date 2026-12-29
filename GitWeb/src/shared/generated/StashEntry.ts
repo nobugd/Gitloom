@@ -8,4 +8,4 @@ ref: string,
 /**
  * The stash commit: what identifies this stash across those shifts.
  */
-hash: string, message: string, };
+hash: string, message: string, date?: string, };

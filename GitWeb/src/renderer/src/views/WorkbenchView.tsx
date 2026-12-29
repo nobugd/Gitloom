@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  Archive,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -177,19 +178,22 @@ function WorkbenchView(): JSX.Element {
   const setActiveDiffSource = useWorkbenchLayoutStore((s) => s.setActiveDiffSource)
   const selectedProjectFile = useWorkbenchLayoutStore((s) => s.selectedProjectFile)
   const setSelectedProjectFile = useWorkbenchLayoutStore((s) => s.setSelectedProjectFile)
+  const selectedStashDiff = useWorkbenchLayoutStore((s) => s.selectedStashDiff)
+  const setSelectedStashDiff = useWorkbenchLayoutStore((s) => s.setSelectedStashDiff)
 
   const t = useT().topBar
   const containerRef = useRef<HTMLDivElement>(null)
   const [maxBottomHeight, setMaxBottomHeight] = useState<number>(WORKBENCH_BOUNDS.bottomHeight.max)
 
-  // Clear project file selection when switching repositories.
+  // Clear project file and stash diff selections when switching repositories.
   const prevRepoRef = useRef(currentRepoPath)
   useEffect(() => {
     if (prevRepoRef.current !== currentRepoPath) {
       prevRepoRef.current = currentRepoPath
       setSelectedProjectFile(null)
+      setSelectedStashDiff(null)
     }
-  }, [currentRepoPath, setSelectedProjectFile])
+  }, [currentRepoPath, setSelectedProjectFile, setSelectedStashDiff])
 
   // Keep bottom dock height safely bounded relative to the actual window height
   // so dragging or resizing the window can never collapse the upper workspace.
@@ -292,6 +296,7 @@ function WorkbenchView(): JSX.Element {
   const selectedCommitInfo = selectedCommit ? log.find((c) => c.hash === selectedCommit.hash) : undefined
   const showCommitDiff = activeDiffSource === 'commit' && selectedCommit !== null
   const showProjectFile = activeDiffSource === 'file' && selectedProjectFile !== null && currentRepoPath !== null
+  const showStashDiff = activeDiffSource === 'stash' && selectedStashDiff !== null
 
   const leftHeader = (actions?: ReactNode): JSX.Element => (
     <div className="wb-pane-header flex h-10 shrink-0 items-center justify-between gap-1 border-b border-default-border px-3 select-none">
@@ -332,7 +337,7 @@ function WorkbenchView(): JSX.Element {
           type="button"
           onClick={() => setActiveDiffSource('working')}
           className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center gap-1.5 rounded-sm border px-2 text-caption font-medium leading-4 transition-colors ${
-            !showCommitDiff && !showProjectFile
+            !showCommitDiff && !showProjectFile && !showStashDiff
               ? 'border-default-border bg-active-overlay text-primary-text'
               : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
           }`}
@@ -341,6 +346,33 @@ function WorkbenchView(): JSX.Element {
           <FileDiff size={12} className="shrink-0" aria-hidden />
           <span className="truncate">{selectedFile ? fileBase(selectedFile.path) : t.workingTreeDiff}</span>
         </button>
+        {selectedStashDiff && (
+          <div
+            className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center rounded-sm border transition-colors ${
+              showStashDiff
+                ? 'border-default-border bg-active-overlay text-primary-text'
+                : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveDiffSource('stash')}
+              className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-caption font-medium leading-4"
+              title={`${selectedStashDiff.stashRef} · ${selectedStashDiff.path}`}
+            >
+              <Archive size={12} className="shrink-0 text-command-blue" aria-hidden />
+              <span className="truncate">{fileBase(selectedStashDiff.path)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedStashDiff(null)}
+              aria-label={t.tabs.stash}
+              className="flex size-5 shrink-0 items-center justify-center rounded-sm text-tertiary-text hover:text-primary-text"
+            >
+              <X size={10} aria-hidden />
+            </button>
+          </div>
+        )}
         {selectedProjectFile && (
           <div
             className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center rounded-sm border transition-colors ${
@@ -405,7 +437,24 @@ function WorkbenchView(): JSX.Element {
       <StashesView embedded />
     ) : undefined
 
-  const overrideDiffNode = showProjectFile ? (
+  const overrideDiffNode = showStashDiff ? (
+    <>
+      <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
+        <span className="rounded-pill bg-command-blue-soft px-2 py-px font-mono text-meta font-medium text-command-blue">
+          {selectedStashDiff.stashRef}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={selectedStashDiff.path}>
+          {selectedStashDiff.path}
+        </span>
+        <span className="hidden max-w-[320px] truncate text-meta text-tertiary-text xl:inline" title={selectedStashDiff.title}>
+          {selectedStashDiff.title}
+        </span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <DiffViewer diffText={selectedStashDiff.diff} />
+      </div>
+    </>
+  ) : showProjectFile ? (
     <ProjectFilePreview repoPath={currentRepoPath} filePath={selectedProjectFile} />
   ) : showCommitDiff ? (
     <>

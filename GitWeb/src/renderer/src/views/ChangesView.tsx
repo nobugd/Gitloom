@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   CaseSensitive,
   Check,
@@ -475,6 +476,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const stagePaths = useRepoStore((s) => s.stagePaths)
   const unstagePaths = useRepoStore((s) => s.unstagePaths)
   const discardPaths = useRepoStore((s) => s.discardPaths)
+  const pushStash = useRepoStore((s) => s.pushStash)
   const ignorePatterns = useRepoStore((s) => s.ignorePatterns)
   const resolveCaseCollision = useRepoStore((s) => s.resolveCaseCollision)
   const [caseDialog, setCaseDialog] = useState<CaseCollision | null>(null)
@@ -753,6 +755,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const checkedUnstagedPaths = useMemo(
     () => filteredUnstaged.filter((e) => activeCheckedKeys.has(`unstaged:${e.path}`)).map((e) => e.path),
     [filteredUnstaged, activeCheckedKeys]
+  )
+  const checkedAllPaths = useMemo(
+    () => [...new Set([...checkedStagedPaths, ...checkedUnstagedPaths])],
+    [checkedStagedPaths, checkedUnstagedPaths]
   )
   const totalCount = staged.length + unstaged.length + conflicted.length
   const canConcludeMerge = Boolean(status?.mergeInProgress) && conflicted.length === 0
@@ -1073,6 +1079,23 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
   async function handleStageAll(): Promise<void> {
     await handleStageSubset(filteredUnstaged.map((e) => e.path))
+  }
+
+  async function handleQuickStash(paths?: string[]): Promise<void> {
+    if (isBusy || !!bulkAction) return
+    const targetPaths = paths && paths.length > 0 ? paths : undefined
+    const count = targetPaths ? targetPaths.length : totalCount
+    if (count === 0) return
+    const ok = await pushStash(summary.trim(), targetPaths)
+    if (ok) {
+      if (targetPaths) {
+        clearChecked('staged', targetPaths)
+        clearChecked('unstaged', targetPaths)
+      } else {
+        setCheckedState({ repo: currentRepoPath, keys: EMPTY_CHECKED_KEYS })
+      }
+      setLiveMessage(t.stashedCount(count))
+    }
   }
 
   function requestDiscard(paths: string | string[]): void {
@@ -1486,6 +1509,17 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 <button type="button" className={`btn-ghost size-7 px-0 ${currentOnly ? 'text-command-blue' : ''}`} aria-pressed={currentOnly} aria-label={t.currentFileFilter} title={t.currentFileFilter} disabled={!selectedFile?.staged} onClick={() => setCurrentOnly((v) => !v)}><FileDiff size={14} aria-hidden /></button>
               </div>
             )}
+            <button
+              type="button"
+              disabled={totalCount === 0 || isBusy || !!bulkAction}
+              className={checkedAllPaths.length > 0 ? 'wb-group-pill' : 'btn-ghost size-6 shrink-0 px-0'}
+              aria-label={checkedAllPaths.length > 0 ? t.stashSelected(checkedAllPaths.length) : t.stashAllChanges}
+              title={checkedAllPaths.length > 0 ? t.stashSelected(checkedAllPaths.length) : t.stashAllChanges}
+              onClick={() => void handleQuickStash(checkedAllPaths.length > 0 ? checkedAllPaths : undefined)}
+            >
+              <Archive size={13} aria-hidden />
+              {checkedAllPaths.length > 0 && <span className="tabular-nums">{checkedAllPaths.length}</span>}
+            </button>
             <button ref={filterButtonRef} type="button" className={`btn-ghost size-6 shrink-0 px-0 ${filter || currentOnly ? 'text-command-blue' : ''}`}
               aria-label={t.filterFiles} aria-expanded={filterOpen} title={filter ? `${t.filterFiles}: ${filter}` : t.filterFiles}
               onClick={() => { setFilterOpen((v) => !v) }}>
@@ -2130,9 +2164,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         target={contextMenu?.target ?? null}
         discardPaths={contextMenu?.discardPaths}
         discardLabel={contextMenu?.discardPaths ? t.discardSelected(contextMenu.discardPaths.length) : undefined}
+        stashLabel={contextMenu?.discardPaths ? t.stashSelected(contextMenu.discardPaths.length) : t.stashFile}
         fullPath={contextMenu?.fullPath ?? null}
         fileExists={contextMenu?.fileExists ?? false}
         onClose={() => setContextMenu(null)}
+        onStash={(paths) => void handleQuickStash(paths)}
         onDiscard={(paths) => requestDiscard(paths)}
         onIgnore={(patterns, paths, stopTracking) => void ignorePatterns(patterns, paths, stopTracking)}
         onCopy={(text) => void handleCopyPath(text)}

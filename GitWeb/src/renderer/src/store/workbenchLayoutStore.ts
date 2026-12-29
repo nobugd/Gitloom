@@ -2,7 +2,15 @@ import { create } from 'zustand'
 
 export type ShellLayoutMode = 'standard' | 'workbench'
 export type WorkbenchLeftTool = 'project' | 'changes' | 'stash'
-export type WorkbenchDiffSource = 'working' | 'commit' | 'file'
+export type WorkbenchDiffSource = 'working' | 'commit' | 'file' | 'stash'
+
+export interface WorkbenchStashDiff {
+  stashHash: string
+  stashRef: string
+  title: string
+  path: string
+  diff: string
+}
 
 export interface WorkbenchPaneSizes {
   commitWidth: number
@@ -84,6 +92,7 @@ interface WorkbenchLayoutState {
   activeTool: WorkbenchLeftTool
   activeDiffSource: WorkbenchDiffSource
   selectedProjectFile: string | null
+  selectedStashDiff: WorkbenchStashDiff | null
   setMode: (mode: ShellLayoutMode) => void
   toggleMode: () => void
   updatePanes: (patch: Partial<WorkbenchPaneSizes>) => void
@@ -92,6 +101,7 @@ interface WorkbenchLayoutState {
   toggleLeftTool: (tool: WorkbenchLeftTool) => void
   setActiveDiffSource: (source: WorkbenchDiffSource) => void
   setSelectedProjectFile: (path: string | null) => void
+  setSelectedStashDiff: (stashDiff: WorkbenchStashDiff | null) => void
 }
 
 export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
@@ -100,6 +110,7 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   activeTool: 'changes',
   activeDiffSource: 'working',
   selectedProjectFile: null,
+  selectedStashDiff: null,
 
   setMode: (mode) => {
     try {
@@ -149,5 +160,11 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     set((state) => ({
       selectedProjectFile,
       activeDiffSource: selectedProjectFile ? 'file' : state.activeDiffSource === 'file' ? 'working' : state.activeDiffSource
+    })),
+
+  setSelectedStashDiff: (selectedStashDiff) =>
+    set((state) => ({
+      selectedStashDiff,
+      activeDiffSource: selectedStashDiff ? 'stash' : state.activeDiffSource === 'stash' ? 'working' : state.activeDiffSource
     }))
 }))

@@ -223,7 +223,7 @@ interface RepoState {
   continueOperation: (skip?: boolean, api?: Window['api']) => Promise<GitResult | null>
   sync: () => Promise<void>
   /** False when nothing was stashed, so the caller keeps the message. */
-  pushStash: (message: string) => Promise<boolean>
+  pushStash: (message: string, paths?: string[]) => Promise<boolean>
   /** hash: the stash commit the user picked; refused if ref no longer names it. */
   applyStash: (ref: string, hash?: string) => Promise<void>
   popStash: (ref: string, hash?: string) => Promise<void>
@@ -1583,13 +1583,15 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   dismissForcePush: () => set({ forcePushPrompt: null }),
 
-  pushStash: async (message: string) => {
-    const { currentRepoPath } = get()
+  pushStash: async (message: string, paths?: string[]) => {
+    const { currentRepoPath, selectedFile } = get()
     if (!currentRepoPath) return false
     set({ isBusy: true, error: null })
     try {
-      await window.api.git.stashPush(currentRepoPath, message)
-      set({ selectedFile: null, diffText: '' })
+      await window.api.git.stashPush(currentRepoPath, message, paths)
+      if (!paths || paths.length === 0 || (selectedFile && paths.includes(selectedFile.path))) {
+        set({ selectedFile: null, diffText: '' })
+      }
       await Promise.all([get().refreshStatus(), get().refreshStashes()])
       return true
     } catch (err) {

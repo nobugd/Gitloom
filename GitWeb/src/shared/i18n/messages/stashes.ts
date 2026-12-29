@@ -27,7 +27,10 @@ const ptBR = {
   popDialogMessage: (ref: string) =>
     `Restaurar "${ref}" na árvore de trabalho e apagar essa entrada do stash? Se houver conflito, o stash pode permanecer.`,
   dropDialogTitle: 'Descartar stash?',
-  dropDialogMessage: (ref: string) => `Descartar "${ref}" definitivamente? Isso não pode ser desfeito.`
+  dropDialogMessage: (ref: string) => `Descartar "${ref}" definitivamente? Isso não pode ser desfeito.`,
+  collapseAll: 'Recolher tudo',
+  filesCount: (count: number) => (count === 1 ? '1 arquivo' : `${count} arquivos`),
+  selectFileHint: 'Expanda um stash e selecione um arquivo para ver o diff.'
 }
 
 type M = typeof ptBR
@@ -60,7 +63,10 @@ const en: M = {
   popDialogMessage: (ref) =>
     `Restore "${ref}" into the working tree and delete this stash entry? If there is a conflict, the stash may remain.`,
   dropDialogTitle: 'Discard stash?',
-  dropDialogMessage: (ref) => `Permanently discard "${ref}"? This cannot be undone.`
+  dropDialogMessage: (ref) => `Permanently discard "${ref}"? This cannot be undone.`,
+  collapseAll: 'Collapse all',
+  filesCount: (count) => (count === 1 ? '1 file' : `${count} files`),
+  selectFileHint: 'Expand a stash and select a file to inspect its diff.'
 }
 
 const es: M = {
@@ -91,7 +97,10 @@ const es: M = {
   popDialogMessage: (ref) =>
     `¿Restaurar "${ref}" en el árbol de trabajo y borrar esta entrada del stash? Si hay conflicto, el stash puede permanecer.`,
   dropDialogTitle: '¿Descartar stash?',
-  dropDialogMessage: (ref) => `¿Descartar "${ref}" definitivamente? Esto no se puede deshacer.`
+  dropDialogMessage: (ref) => `¿Descartar "${ref}" definitivamente? Esto no se puede deshacer.`,
+  collapseAll: 'Contraer todo',
+  filesCount: (count) => (count === 1 ? '1 archivo' : `${count} archivos`),
+  selectFileHint: 'Expande un stash y selecciona un archivo para ver el diff.'
 }
 
 const zhCN: M = {
@@ -121,7 +130,10 @@ const zhCN: M = {
   popDialogTitle: '恢复并移除贮藏？',
   popDialogMessage: (ref) => `要将“${ref}”恢复到工作区并删除这条贮藏记录吗？如果发生冲突，贮藏可能会保留。`,
   dropDialogTitle: '丢弃贮藏？',
-  dropDialogMessage: (ref) => `要永久丢弃“${ref}”吗？此操作无法撤销。`
+  dropDialogMessage: (ref) => `要永久丢弃“${ref}”吗？此操作无法撤销。`,
+  collapseAll: '全部收起',
+  filesCount: (count) => `${count} 个文件`,
+  selectFileHint: '展开左侧任意贮藏并选择文件，即可在此预览差异。'
 }
 
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronRight, ExternalLink, FileClock, FolderOpen, Trash2 } from 'lucide-react'
+import { Archive, ChevronRight, ExternalLink, FileClock, FolderOpen, Trash2 } from 'lucide-react'
 import { useT } from '../lib/i18n'
 import { toIgnorePattern } from '../lib/path'
 
@@ -18,7 +18,9 @@ interface FileContextMenuProps {
   target: FileContextMenuTarget | null
   discardPaths?: string[]
   discardLabel?: string
+  stashLabel?: string
   onClose: () => void
+  onStash?: (paths: string[]) => void
   onDiscard: (paths: string | string[]) => void
   onIgnore: (patterns: string[], paths: string[], stopTracking: boolean) => void
   onCopy: (text: string) => void
@@ -69,7 +71,9 @@ function FileContextMenu({
   target,
   discardPaths,
   discardLabel,
+  stashLabel,
   onClose,
+  onStash,
   onDiscard,
   onIgnore,
   onCopy,
@@ -206,6 +210,7 @@ function FileContextMenu({
   }
 
   const batchDiscard = discardPaths && discardPaths.length > 1 ? discardPaths : null
+  const stashTargets = batchDiscard ?? [target.path]
 
   return (
     <div
@@ -214,6 +219,17 @@ function FileContextMenu({
       className={`fixed z-50 min-w-[268px] ${PANEL}`}
       style={{ left: pos.left, top: pos.top }}
     >
+      {onStash && !target.conflicted && (
+        <button
+          type="button"
+          role="menuitem"
+          className={ITEM}
+          onClick={() => run(() => onStash(stashTargets))}
+        >
+          <Archive size={14} className="shrink-0 text-secondary-text" aria-hidden />
+          <span>{stashLabel ?? target.path}</span>
+        </button>
+      )}
       <button
         type="button"
         role="menuitem"

@@ -282,7 +282,8 @@ const createApi = (invoke: Invoke) => ({
     conflictDiff3: (cwd: string, path: string): Promise<string | null> => invoke('git:conflictDiff3', cwd, path),
 
     stashList: (cwd: string): Promise<StashEntry[]> => invoke('git:stashList', cwd),
-    stashPush: (cwd: string, message: string): Promise<void> => invoke('git:stashPush', cwd, message),
+    stashPush: (cwd: string, message: string, paths?: string[]): Promise<void> =>
+      invoke('git:stashPush', cwd, message, paths),
     stashApply: (cwd: string, ref: string, hash?: string): Promise<void> => invoke('git:stashApply', cwd, ref, hash),
     stashPop: (cwd: string, ref: string, hash?: string): Promise<void> => invoke('git:stashPop', cwd, ref, hash),
     stashDrop: (cwd: string, ref: string, hash?: string): Promise<void> => invoke('git:stashDrop', cwd, ref, hash),

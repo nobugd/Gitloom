@@ -217,7 +217,7 @@ export interface Api {
     conflictDiff3: (cwd: string, path: string) => Promise<string | null>
 
     stashList: (cwd: string) => Promise<StashEntry[]>
-    stashPush: (cwd: string, message: string) => Promise<void>
+    stashPush: (cwd: string, message: string, paths?: string[]) => Promise<void>
     /** hash: the stash commit chosen; refused if ref no longer names it. */
     stashApply: (cwd: string, ref: string, hash?: string) => Promise<void>
     stashPop: (cwd: string, ref: string, hash?: string) => Promise<void>

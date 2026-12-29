@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { Check, ExternalLink, FolderGit2 } from 'lucide-react'
 import { apiProviderOptions } from '../../lib/ai/providerOptions'
 import { useLocale, useT } from '../../lib/i18n'
 import { hostingMessages } from '../../lib/projectHostingMessages'
@@ -28,56 +28,91 @@ function ProjectForm({ project, path }: { project: Project; path: string }): JSX
   const available = { ...project, ...preview, preferences: { ...draft, hidden: [] } }
   const invalid = (draft.webUrl && !safeProjectUrl(draft.webUrl)) || (draft.commitUrl && !safeCommitUrl(draft.commitUrl)) ||
     serviceModules.some((id) => draft.links[id] && !safeToolUrl(draft.links[id]))
-  const field = 'field mt-1 w-full min-w-0 text-caption'
+  const field = 'field w-full min-w-0 text-caption'
+  const repoName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className="settings-heading">{t.title}</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="settings-heading">{t.title}</h2>
+        <span className="truncate rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 font-mono text-label text-secondary-text" title={path}>
+          {repoName}
+        </span>
+      </div>
       <div className="settings-group text-caption text-secondary-text">
-        <div className="flex flex-col gap-3 p-3">
+        <div className="settings-row flex flex-col gap-3.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-medium text-primary-text" title={path}>{path}</span>
-            {preview.webUrl && <a href={preview.webUrl} target="_blank" rel="noreferrer" title={t.open} className="ml-auto inline-flex min-w-0 items-center gap-1 text-command-blue">
-              <span className="truncate">{preview.host}</span><ExternalLink size={12} className="shrink-0" />
-            </a>}
+            <FolderGit2 size={14} className="shrink-0 text-tertiary-text" aria-hidden />
+            <span className="truncate font-mono text-label text-tertiary-text" title={path}>{path}</span>
+            {preview.webUrl && (
+              <a
+                href={preview.webUrl}
+                target="_blank"
+                rel="noreferrer"
+                title={t.open}
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 text-label text-command-blue transition-colors hover:border-command-blue/40"
+              >
+                <span className="max-w-[180px] truncate">{preview.host}</span>
+                <ExternalLink size={11} className="shrink-0" aria-hidden />
+              </a>
+            )}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-            <label>{t.platform}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              {t.platform}
               <select className={field} value={draft.provider} onChange={(e) => update({ provider: e.target.value as ProjectPreferences['provider'] })}>
                 <option value="auto">{t.auto} · {detected === 'github' ? 'GitHub' : detected === 'gitlab' ? 'GitLab' : 'Git'}</option>
                 <option value="gitlab">GitLab</option><option value="github">GitHub / Enterprise</option><option value="git">{t.git}</option>
               </select>
             </label>
-            <label>{t.project}<input className={field} value={draft.webUrl} placeholder={project.originWebUrl ?? 'https://git.example.org/team/repo'} onChange={(e) => update({ webUrl: e.target.value.trim() })} /></label>
+            <label className="flex flex-col gap-1.5">
+              {t.project}
+              <input className={field} value={draft.webUrl} placeholder={project.originWebUrl ?? 'https://git.example.org/team/repo'} onChange={(e) => update({ webUrl: e.target.value.trim() })} />
+            </label>
           </div>
           <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-            <legend className="mb-1.5">{t.modules}</legend>
+            <legend className="mb-1.5 font-medium text-primary-text">{t.modules}</legend>
             {modules.filter((id) => destination(available, id)).map((id) => (
-              <label key={id} className="inline-flex items-center gap-1.5">
+              <label key={id} className="inline-flex cursor-pointer items-center gap-1.5 text-primary-text">
                 <input type="checkbox" checked={!draft.hidden.includes(id)} onChange={(e) => update({ hidden: e.target.checked ? draft.hidden.filter((item) => item !== id) : [...draft.hidden, id] })} />
                 {labels[id]}
               </label>
             ))}
           </fieldset>
-          <details>
-            <summary className="cursor-pointer text-primary-text">{t.custom}</summary>
+          <details className="rounded-md border border-default-border/80 bg-midnight-base/45 px-3 py-2">
+            <summary className="cursor-pointer font-medium text-primary-text">{t.custom}</summary>
             <p className="mt-2 text-tertiary-text">{t.linkHint}</p>
-            {serviceModules.map((id) => <label key={id} className="mt-2 block">{labels[id]}
-              <input className={field} placeholder="https://" value={draft.links[id] ?? ''} onChange={(e) => update({ links: { ...draft.links, [id]: e.target.value.trim() } })} />
-            </label>)}
-            <label className="mt-2 block">{t.commit}<input className={field} placeholder="https://git.example.org/team/repo/commit/{sha}" value={draft.commitUrl} onChange={(e) => update({ commitUrl: e.target.value.trim() })} /></label>
+            <div className="mt-2.5 flex flex-col gap-2.5">
+              {serviceModules.map((id) => (
+                <label key={id} className="flex flex-col gap-1">
+                  {labels[id]}
+                  <input className={field} placeholder="https://" value={draft.links[id] ?? ''} onChange={(e) => update({ links: { ...draft.links, [id]: e.target.value.trim() } })} />
+                </label>
+              ))}
+              <label className="flex flex-col gap-1">
+                {t.commit}
+                <input className={field} placeholder="https://git.example.org/team/repo/commit/{sha}" value={draft.commitUrl} onChange={(e) => update({ commitUrl: e.target.value.trim() })} />
+              </label>
+            </div>
           </details>
         </div>
-        <div className="p-3">
-          <label>{t.ai}
+        <div className="settings-row flex flex-col gap-2.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-medium text-primary-text">{t.ai}</span>
             <select className={field} value={draft.commitAi} onChange={(e) => update({ commitAi: e.target.value as ProjectPreferences['commitAi'] })}>
               <option value="">{t.inherit}</option>
               {apiProviderOptions(messages.aiSettings).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <p className="mt-1 text-tertiary-text">{t.hint}</p>
-          <div className="mt-2 flex items-center justify-end gap-2">
-            {invalid || status === 'failed' ? <span role="alert" className="text-danger-red">{invalid ? t.invalid : t.failed}</span> : status === 'saved' && <span role="status">{t.saved}</span>}
-            <button type="button" className="btn-primary" disabled={!!invalid || draft === project.preferences} onClick={async () => {
+          <p className="text-tertiary-text">{t.hint}</p>
+          <div className="mt-1 flex items-center justify-end gap-3">
+            {invalid || status === 'failed' ? (
+              <span role="alert" className="text-danger-red">{invalid ? t.invalid : t.failed}</span>
+            ) : status === 'saved' ? (
+              <span role="status" className="flex items-center gap-1 text-success-green">
+                <Check size={13} aria-hidden /> {t.saved}
+              </span>
+            ) : null}
+            <button type="button" className="btn-primary h-8 px-3" disabled={!!invalid || draft === project.preferences} onClick={async () => {
               try {
                 await saveProjectPreferences(path, draft)
                 setStatus('saved')

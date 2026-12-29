@@ -19,7 +19,8 @@ const presets = {
   branch: '[{{branch}}] {{summary}}\n\n{{description}}',
   files: '{{summary}}\n\n{{description}}\n\n{{date}} · {{branch}} ({{count}})\n{{files}}'
 }
-const chip = 'rounded-md border border-default-border px-2 py-1 text-label text-secondary-text hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
+const chip = 'rounded-md border border-default-border px-2 py-1 text-label text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
+const chipActive = 'rounded-md border border-command-blue/45 bg-command-blue-soft px-2 py-1 text-label font-medium text-command-blue active:scale-[0.96]'
 
 export default function CommitPreferences({ repoPath, settings, locale, onSave }: Props & { repoPath?: string | null }): JSX.Element {
   const project = useProjectCommitPreferences(repoPath ?? null)
@@ -118,12 +119,12 @@ function Editor({ settings, locale, onSave }: Props): JSX.Element {
     <fieldset className="settings-row flex min-w-0 flex-col gap-2 text-caption text-secondary-text" disabled={status === 'saving'}>
       <label className="font-semibold text-primary-text" htmlFor={`${id}-language`}>{t.language}</label>
       <div className="flex flex-wrap items-center gap-1.5">
-        <textarea id={`${id}-language`} rows={1} wrap="off" spellCheck={false} placeholder={t.follow}
-          className="field min-w-0 flex-1 basis-40 resize-none" value={language} aria-invalid={languageError}
+        <input id={`${id}-language`} type="text" spellCheck={false} placeholder={t.follow}
+          className="field min-w-0 flex-1 basis-40" value={language} aria-invalid={languageError}
           aria-describedby={`${id}-hint`} onChange={(e) => chooseLanguage(e.target.value)} />
-        <button type="button" className={chip} onClick={() => chooseLanguage('')}>{t.follow}</button>
+        <button type="button" className={language.trim() === '' ? chipActive : chip} aria-pressed={language.trim() === ''} onClick={() => chooseLanguage('')}>{t.follow}</button>
         {Object.entries(languages).map(([tag, name]) => (
-          <button key={tag} type="button" className={chip} title={name} aria-label={name} aria-pressed={language === tag}
+          <button key={tag} type="button" className={language === tag ? chipActive : chip} title={name} aria-label={name} aria-pressed={language === tag}
             onClick={() => chooseLanguage(tag)}>{tag}</button>
         ))}
       </div>

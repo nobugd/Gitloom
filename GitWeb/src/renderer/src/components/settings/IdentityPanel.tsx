@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { AlertTriangle, Check, FolderOpen, Globe, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronRight, FolderOpen, Globe, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import GithubIcon from '../icons/Github'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useGithubAuthStore } from '../../store/githubAuthStore'
@@ -732,6 +732,16 @@ export default function IdentityPanel(): JSX.Element {
 
   return (
     <>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-default-border bg-coal-raised/55 px-3 py-2 text-[11.5px] text-secondary-text">
+        <span className="font-medium text-tertiary-text">{t.precedenceLabel}:</span>
+        {t.precedenceChain.map((step, i) => (
+          <span key={step} className="inline-flex items-center gap-1.5">
+            {i > 0 && <ChevronRight size={12} className="text-tertiary-text" aria-hidden />}
+            <span className={i === 0 ? 'font-medium text-primary-text' : ''}>{step}</span>
+          </span>
+        ))}
+      </div>
+
       {overview.repo && (
         <section className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">

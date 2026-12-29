@@ -273,7 +273,7 @@ function PushReviewSheet(): JSX.Element | null {
         aria-modal="true"
         aria-label={heading}
         data-phase={phase}
-        className="push-sheet flex max-h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
+        className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
       >
         {/* Header: Title + Visual Route Trajectory (Local -> Remote) */}
         <header className="shrink-0 border-b border-default-border bg-coal-raised/45 px-5 pt-4 pb-3.5">
@@ -363,7 +363,7 @@ function PushReviewSheet(): JSX.Element | null {
         </header>
 
         {/* Body: Two-Column Preflight Manifest */}
-        <div className="flex min-h-[260px] flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           {loadingCommits ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-caption text-tertiary-text">
               <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -388,11 +388,19 @@ function PushReviewSheet(): JSX.Element | null {
                     const isLast = index === commits.length - 1
                     return (
                       <li key={commit.hash} className="relative">
-                        {!isLast && (
+                        {/* One rail segment per row, stacked through the 2px gap: first row starts at the
+                            dot's center, middle rows run edge to edge, last row ends at its dot's center. */}
+                        {commits.length > 1 && (index > 0 || !isLast) && (
                           <span
                             aria-hidden
-                            className={`pointer-events-none absolute top-[18px] left-[13px] bottom-[-4px] w-[1.5px] transition-colors duration-300 ${
+                            className={`pointer-events-none absolute left-3 w-[1.5px] transition-colors duration-300 ${
                               phase === 'done' ? 'bg-success-green/60' : 'bg-warning-amber/45'
+                            } ${
+                              index === 0
+                                ? 'top-[15.5px] -bottom-0.5'
+                                : isLast
+                                  ? 'top-0 h-[15.5px]'
+                                  : 'top-0 -bottom-0.5'
                             }`}
                           />
                         )}

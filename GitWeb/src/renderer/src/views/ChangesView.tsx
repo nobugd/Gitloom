@@ -484,6 +484,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const resolveCaseCollision = useRepoStore((s) => s.resolveCaseCollision)
   const [caseDialog, setCaseDialog] = useState<CaseCollision | null>(null)
   const commitChanges = useRepoStore((s) => s.commitChanges)
+  const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const createBranch = useRepoStore((s) => s.createBranch)
   const [protectedBlock, setProtectedBlock] = useState<{ branch: string; rules: BranchRules } | null>(null)
   const undoLastCommit = useRepoStore((s) => s.undoLastCommit)
@@ -956,8 +957,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         setSensitiveFindings(findings)
         return
       }
+      const deferPushToReview = inWorkbench && options?.push === true
       if (options?.push === undefined) await commitChanges(finalMessage.summary, finalMessage.description)
-      else await commitChanges(finalMessage.summary, finalMessage.description, undefined, undefined, push)
+      else await commitChanges(finalMessage.summary, finalMessage.description, undefined, undefined, deferPushToReview ? false : push)
       const after = useRepoStore.getState()
       if (left() || after.error) return
       setApplyTemplate(true)
@@ -965,9 +967,13 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       if (after.commitSummary === summary) setSummary('')
       if (after.commitDescription === description) setDescription('')
       setJustCommitted(true)
-      const success = push ? t.committedAndPushed(currentBranch) : t.committed(currentBranch)
+      const success = push && !deferPushToReview ? t.committedAndPushed(currentBranch) : t.committed(currentBranch)
       setLiveMessage(success)
       setTimeout(() => setJustCommitted(false), 1800)
+      const nextStatus = after.status
+      if (deferPushToReview && nextStatus?.branch) {
+        openPushPreview(nextStatus.branch, !nextStatus.upstream ? 'publish' : nextStatus.behind > 0 ? 'sync' : 'push')
+      }
     } finally {
       committingRef.current = false
       setCommitting(false)

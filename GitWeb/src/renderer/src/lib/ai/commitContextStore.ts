@@ -14,7 +14,8 @@ export async function collectLocalCommitContext(repoPath: string, diff: string):
     status: repo.currentRepoPath === repoPath ? repo.status : null,
     log: repo.currentRepoPath === repoPath ? repo.log : [],
     staged: entries.filter((e) => e.index !== ' ' && e.index !== '?'),
-    unstaged: entries.filter((e) => e.worktree !== ' '),
+    // New untracked files are not part of an auto-staged commit.
+    unstaged: entries.filter((e) => e.index !== '?' && e.worktree !== ' '),
     diff,
     remoteName: remoteUrl ? 'origin' : null,
     remoteUrl

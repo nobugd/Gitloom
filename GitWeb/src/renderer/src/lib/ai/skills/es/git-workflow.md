@@ -9,7 +9,7 @@
 
 ## Commit
 - Llama a `commit`. Escribe el mensaje solo — no escribas uno.
-- Nada en stage → `commit` añade todo al stage. Si los cambios mezclan trabajos sin relación, avisa y sugiere añadir al stage un grupo cada vez en la pestaña Cambios. Si no, haz el commit.
+- Nada en stage → `commit` añade al stage solo las modificaciones de archivos rastreados; los archivos nuevos (untracked) quedan fuera. Para incluir un archivo nuevo, pide al usuario que lo añada al stage en la pestaña Cambios. Si los cambios mezclan trabajos sin relación, avisa y sugiere añadir al stage un grupo cada vez. Si no, haz el commit.
 - El diff parece tener un secreto (`.env`, clave privada, token de API, contraseña) → no hagas el commit. Cita el archivo, nunca repitas el valor, y pregunta al usuario qué hacer.
 - Archivos todavía en conflicto → primero `resolve_conflict` en cada archivo. Después, `commit` si era un merge; `continue_operation` si era rebase, cherry-pick o revert; nada si vino de un `stash_pop`.
 - "Author identity unknown" / "Please tell me who you are" → `get_git_identity`, después `set_git_identity`. Pregunta "¿local o global?" solo si el usuario no lo dijo.

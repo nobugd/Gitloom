@@ -592,6 +592,7 @@ export function WorkflowEditor({
       const expected = savedPath === targetPath || !isNew ? original : null
       if (onDisk !== expected) throw new Error(onDisk === null ? t.fileGoneOnDisk : isNew && savedPath !== targetPath ? t.fileNameTaken : t.fileChangedOnDisk)
       await window.api.fs.writeRepoFile(repoPath, targetPath, crlf ? text.replace(/\n/g, '\r\n') : text)
+      await useRepoStore.getState().stageEditedFile(repoPath, targetPath)
       if (!mounted.current) return
       setOriginal(text)
       setSavedPath(targetPath)

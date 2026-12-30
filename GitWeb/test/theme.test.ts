@@ -1,6 +1,6 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import { afterEach, expect, it, vi } from 'vitest'
-import { applyTheme, resolveTheme } from '../src/renderer/src/lib/theme'
+import { applyTheme, resolveTheme, switchThemeWithTransition } from '../src/renderer/src/lib/theme'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -36,4 +36,37 @@ it('applies the browser theme without a native window', () => {
   applyTheme('dark')
   expect(document.documentElement.dataset.theme).toBeUndefined()
   expect(document.documentElement.style.colorScheme).toBe('dark')
+})
+
+it('animates theme switches via View Transitions radial clip-path from trigger origin', async () => {
+  const animate = vi.fn()
+  const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string>, animate }
+  const startViewTransition = vi.fn((cb: () => void) => {
+    cb()
+    return { ready: Promise.resolve(), finished: Promise.resolve() }
+  })
+  vi.stubGlobal('window', {
+    innerWidth: 1200,
+    innerHeight: 800,
+    matchMedia: () => ({ matches: false })
+  })
+  vi.stubGlobal('document', { documentElement: root, startViewTransition })
+
+  const origin = { getBoundingClientRect: () => ({ left: 10, top: 750, width: 30, height: 30 }) } as HTMLElement
+  const persist = vi.fn()
+  switchThemeWithTransition('light', origin, persist)
+
+  expect(startViewTransition).toHaveBeenCalledOnce()
+  expect(persist).toHaveBeenCalledOnce()
+  expect(root.dataset.theme).toBe('light')
+  await Promise.resolve()
+  expect(animate).toHaveBeenCalledWith(
+    {
+      clipPath: [
+        'circle(15px at 25px 765px)',
+        expect.stringMatching(/^circle\(\d+(\.\d+)?px at 25px 765px\)$/)
+      ]
+    },
+    expect.objectContaining({ pseudoElement: '::view-transition-new(root)' })
+  )
 })

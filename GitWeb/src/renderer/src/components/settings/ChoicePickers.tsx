@@ -3,6 +3,7 @@ import { Check, Monitor } from 'lucide-react'
 import { GitinFace } from '../Gitin'
 import { bloubShape } from '../BloubFace'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
+import { switchThemeWithTransition } from '../../lib/theme'
 import { useT } from '../../lib/i18n'
 import { DEFAULT_APP_SETTINGS, GITIN_LOOKS, GITIN_MATERIALS, type ColorSchemePreference, type GitinLook } from '../../../../shared/settings'
 import { LOCALE_NATIVE_NAMES, SUPPORTED_LOCALES, type LanguagePreference } from '../../../../shared/i18n/locales'
@@ -69,7 +70,7 @@ export function ThemePicker({
           type="button"
           role="radio"
           aria-checked={value === option.value}
-          onClick={() => onChange(option.value)}
+          onClick={(e) => switchThemeWithTransition(option.value, e.currentTarget, () => onChange(option.value))}
           className="choice-tile"
         >
           {option.value === 'system' ? (

@@ -6477,3 +6477,17 @@
 .cmdk-item:active {
   transform: scale(0.992);
 }
+
+/* Radial theme transition: suppress the browser's default View Transition
+   crossfade so the expanding circle from the trigger button stays razor-sharp. */
+:root[data-theme-transition='radial']::view-transition-old(root),
+:root[data-theme-transition='radial']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-transition='radial']::view-transition-old(root) {
+  z-index: 1;
+}
+:root[data-theme-transition='radial']::view-transition-new(root) {
+  z-index: 9999;
+}

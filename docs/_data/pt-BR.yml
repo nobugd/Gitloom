@@ -5,6 +5,7 @@ languages: Selecionar idioma
 nav:
   workbench: Painel
   features: Diferenciais
+  gitin: Assistente IA
   demo: Testar
   download: Baixar
   faq: Dúvidas
@@ -91,6 +92,42 @@ features:
       - name: Proteção de arquivos sensíveis
         badge: Secret Guard
         desc: Detecta .env, chaves privadas e tokens antes do commit para manter segredos locais.
+gitin:
+  kicker: Companheiro de IA · Gitin
+  title: Um assistente Git expressivo com 17 visuais.
+  body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos e sugerir ações de branch ou PR sempre com cartão de aprovação. Arraste pela tela, personalize o visual e veja-o comemorar cada commit.
+  points:
+    - 3 orbes clássicos + 14 formas Bloub nos acabamentos Plano, Pelúcia, Adesivo e Matriz com cores próprias
+    - Olhos que acompanham o cursor, confete no commit e push, cochilo ocioso e risadinha ao cutucar
+    - Funciona com Ollama / LM Studio locais ou sua chave API—e pode ficar 100% desligado offline
+  show: Ver o fluxo de aprovação do Gitin na captura
+  stage_hint: Mova o cursor, clique no Gitin ou teste visuais e reações abaixo
+  looks_label: Visual
+  actions_label: Ações e estados
+  looks:
+    - { id: pearl, label: Pérola }
+    - { id: glass, label: Vidro }
+    - { id: ghost, label: Fantasma }
+    - { id: cloud, label: Nuvem }
+    - { id: octopus, label: Polvo }
+    - { id: flower, label: Flor }
+  actions:
+    - { id: idle, label: Olhar }
+    - { id: thinking, label: Pensando }
+    - { id: cheer, label: Comemorar }
+    - { id: wink, label: Piscar }
+    - { id: giggle, label: Cutucar }
+    - { id: sleeping, label: Cochilo }
+    - { id: pending, label: Aprovar }
+  statuses:
+    idle: Por aqui, acompanhando seu cursor
+    thinking: Analisando os blocos do diff…
+    cheer: Commit feito! Hora do confete
+    wink: Tudo pronto quando precisar
+    giggle: Haha, faz cócegas!
+    sleeping: Tudo calmo… tirando um cochilo
+    pending: Aguardando seu OK antes de trocar de branch
+  extra_badge: 17 visuais · 4 acabamentos · Cores de corpo e olhos no app desktop
 workflow:
   kicker: Demo interativa
   title: Chega de desmarcar o mesmo arquivo local a cada commit.

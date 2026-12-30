@@ -48,6 +48,7 @@
     <nav aria-label="Primary">
       <a href="#client" data-nav="client">{{ t.nav.workbench }}</a>
       <a href="#features" data-nav="features">{{ t.nav.features }}</a>
+      <a href="#gitin" data-nav="gitin">{{ t.nav.gitin }}</a>
       <a href="#demo" data-nav="demo">{{ t.nav.demo }}</a>
       <a href="#install" data-nav="install">{{ t.nav.download }}</a>
       <a href="#faq" data-nav="faq">{{ t.nav.faq }}</a>
@@ -269,6 +270,122 @@
           {% endfor %}
         </div>
       </article>
+    </div>
+  </section>
+
+  <section class="wrap split section-block gitin-section" id="gitin">
+    <div class="gitin-studio" id="gitin-studio">
+      <div class="gitin-stage" id="gitin-stage">
+        <button
+          type="button"
+          class="gitin-mascot"
+          id="gitin-mascot"
+          data-look="pearl"
+          data-action="idle"
+          aria-label="{{ t.gitin.stage_hint }}"
+          title="{{ t.gitin.stage_hint }}"
+        >
+          <span class="gm-aura" aria-hidden="true"></span>
+          <span class="gm-ring" aria-hidden="true"></span>
+
+          <span class="gm-orb" aria-hidden="true">
+            <span class="gm-shine"></span>
+          </span>
+
+          <svg class="gm-bloub" viewBox="-60 -60 120 120" aria-hidden="true">
+            <defs>
+              <radialGradient id="gm-sheen" cx="35%" cy="24%" r="74%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+              </radialGradient>
+            </defs>
+            <path class="gm-shape gm-shape-ghost" d="M 0,-46 C 28,-46 42,-26 42,6 L 42,35 C 42,43 34,46 28,39 C 23,33 17,33 12,39 C 6,46 -6,46 -12,39 C -17,33 -23,33 -28,39 C -34,46 -42,43 -42,35 L -42,6 C -42,-26 -28,-46 0,-46 Z"/>
+            <path class="gm-shape gm-shape-cloud" d="M -24,34 C -42,34 -50,20 -46,6 C -44,-3 -36,-9 -27,-11 C -27,-31 -12,-44 6,-42 C 21,-40 31,-28 32,-14 C 44,-11 51,2 47,16 C 44,28 34,34 22,34 Z"/>
+            <path class="gm-shape gm-shape-octopus" d="M 0,-46 C 26,-46 42,-28 42,-4 C 42,10 38,16 44,24 C 48,30 42,39 34,35 C 28,32 25,24 21,29 C 18,34 19,44 11,44 C 4,44 4,33 0,33 C -4,33 -4,44 -11,44 C -19,44 -18,34 -21,29 C -25,24 -28,32 -34,35 C -42,39 -48,30 -44,24 C -38,16 -42,10 -42,-4 C -42,-28 -26,-46 0,-46 Z"/>
+            <path class="gm-shape gm-shape-flower" d="M 0,-46 C 14,-46 21,-35 20,-24 C 31,-28 43,-21 44,-8 C 46,4 37,13 27,16 C 34,25 30,39 18,43 C 7,47 -2,40 -7,32 C -14,41 -27,44 -36,36 C -45,28 -44,15 -35,8 C -45,4 -49,-9 -42,-20 C -36,-31 -22,-31 -14,-24 C -15,-36 -10,-46 0,-46 Z"/>
+            <path class="gm-sheen-overlay gm-shape-ghost" fill="url(#gm-sheen)" d="M 0,-46 C 28,-46 42,-26 42,6 L 42,35 C 42,43 34,46 28,39 C 23,33 17,33 12,39 C 6,46 -6,46 -12,39 C -17,33 -23,33 -28,39 C -34,46 -42,43 -42,35 L -42,6 C -42,-26 -28,-46 0,-46 Z"/>
+            <path class="gm-sheen-overlay gm-shape-cloud" fill="url(#gm-sheen)" d="M -24,34 C -42,34 -50,20 -46,6 C -44,-3 -36,-9 -27,-11 C -27,-31 -12,-44 6,-42 C 21,-40 31,-28 32,-14 C 44,-11 51,2 47,16 C 44,28 34,34 22,34 Z"/>
+            <path class="gm-sheen-overlay gm-shape-octopus" fill="url(#gm-sheen)" d="M 0,-46 C 26,-46 42,-28 42,-4 C 42,10 38,16 44,24 C 48,30 42,39 34,35 C 28,32 25,24 21,29 C 18,34 19,44 11,44 C 4,44 4,33 0,33 C -4,33 -4,44 -11,44 C -19,44 -18,34 -21,29 C -25,24 -28,32 -34,35 C -42,39 -48,30 -44,24 C -38,16 -42,10 -42,-4 C -42,-28 -26,-46 0,-46 Z"/>
+            <path class="gm-sheen-overlay gm-shape-flower" fill="url(#gm-sheen)" d="M 0,-46 C 14,-46 21,-35 20,-24 C 31,-28 43,-21 44,-8 C 46,4 37,13 27,16 C 34,25 30,39 18,43 C 7,47 -2,40 -7,32 C -14,41 -27,44 -36,36 C -45,28 -44,15 -35,8 C -45,4 -49,-9 -42,-20 C -36,-31 -22,-31 -14,-24 C -15,-36 -10,-46 0,-46 Z"/>
+          </svg>
+
+          <span class="gm-eyes" aria-hidden="true">
+            <span class="gm-eye"></span>
+            <span class="gm-eye"></span>
+          </span>
+
+          <span class="gm-zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></span>
+          <span class="gm-confetti" aria-hidden="true">
+            <i style="--dx:-44px;--dy:-38px;--c:#ffd166;--d:80ms"></i>
+            <i style="--dx:-24px;--dy:-52px;--c:#06d6a0;--d:120ms"></i>
+            <i style="--dx:6px;--dy:-56px;--c:#4cc9f0;--d:60ms"></i>
+            <i style="--dx:32px;--dy:-46px;--c:#f78fb3;--d:140ms"></i>
+            <i style="--dx:48px;--dy:-24px;--c:#c3a6ff;--d:100ms"></i>
+            <i style="--dx:-48px;--dy:-12px;--c:#ff9f43;--d:150ms"></i>
+            <i style="--dx:44px;--dy:6px;--c:#80fce3;--d:110ms"></i>
+            <i style="--dx:-34px;--dy:14px;--c:#73c7ff;--d:130ms"></i>
+          </span>
+        </button>
+
+        <div class="gitin-status-pill" id="gitin-status" aria-live="polite">{{ t.gitin.statuses.idle }}</div>
+        <p class="gitin-stage-hint">{{ t.gitin.stage_hint }}</p>
+      </div>
+
+      <div class="gitin-controls">
+        <div class="gitin-control-group">
+          <span class="gitin-control-label">{{ t.gitin.looks_label }}</span>
+          <div class="gitin-pills" role="group" aria-label="{{ t.gitin.looks_label }}">
+            {% for item in t.gitin.looks %}
+            <button
+              type="button"
+              class="gitin-pick"
+              data-pick-look="{{ item.id }}"
+              aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+            >
+              <i class="gm-swatch is-{{ item.id }}" aria-hidden="true"></i>
+              <span>{{ item.label }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="gitin-control-group">
+          <span class="gitin-control-label">{{ t.gitin.actions_label }}</span>
+          <div class="gitin-pills" role="group" aria-label="{{ t.gitin.actions_label }}">
+            {% for act in t.gitin.actions %}
+            <button
+              type="button"
+              class="gitin-pick is-action"
+              data-pick-action="{{ act.id }}"
+              aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+            >{{ act.label }}</button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="gitin-extra">{{ t.gitin.extra_badge }}</div>
+      </div>
+
+      <script type="application/json" id="gitin-statuses-data">
+        {
+          {% for act in t.gitin.actions %}
+          "{{ act.id }}": {{ t.gitin.statuses[act.id] | jsonify }}{% unless forloop.last %},{% endunless %}
+          {% endfor %}
+        }
+      </script>
+    </div>
+
+    <div class="copy">
+      <div class="kicker"><svg aria-hidden="true"><use href="#spark"/></svg>{{ t.gitin.kicker }}</div>
+      <h2>{{ t.gitin.title }}</h2>
+      <p>{{ t.gitin.body }}</p>
+      <ul class="gitin-points">
+        {% for point in t.gitin.points %}
+        <li><svg aria-hidden="true"><use href="#check"/></svg><span>{{ point }}</span></li>
+        {% endfor %}
+      </ul>
+      <a class="inline" href="#client" id="see-ai">{{ t.gitin.show }} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
   </section>
 

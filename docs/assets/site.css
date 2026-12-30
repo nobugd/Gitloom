@@ -822,6 +822,437 @@ h2:lang(zh) { line-height: 1.26; letter-spacing: -0.025em; }
   line-height: 1.6;
 }
 
+/* ── Interactive Gitin AI Companion Showcase ────────────────────────────── */
+.gitin-section { align-items: center; }
+.gitin-points {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.gitin-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #c5d1e3;
+}
+.gitin-points svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  color: var(--mint);
+}
+
+.gitin-studio {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(165deg, #101726, #090d16);
+  box-shadow:
+    0 32px 84px -20px rgb(0 0 0 / 0.78),
+    0 -30px 120px -40px rgb(0 201 255 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.gitin-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 24px 24px;
+  min-height: 248px;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(64% 72% at 50% 42%, rgb(16 58 250 / 0.14), transparent 72%),
+    radial-gradient(circle at 50% 100%, rgb(255 255 255 / 0.03), transparent 60%);
+}
+.gitin-status-pill {
+  margin-top: 24px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgb(8 12 20 / 0.85);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #d6e2f2;
+  transition: border-color 220ms ease, color 220ms ease;
+}
+.gitin-stage[data-action="pending"] .gitin-status-pill {
+  border-color: rgb(255 202 107 / 0.45);
+  color: var(--amber);
+}
+.gitin-stage[data-action="cheer"] .gitin-status-pill {
+  border-color: rgb(94 230 181 / 0.45);
+  color: var(--emerald);
+}
+.gitin-stage-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--dim);
+  text-align: center;
+}
+
+/* Live Gitin Mascot (Pearl, Glass & Bloub silhouettes) */
+.gitin-mascot {
+  --tone: #479ffa;
+  --body-fill: #eef3fb;
+  --eye-fill: #3d95f7;
+  --glow-rgb: 71 159 250;
+  --lx: 0;
+  --ly: 0;
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  animation: gm-float 4.8s ease-in-out infinite;
+  transition: transform 220ms var(--ease-expo);
+}
+.gitin-mascot:hover { transform: scale(1.06); }
+.gitin-mascot:active { transform: scale(0.94); }
+
+.gitin-mascot[data-look="pearl"] {
+  --tone: #479ffa;
+  --eye-fill: #398ff2;
+  --glow-rgb: 71 159 250;
+}
+.gitin-mascot[data-look="glass"] {
+  --tone: #57b5ff;
+  --eye-fill: #64c4ff;
+  --glow-rgb: 87 181 255;
+}
+.gitin-mascot[data-look="ghost"] {
+  --body-fill: #935efd;
+  --eye-fill: #ffffff;
+  --glow-rgb: 147 94 253;
+}
+.gitin-mascot[data-look="cloud"] {
+  --body-fill: #1f87fc;
+  --eye-fill: #ffffff;
+  --glow-rgb: 31 135 252;
+}
+.gitin-mascot[data-look="octopus"] {
+  --body-fill: #fd690d;
+  --eye-fill: #ffffff;
+  --glow-rgb: 253 105 13;
+}
+.gitin-mascot[data-look="flower"] {
+  --body-fill: #f79411;
+  --eye-fill: #ffffff;
+  --glow-rgb: 247 148 17;
+}
+.gitin-mascot[data-action="pending"] {
+  --tone: #ffca6b;
+  --glow-rgb: 255 202 107;
+}
+
+.gm-aura {
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--glow-rgb) / 0.36) 0%, rgb(var(--glow-rgb) / 0.12) 48%, transparent 72%);
+  pointer-events: none;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.gitin-mascot[data-action="sleeping"] .gm-aura { opacity: 0.42; transform: scale(0.9); }
+.gitin-mascot[data-action="cheer"] .gm-aura { opacity: 1; transform: scale(1.18); }
+
+.gm-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0%, rgb(var(--glow-rgb) / 0.95) 22%, transparent 45%, rgb(128 252 227 / 0.9) 68%, transparent 88%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+.gitin-mascot:is([data-action="thinking"], [data-action="pending"]) .gm-ring {
+  opacity: 0.85;
+  animation: gm-spin 2.4s linear infinite;
+}
+
+/* Classic Orb Body (Pearl & Glass) */
+.gm-orb {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  transition: opacity 200ms ease;
+}
+.gitin-mascot[data-look="pearl"] .gm-orb {
+  background:
+    radial-gradient(58% 30% at 50% 15%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.35) 58%, transparent 64%),
+    radial-gradient(80% 55% at 50% 102%, color-mix(in oklab, var(--tone) 52%, white), transparent 72%),
+    radial-gradient(circle at 50% 42%, #fbfcff 0%, #e3e8f1 52%, #aeb9cc 88%, #8f9bb1 100%);
+  box-shadow:
+    0 18px 34px -14px rgb(0 0 0 / 0.72),
+    inset 0 0 0 1px rgb(255 255 255 / 0.55),
+    inset 0 -5px 10px rgb(60 75 100 / 0.28);
+}
+.gitin-mascot[data-look="glass"] .gm-orb {
+  background: radial-gradient(120% 120% at 32% 22%, #3b465c 0%, #171d29 48%, #070a10 100%);
+  box-shadow:
+    0 20px 36px -14px rgb(0 0 0 / 0.85),
+    inset 0 1.5px 1.5px rgb(255 255 255 / 0.24),
+    inset 0 -10px 18px rgb(0 0 0 / 0.6),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.gm-shine {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(42% 32% at calc(34% - var(--lx) * 2%) calc(24% - var(--ly) * 2%), rgb(255 255 255 / 0.24), transparent 70%);
+}
+.gitin-mascot[data-look="glass"] .gm-shine { opacity: 1; }
+.gitin-mascot:not([data-look="pearl"]):not([data-look="glass"]) .gm-orb { opacity: 0; }
+
+/* Bloub SVG Silhouette Body */
+.gm-bloub {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  opacity: 0;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 14px 20px rgb(0 0 0 / 0.52))
+    drop-shadow(0 0 16px rgb(var(--glow-rgb) / 0.35));
+  transition: opacity 200ms ease;
+}
+.gitin-mascot:not([data-look="pearl"]):not([data-look="glass"]) .gm-bloub { opacity: 1; }
+.gm-shape,
+.gm-sheen-overlay { display: none; stroke: none; }
+.gm-shape { fill: var(--body-fill); }
+.gitin-mascot[data-look="ghost"] .gm-shape-ghost,
+.gitin-mascot[data-look="cloud"] .gm-shape-cloud,
+.gitin-mascot[data-look="octopus"] .gm-shape-octopus,
+.gitin-mascot[data-look="flower"] .gm-shape-flower { display: block; }
+
+/* Expressive Eyes */
+.gm-eyes {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 26px;
+  transform: translate(calc(var(--lx) * 1.4px), calc(var(--ly) * 1.2px));
+  transition: transform 240ms var(--ease-expo);
+}
+.gitin-mascot[data-look="glass"] .gm-eyes {
+  filter: drop-shadow(0 0 6px rgb(var(--glow-rgb) / 0.85));
+}
+.gm-eye {
+  width: 12px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--eye-fill);
+  animation: gm-blink 5.8s ease-in-out infinite;
+  transition: width 220ms var(--ease-expo), height 220ms var(--ease-expo), transform 220ms var(--ease-expo), opacity 220ms ease;
+}
+.gm-eye + .gm-eye { animation-delay: 35ms; }
+
+/* Action Animations */
+.gitin-mascot[data-action="thinking"] { animation: gm-tilt 2.8s ease-in-out infinite; }
+.gitin-mascot[data-action="thinking"] .gm-eye { height: 18px; }
+.gitin-mascot[data-action="thinking"] .gm-eye + .gm-eye { height: 12px; }
+
+.gitin-mascot[data-action="cheer"] { animation: gm-celebrate 1.4s ease-out; }
+.gitin-mascot[data-action="cheer"] .gm-eye,
+.gitin-mascot[data-action="giggle"] .gm-eye {
+  width: 15px;
+  height: 8px;
+  animation: none;
+}
+
+.gitin-mascot[data-action="wink"] { animation: gm-wink-head 0.9s ease-in-out; }
+.gitin-mascot[data-action="wink"] .gm-eye + .gm-eye {
+  height: 4px;
+  width: 15px;
+  animation: none;
+}
+
+.gitin-mascot[data-action="giggle"] { animation: gm-giggle 0.95s ease-in-out; }
+
+.gitin-mascot[data-action="sleeping"] { animation: gm-breathe 4.4s ease-in-out infinite; }
+.gitin-mascot[data-action="sleeping"] .gm-eye {
+  width: 14px;
+  height: 4px;
+  opacity: 0.72;
+  animation: none;
+}
+
+.gitin-mascot[data-action="pending"] { animation: gm-hop 2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+
+.gm-zzz {
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.gitin-mascot[data-action="sleeping"] .gm-zzz { opacity: 1; }
+.gm-zzz span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font: 700 13px Inter, sans-serif;
+  color: var(--mint);
+  opacity: 0;
+  animation: gm-z 3s ease-out infinite;
+}
+.gm-zzz span:nth-child(2) { font-size: 10px; animation-delay: 1s; }
+.gm-zzz span:nth-child(3) { font-size: 8px; animation-delay: 2s; }
+
+.gm-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gm-confetti i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  margin: -5px 0 0 -3px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+}
+.gitin-mascot[data-action="cheer"] .gm-confetti i {
+  animation: gm-confetti 1.25s var(--ease-expo) var(--d) forwards;
+}
+
+/* Studio Controls */
+.gitin-controls {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gitin-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gitin-control-label {
+  font: 600 11.5px Mono, Inter, sans-serif;
+  color: var(--dim);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.gitin-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gitin-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.03);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 140ms var(--ease-expo);
+}
+.gitin-pick:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: rgb(255 255 255 / 0.06);
+}
+.gitin-pick:active { transform: scale(0.96); }
+.gitin-pick[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: rgb(0 201 255 / 0.52);
+  background: rgb(0 201 255 / 0.12);
+}
+.gm-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.gm-swatch.is-pearl { background: radial-gradient(circle at 35% 30%, #fff, #b8c6db); }
+.gm-swatch.is-glass { background: radial-gradient(circle at 35% 30%, #4b5c7a, #0b0f18); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
+.gm-swatch.is-ghost { background: #935efd; }
+.gm-swatch.is-cloud { background: #1f87fc; }
+.gm-swatch.is-octopus { background: #fd690d; }
+.gm-swatch.is-flower { background: #f79411; }
+
+.gitin-extra {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font: 400 12px Mono, Inter, sans-serif;
+  color: var(--dim);
+}
+
+@keyframes gm-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+@keyframes gm-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96.5% { transform: scaleY(0.1); }
+}
+@keyframes gm-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes gm-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-9deg); }
+  75% { transform: rotate(6deg); }
+}
+@keyframes gm-wink-head {
+  0%, 100% { transform: rotate(0deg); }
+  40% { transform: rotate(10deg) scale(1.04); }
+}
+@keyframes gm-giggle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-6px) rotate(-7deg) scale(1.08, 0.94); }
+  45% { transform: translateY(1px) rotate(6deg) scale(0.95, 1.06); }
+  70% { transform: translateY(-4px) rotate(-4deg) scale(1.04, 0.97); }
+}
+@keyframes gm-breathe {
+  0%, 100% { transform: scale(1) translateY(2px); }
+  50% { transform: scale(1.04) translateY(0); }
+}
+@keyframes gm-hop {
+  0%, 66%, 100% { transform: translateY(0); }
+  76% { transform: translateY(-12px) scale(0.96, 1.06); }
+  86% { transform: translateY(0) scale(1.06, 0.94); }
+  93% { transform: translateY(-4px); }
+}
+@keyframes gm-celebrate {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  14% { transform: translateY(4px) scale(1.14, 0.85); }
+  38% { transform: translateY(-28px) rotate(180deg) scale(0.95, 1.08); }
+  58% { transform: translateY(-22px) rotate(360deg) scale(1); }
+  78% { transform: translateY(2px) scale(1.1, 0.9); }
+  100% { transform: translateY(0) rotate(360deg) scale(1); }
+}
+@keyframes gm-z {
+  0% { opacity: 0; transform: translate(0, 0); }
+  22% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(16px, -28px); }
+}
+@keyframes gm-confetti {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  16% { opacity: 1; }
+  72% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 18px)) scale(1) rotate(210deg); }
+}
+
 /* ── Split Layout (Demo / Install / FAQ) ────────────────────────────────── */
 .split {
   display: grid;

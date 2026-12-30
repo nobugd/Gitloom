@@ -5,6 +5,7 @@ languages: Elegir idioma
 nav:
   workbench: Panel
   features: Claves
+  gitin: Asistente IA
   demo: Probar
   download: Descargar
   faq: Preguntas
@@ -91,6 +92,42 @@ features:
       - name: Escudo de archivos sensibles
         badge: Secret Guard
         desc: Detecta .env, claves privadas y tokens antes del commit para evitar filtraciones.
+gitin:
+  kicker: Compañero IA · Gitin
+  title: Un asistente Git con vida propia y 17 estilos.
+  body: Gitin te acompaña desde la esquina del panel para redactar commits, explicar diffs y proponer acciones de ramas o PR siempre tras tu aprobación. Arrástralo donde quieras, cambia su forma y míralo celebrar cada commit.
+  points:
+    - 3 orbes clásicos + 14 formas Bloub con acabados Plano, Peluche, Sticker y Matriz y colores a medida
+    - Seguimiento de mirada en vivo, confeti al hacer commit o push, siestas en reposo y risas al tocarlo
+    - Compatible con Ollama / LM Studio locales o claves API—y totalmente desactivable para uso sin conexión
+  show: Ver el flujo de aprobación de Gitin en captura
+  stage_hint: Mueve el cursor, haz clic en Gitin o prueba formas y gestos abajo
+  looks_label: Aspecto
+  actions_label: Gestos y estados
+  looks:
+    - { id: pearl, label: Perla }
+    - { id: glass, label: Cristal }
+    - { id: ghost, label: Fantasma }
+    - { id: cloud, label: Nube }
+    - { id: octopus, label: Pulpo }
+    - { id: flower, label: Flor }
+  actions:
+    - { id: idle, label: Mirar }
+    - { id: thinking, label: Pensando }
+    - { id: cheer, label: Celebrar }
+    - { id: wink, label: Guiño }
+    - { id: giggle, label: Tocar }
+    - { id: sleeping, label: Siesta }
+    - { id: pending, label: Aprobar }
+  statuses:
+    idle: Por aquí, siguiendo tu cursor
+    thinking: Analizando los bloques del diff…
+    cheer: ¡Commit guardado! A celebrar con confeti
+    wink: Todo listo cuando tú digas
+    giggle: ¡Jeje, eso hace cosquillas!
+    sleeping: Todo tranquilo… echando una siesta
+    pending: Esperando tu visto bueno antes de cambiar de rama
+  extra_badge: 17 estilos · 4 materiales · Colores personalizables en la app de escritorio
 workflow:
   kicker: Demo interactiva
   title: Deja de desmarcar el mismo archivo de pruebas en cada commit.

@@ -5,6 +5,7 @@ languages: 切换语言
 nav:
   workbench: 工作台
   features: 核心优势
+  gitin: AI 助手
   demo: 互动体验
   download: 下载
   faq: 常见问题
@@ -91,6 +92,42 @@ features:
       - name: 敏感文件自动扫描
         badge: Secret Guard
         desc: 提交前自动识别 .env、私钥与 Token，发现风险即刻拦截提醒。
+gitin:
+  kicker: 桌面 AI 伙伴 · Gitin
+  title: 有温度的 Git 助手，17 种造型任你挑选。
+  body: Gitin 常驻在工作台角落，能帮你生成提交信息、解读复杂 Diff、协助创建分支与发起 PR。所有写入操作都会先弹出审批卡由你确认；它还可以随意拖拽、自定义造型材质，并在提交成功时为你撒花庆祝。
+  points:
+    - 3 款经典光球 + 14 款 Bloub 造型，搭配平滑 / 毛绒 / 贴纸 / 点阵 4 种材质与自定义配色
+    - 实时视线跟随、提交推送撒花庆祝、空闲自动打盹、戳一下会咯咯笑
+    - 支持 Ollama / LM Studio 本地模型与主流 API，也可完全关闭纯离线使用 Git
+  show: 在真实截图中查看 AI 审批对话
+  stage_hint: 移动鼠标看它跟着你，点它一下或切换下方造型与动作
+  looks_label: 切换形象
+  actions_label: 互动与状态
+  looks:
+    - { id: pearl, label: 珍珠光球 }
+    - { id: glass, label: 深空玻璃 }
+    - { id: ghost, label: 幽灵 }
+    - { id: cloud, label: 云朵 }
+    - { id: octopus, label: 章鱼 }
+    - { id: flower, label: 花朵 }
+  actions:
+    - { id: idle, label: 凝视 }
+    - { id: thinking, label: 思考中 }
+    - { id: cheer, label: 提交撒花 }
+    - { id: wink, label: 眨眼 }
+    - { id: giggle, label: 戳一下 }
+    - { id: sleeping, label: 打个盹 }
+    - { id: pending, label: 待审批 }
+  statuses:
+    idle: 随时待命 · 跟着你的光标
+    thinking: 正在分析本次代码差异…
+    cheer: 提交完成！给你撒花庆祝
+    wink: 眨眨眼，一切就绪
+    giggle: 哈哈，别戳我呀
+    sleeping: 暂时没人操作，先打个盹…
+    pending: 变更分支前，等你点击批准
+  extra_badge: 桌面端内置全部 17 种造型 · 4 种材质 · 自定义身体与瞳色
 workflow:
   kicker: 互动体验
   title: 本地调试配置，锁一次就再也不会误提交。

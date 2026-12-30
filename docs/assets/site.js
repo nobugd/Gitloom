@@ -247,6 +247,74 @@ document.querySelector('#see-lock')?.addEventListener('click', () => {
   if (lockTab) showView(lockTab)
 })
 
+document.querySelector('#see-ai')?.addEventListener('click', () => {
+  const aiTab = views.find((v) => v.dataset.view === 'assistant') ?? views[3]
+  if (aiTab) showView(aiTab)
+})
+
+/* ── Interactive Gitin AI Companion Studio ──────────────────────────────── */
+const gitinMascot = document.querySelector('#gitin-mascot')
+const gitinStage = document.querySelector('#gitin-stage')
+const gitinStatus = document.querySelector('#gitin-status')
+if (gitinMascot && gitinStage) {
+  const lookButtons = [...document.querySelectorAll('[data-pick-look]')]
+  const actionButtons = [...document.querySelectorAll('[data-pick-action]')]
+  const statusesRaw = document.querySelector('#gitin-statuses-data')?.textContent
+  const statusesMap = statusesRaw ? JSON.parse(statusesRaw) : {}
+  let oneshotTimer = 0
+
+  function setLook(lookId) {
+    gitinMascot.dataset.look = lookId
+    for (const btn of lookButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.pickLook === lookId))
+    }
+  }
+
+  function setAction(actionId) {
+    window.clearTimeout(oneshotTimer)
+    // Restart one-shot animations cleanly when re-clicked
+    gitinMascot.dataset.action = ''
+    void gitinMascot.offsetWidth
+    gitinMascot.dataset.action = actionId
+    gitinStage.dataset.action = actionId
+    for (const btn of actionButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.pickAction === actionId))
+    }
+    if (gitinStatus && statusesMap[actionId]) {
+      gitinStatus.textContent = statusesMap[actionId]
+    }
+    if (actionId === 'cheer' || actionId === 'wink' || actionId === 'giggle') {
+      const ms = actionId === 'cheer' ? 1600 : 1200
+      oneshotTimer = window.setTimeout(() => setAction('idle'), ms)
+    }
+  }
+
+  for (const btn of lookButtons) {
+    btn.addEventListener('click', () => setLook(btn.dataset.pickLook))
+  }
+  for (const btn of actionButtons) {
+    btn.addEventListener('click', () => setAction(btn.dataset.pickAction))
+  }
+  gitinMascot.addEventListener('click', () => setAction('giggle'))
+
+  if (FINE && !RM) {
+    const studio = document.querySelector('#gitin-studio')
+    studio?.addEventListener('pointermove', (e) => {
+      const r = gitinMascot.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const lx = Math.max(-1, Math.min(1, (e.clientX - cx) / 140)) * 5
+      const ly = Math.max(-1, Math.min(1, (e.clientY - cy) / 140)) * 4
+      gitinMascot.style.setProperty('--lx', lx.toFixed(2))
+      gitinMascot.style.setProperty('--ly', ly.toFixed(2))
+    }, { passive: true })
+    studio?.addEventListener('pointerleave', () => {
+      gitinMascot.style.setProperty('--lx', '0')
+      gitinMascot.style.setProperty('--ly', '0')
+    })
+  }
+}
+
 if (screenFrame && lightbox instanceof HTMLDialogElement && lightboxImg) {
   screenFrame.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return

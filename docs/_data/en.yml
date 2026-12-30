@@ -5,7 +5,8 @@ languages: Choose language
 nav:
   workbench: Workbench
   features: Highlights
-  demo: Interactive demo
+  gitin: Gitin AI
+  demo: Demo
   download: Download
   faq: FAQ
 package: Windows installer
@@ -91,6 +92,42 @@ features:
       - name: Sensitive File Guard
         badge: Secret Guard
         desc: Scans for .env files, private keys, and tokens before commit so secrets stay local.
+gitin:
+  kicker: AI Companion · Gitin
+  title: A living Git companion with 17 customizable looks.
+  body: Gitin sits quietly in the corner of your workbench—drafting commit messages, explaining complex diffs, and preparing branch or PR actions behind explicit approval cards. Drag it anywhere, customize its shape and finish, and watch it cheer when you commit.
+  points:
+    - 3 classic glowing orbs + 14 Bloub shapes across Flat, Plush, Sticker & Matrix finishes with custom colors
+    - Live cursor eye-tracking, commit & push confetti cheers, idle naps, and playful poke reactions
+    - Works with local Ollama / LM Studio or OpenAI / Claude keys—or stays 100% off for offline Git
+  show: See Gitin approval flow in the screenshot
+  stage_hint: Move your cursor, click Gitin to poke it, or try looks and actions below
+  looks_label: Looks
+  actions_label: Actions & moods
+  looks:
+    - { id: pearl, label: Pearl }
+    - { id: glass, label: Glass }
+    - { id: ghost, label: Ghost }
+    - { id: cloud, label: Cloud }
+    - { id: octopus, label: Octopus }
+    - { id: flower, label: Flower }
+  actions:
+    - { id: idle, label: Gaze }
+    - { id: thinking, label: Thinking }
+    - { id: cheer, label: Celebrate }
+    - { id: wink, label: Wink }
+    - { id: giggle, label: Poke }
+    - { id: sleeping, label: Nap }
+    - { id: pending, label: Approval }
+  statuses:
+    idle: Around and following your cursor
+    thinking: Reviewing staged diff hunks…
+    cheer: Commit landed! Confetti time
+    wink: Ready whenever you are
+    giggle: Hehe, that tickles
+    sleeping: Quiet workspace—taking a quick nap…
+    pending: Waiting for your OK before switching branches
+  extra_badge: 17 looks · 4 finishes · Custom body & eye colors in the desktop app
 workflow:
   kicker: Interactive Demo
   title: Stop unchecking the same debug file every commit.

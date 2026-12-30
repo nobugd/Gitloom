@@ -64,7 +64,7 @@ interface RepoViewContext {
     matchCase: boolean
     authorFilter: string | null
     dateFilter: { kind: 'all' | '1d' | '7d' | '30d' | '90d'; cutoffMs: number | null }
-    requestedPage: number
+    requestedPage?: number
     logPath: string | null
     logBranch: string | null
     logScope: 'branch' | 'all'

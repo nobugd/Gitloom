@@ -93,8 +93,8 @@ const MIN_COMMIT_PANEL_HEIGHT = 136
 const MAX_COMMIT_PANEL_HEIGHT = 480
 const DEFAULT_COMMIT_PANEL_HEIGHT = 228
 const WB_HEIGHT_KEY = 'workbench.commitPanelHeight'
-const WB_MIN_COMMIT_HEIGHT = 168
-const WB_DEFAULT_COMMIT_HEIGHT = 176
+const WB_MIN_COMMIT_HEIGHT = 200
+const WB_DEFAULT_COMMIT_HEIGHT = 220
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
 // The shortcuts accept Ctrl or Cmd (ctrlKey || metaKey); the help shows the one this keyboard has.
@@ -1975,7 +1975,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
         <div
           ref={commitPanelRef}
-          className={`flex shrink-0 flex-col border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel overflow-hidden' : 'overflow-y-auto gap-1.5 p-2.5'}`}
+          className={`flex shrink-0 flex-col border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel overflow-hidden' : 'overflow-y-auto gap-2 p-3'}`}
           style={
             workbench
               ? { height: displayHeight }
@@ -2052,7 +2052,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 if (e.key === 'Enter') e.preventDefault()
               }}
               rows={1}
-              className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+              className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium leading-[1.45] text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
             />
             {summary.length > 0 && (
               <span
@@ -2072,7 +2072,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
-                className="commit-description max-h-32 min-h-10 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 pt-2 pb-11 text-body text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+                className="commit-description max-h-32 min-h-10 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 pt-3 pb-11 text-body leading-[1.55] text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
               />
               <div className="wb-commit-footer pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 px-2.5 pb-[7px]">
                 <button

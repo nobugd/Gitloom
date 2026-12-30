@@ -32,7 +32,6 @@ import DiffViewer from '../components/DiffViewer'
 import RevisionDiffModal from '../components/RevisionDiffModal'
 import ConfirmDialog, { PromptDialog } from '../components/ConfirmDialog'
 import { sanitizeBranchInput, validateBranchName } from '../lib/branchName'
-import Pagination from '../components/Pagination'
 import CommitGraphCell, { graphColumnWidth } from '../components/CommitGraphCell'
 import RefChips from '../components/RefChips'
 import EmptyState from '../components/EmptyState'
@@ -51,7 +50,6 @@ const DEFAULT_FILES_WIDTH = 236
 const LOG_FILTER_KINDS = ['branch', 'user', 'date', 'paths'] as const
 type LogFilterKind = (typeof LOG_FILTER_KINDS)[number]
 const LOG_ROW_HEIGHT = 26
-const HISTORY_PAGE_SIZE = 18
 const MAX_GRAPH_LANES_SHOWN = 10
 
 function formatDate(fmt: Formatters, iso: string): string {
@@ -220,7 +218,7 @@ function ContainedIn({ hash }: { hash: string }): JSX.Element {
   }, [currentRepoPath, hash])
 
   return (
-    <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
       <span className="text-label uppercase tracking-wide text-tertiary-text">{t.containedIn}</span>
       {refs === null ? (
         <span className="flex items-center gap-1 text-caption text-tertiary-text">
@@ -530,7 +528,6 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     return count
   }, [graph, log])
 
-  const [requestedPage, setPage] = useState(saved?.requestedPage ?? 1)
   const restoreHash = useRef(saved?.hash)
   const hash = selectedCommit?.hash ?? null
   useEffect(() => {
@@ -545,19 +542,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   useEffect(() => {
     if (!currentRepoPath) return
     useRepoStore.getState().saveViewContext(currentRepoPath, {
-      history: { query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, limit: log.length }
+      history: { query, useRegex, matchCase, authorFilter, dateFilter, logPath, logBranch, logScope, hash, limit: log.length }
     })
-  }, [currentRepoPath, query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, log.length])
-  const pageKey = `${query}\0${useRegex}\0${matchCase}\0${authorFilter ?? ''}\0${dateFilter.kind}\0${logPath ?? ''}\0${logBranch ?? ''}`
-  const [pageKeyShown, setPageKeyShown] = useState(pageKey)
-  if (pageKeyShown !== pageKey) {
-    setPageKeyShown(pageKey)
-    setPage(1)
-  }
-  const pageCount = Math.max(1, Math.ceil(filteredLog.length / HISTORY_PAGE_SIZE))
-  const page = Math.min(requestedPage, pageCount)
-  // The graph is one continuous, virtualized canvas; paging would cut its lanes.
-  const visibleLog = graphMode ? filteredLog : filteredLog.slice((page - 1) * HISTORY_PAGE_SIZE, page * HISTORY_PAGE_SIZE)
+  }, [currentRepoPath, query, useRegex, matchCase, authorFilter, dateFilter, logPath, logBranch, logScope, hash, log.length])
 
   const detailDraggingRef = useRef(false)
   const detailMaxWidth = Math.max(210, Math.min(520, workbench?.detailMaxWidth ?? 520))
@@ -1146,8 +1133,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </div>,
           document.body
         )}
-      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
-      {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
+      <CommitList commits={filteredLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
     </div>
   )
 
@@ -1167,7 +1153,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       )}
       <div className="max-h-[42%] shrink-0 overflow-y-auto border-b border-default-border bg-obsidian-panel/50 px-3.5 py-2.5">
         <div className="flex items-start gap-2.5">
-          <h2 className="min-w-0 flex-1 text-title font-semibold text-primary-text">{selectedCommitInfo.summary}</h2>
+          <h2 className="min-w-0 flex-1 text-title font-semibold leading-snug text-primary-text">{selectedCommitInfo.summary}</h2>
           <button
             type="button"
             onClick={() => {
@@ -1189,9 +1175,13 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             <span className={narrow ? 'sr-only' : undefined}>{ui.exploreBug}</span>
           </button>
         </div>
-        <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">
-          {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} · <span className="font-mono">{selectedCommitInfo.shortHash}</span>
-          {selectedCommitInfo.parents.length > 1 && <> · {g.mergeCommit}</>}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption leading-5 tabular-nums text-tertiary-text">
+          <span>{selectedCommitInfo.authorName}</span>
+          <span aria-hidden>·</span>
+          <span>{formatDate(fmt, selectedCommitInfo.date)}</span>
+          <span aria-hidden>·</span>
+          <span className="font-mono">{selectedCommitInfo.shortHash}</span>
+          {selectedCommitInfo.parents.length > 1 && <><span aria-hidden>·</span><span>{g.mergeCommit}</span></>}
         </p>
         <ContainedIn hash={selectedCommitInfo.hash} />
         {commitTags.length > 0 && (
@@ -1210,7 +1200,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             ))}
           </div>
         )}
-        {selectedCommitInfo.body && <p className="mt-1.5 whitespace-pre-wrap text-caption text-secondary-text">{selectedCommitInfo.body}</p>}
+        {selectedCommitInfo.body && <p className="mt-2.5 whitespace-pre-wrap text-caption leading-[1.75] text-secondary-text">{selectedCommitInfo.body}</p>}
       </div>
 
       <div className={`flex min-h-0 flex-1 ${narrow ? 'flex-col' : ''}`}>
@@ -1564,9 +1554,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                   />
 
                   {/* Lower: commit summary, metadata, body & quick actions */}
-                  <div ref={detailInfoRef} className="min-h-0 flex-1 overflow-y-auto bg-obsidian-panel px-2.5 py-2">
-                    <div className="flex items-start gap-1.5">
-                      <h2 className="min-w-0 flex-1 text-caption font-semibold leading-snug text-primary-text [overflow-wrap:anywhere]">
+                  <div ref={detailInfoRef} className="min-h-0 flex-1 overflow-y-auto bg-obsidian-panel py-3">
+                    <div className="flex items-start gap-2">
+                      <h2 className="min-w-0 flex-1 text-body font-semibold leading-[1.45] text-primary-text [overflow-wrap:anywhere]">
                         {selectedCommitInfo.summary}
                       </h2>
                       <button
@@ -1589,18 +1579,21 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                         <Bug size={12} aria-hidden />
                       </button>
                     </div>
-                    <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">
-                      {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} ·{' '}
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption leading-5 tabular-nums text-tertiary-text">
+                      <span>{selectedCommitInfo.authorName}</span>
+                      <span aria-hidden>·</span>
+                      <span>{formatDate(fmt, selectedCommitInfo.date)}</span>
+                      <span aria-hidden>·</span>
                       <span className="font-mono">{selectedCommitInfo.shortHash}</span>
                     </p>
                     {selectedCommitInfo.body && (
-                      <p className="mt-1.5 whitespace-pre-wrap text-meta leading-relaxed text-secondary-text">
+                      <p className="mt-2.5 whitespace-pre-wrap text-caption leading-[1.75] text-secondary-text">
                         {selectedCommitInfo.body}
                       </p>
                     )}
                     <ContainedIn hash={selectedCommitInfo.hash} />
                     {commitTags.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-0.5">
+                      <div className="mt-2 flex flex-wrap items-center gap-0.5">
                         {commitTags.map((tag) => (
                           <button
                             key={tag.name}

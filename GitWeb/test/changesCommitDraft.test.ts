@@ -117,32 +117,13 @@ it('generates with repository preferences and applies its template to the submit
   await vi.waitFor(() => expect(commitChanges).toHaveBeenCalledWith('Team Generated', 'Body'))
 })
 
-it('restores template use when changing repositories', () => {
-  interact(
-    (items) => items.find((p) => p.checked === true)!.onChange!({ target: { checked: false } }),
-    () => {
-      const cleanup = effects.map((effect) => effect())
-      try {
-        useRepoStore.setState({ currentRepoPath: 'C:/another' })
-      } finally {
-        for (const dispose of cleanup) dispose?.()
-      }
-    },
-    (items) => expect(items.some((p) => p.checked === true)).toBe(true)
-  )
-})
-
-it.each([true, false])('submits the displayed preview with template enabled = %s', async (enabled) => {
-  const summary = enabled ? '[feature] Manual' : 'Manual'
-  const description = enabled ? 'Notes\na.ts' : 'Notes'
-  interact(
-    (items) => items.find((p) => p.checked === true)!.onChange!({ target: { checked: enabled } }),
-    (items) => {
-      expect(useRepoStore.getState().commitSummary).toBe('Manual')
-      items.find((p) => p.className?.includes('btn-primary min-w-0'))!.onClick!()
-    }
-  )
-  await vi.waitFor(() => expect(commitChanges).toHaveBeenCalledWith(summary, description))
+it('always submits the displayed preview with the template applied', async () => {
+  interact((items) => {
+    expect(items.some((p) => p.checked === true)).toBe(false)
+    expect(useRepoStore.getState().commitSummary).toBe('Manual')
+    items.find((p) => p.className?.includes('btn-primary min-w-0'))!.onClick!()
+  })
+  await vi.waitFor(() => expect(commitChanges).toHaveBeenCalledWith('[feature] Manual', 'Notes\na.ts'))
   expect(generate).not.toHaveBeenCalled()
 })
 

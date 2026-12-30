@@ -583,14 +583,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     (s) => projectPreferences ?? s.settings ?? DEFAULT_APP_SETTINGS
   )
   const activeTemplate = effectiveCommitTemplate(commitTemplate)
-  const [applyTemplate, setApplyTemplate] = useState(true)
   const generationRef = useRef({ revision: 0 })
   useLayoutEffect(() => {
     const generation = generationRef.current
     // Invalidate even if the user edits then reverts, or switches away and back.
     const unsubscribe = useRepoStore.subscribe((next, prev) => {
       const switched = next.currentRepoPath !== prev.currentRepoPath
-      if (switched) setApplyTemplate(true)
       if (switched || next.commitSummary !== prev.commitSummary || next.commitDescription !== prev.commitDescription) {
         generation.revision++
         setGenerating(false)
@@ -833,20 +831,13 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   )
   const totalCount = staged.length + unstaged.length + conflicted.length
   const canConcludeMerge = Boolean(status?.mergeInProgress) && conflicted.length === 0
-  const finalMessage = useMemo(() => {
-    if (!applyTemplate || !summary.trim()) {
-      return { summary: summary.trim(), description: description.trim() }
-    }
-    return renderCommitTemplate(activeTemplate, {
-      summary, description, branch: currentBranch, files: staged.map((entry) => entry.path)
-    })
-  }, [applyTemplate, activeTemplate, summary, description, currentBranch, staged])
-  const templateLabel = {
-    en: 'Apply template to this commit',
-    'pt-BR': 'Aplicar modelo a este commit',
-    es: 'Aplicar plantilla a este commit',
-    'zh-CN': '本次提交使用模板'
-  }[aiLanguage]
+  const finalMessage = useMemo(
+    () =>
+      renderCommitTemplate(activeTemplate, {
+        summary, description, branch: currentBranch, files: staged.map((entry) => entry.path)
+      }),
+    [activeTemplate, summary, description, currentBranch, staged]
+  )
   // A rebase, cherry-pick or revert ends with --continue, not with a commit of its own.
   const sequenceOperation = status?.operation && status.operation !== 'merge' ? status.operation : null
 
@@ -1036,7 +1027,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       else await commitChanges(finalMessage.summary, finalMessage.description, undefined, undefined, deferPushToReview ? false : push)
       const after = useRepoStore.getState()
       if (left() || after.error) return
-      setApplyTemplate(true)
       // Only what was committed: the next message may already be typed.
       if (after.commitSummary === summary) setSummary('')
       if (after.commitDescription === description) setDescription('')
@@ -2146,17 +2136,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             </div>
           </div>
 
-          {commitTemplate.trim() && (
-            <label className="flex shrink-0 items-center gap-2 px-1 text-caption text-secondary-text">
-              <input
-                type="checkbox"
-                checked={applyTemplate}
-                disabled={committing}
-                onChange={(event) => setApplyTemplate(event.target.checked)}
-              />
-              {templateLabel}
-            </label>
-          )}
           {commitDisabledReason && (
             <p id={`${summaryId}-commit-hint`} className={inWorkbench ? 'sr-only' : 'shrink-0 text-caption text-tertiary-text'}>
               {commitDisabledReason}

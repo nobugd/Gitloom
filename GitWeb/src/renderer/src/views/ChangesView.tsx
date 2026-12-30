@@ -1323,7 +1323,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       clearChecked('unstaged', paths)
       setLiveMessage(t.lockedCountMsg(paths.length))
     } else {
-      unlockFiles(paths)
+      await unlockFiles(paths)
       setLiveMessage(t.unlockedCountMsg(paths.length))
     }
   }

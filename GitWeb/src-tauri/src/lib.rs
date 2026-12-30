@@ -14,6 +14,7 @@ mod http;
 mod identity;
 mod ipc;
 mod js;
+mod locked_files;
 mod paths;
 mod proc;
 mod recent_repos;

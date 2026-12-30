@@ -403,6 +403,13 @@ async function requireCurrentRepo(): Promise<string> {
   return repoPath
 }
 
+// Pre-flight for the approval card; the backend repeats the check on commit.
+function assertFilesUnlocked(paths: string[]): void {
+  const locked = new Set(useRepoStore.getState().lockedFiles)
+  const hits = Array.from(new Set(paths.filter((path) => locked.has(path))))
+  if (hits.length > 0) throw new Error(getT().stores.lockedFilesBlocked(hits.join(', ')))
+}
+
 /** One list_branches line: `*` current, `+` checked out in another worktree (git's own markers). */
 function branchLine(b: BranchInfo): string {
   const t = getT().tools
@@ -996,6 +1003,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
 
       const autoStage = staged.length === 0
       const filesToShow = autoStage ? modified : staged
+      assertFilesUnlocked(filesToShow.map((file) => file.path))
       // What approving commits, read from git: branch, HEAD and the exact tree,
       // the listed files staged. Main rebuilds it at approval and refuses unless
       // it is identical. Status read again: the list on the card is that tree's.
@@ -1144,6 +1152,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
         toUntrack.push(...matches.filter((m) => !untracked.has(m)))
       }
       const distinctUntrack = [...new Set(toUntrack)]
+      assertFilesUnlocked(distinctUntrack)
 
       return {
         preview: {
@@ -1196,6 +1205,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       const chosen = collision.versions.find((v) => v.path === source)
       const contentLabel = chosen ? t.caseContentVersion(chosen.path, lines(chosen.lines)) : t.caseContentDisk(lines(collision.diskLines))
       const removed = paths.filter((p) => p !== keep.path)
+      assertFilesUnlocked(paths)
       const trashes = collision.diskEdited && source !== CASE_COLLISION_DISK_SOURCE
       return {
         preview: {
@@ -1238,6 +1248,7 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       } else if (!conflicted.some((e) => e.path === path)) {
         throw new Error(t.notConflicted(path))
       }
+      assertFilesUnlocked([path])
 
       // A whole side instead of block by block: binary files, a side that deleted the file.
       const keep = a.keep === 'ours' || a.keep === 'theirs' ? a.keep : null
@@ -3227,10 +3238,18 @@ export async function executeToolCall(call: ToolCallRequest): Promise<string | T
       }
       return t.switchedTo(a.branch_name)
 
-    case 'stash':
-      await repo.pushStash(a.message ?? '')
+    case 'stash': {
+      const { status, lockedFiles } = useRepoStore.getState()
+      const paths = lockedFiles.length > 0 && status
+        ? status.entries.map((entry) => entry.path).filter((path) => !lockedFiles.includes(path))
+        : undefined
+      if (lockedFiles.length > 0 && (!paths || paths.length === 0)) {
+        throw new Error(getT().stores.lockedFilesBlocked(lockedFiles.join(', ')))
+      }
+      await repo.pushStash(a.message ?? '', paths)
       if (useRepoStore.getState().error) throw new Error(useRepoStore.getState().error ?? t.stashFailed)
       return t.stashed
+    }
 
     case 'stash_pop': {
       const ref = a.stash_ref || useRepoStore.getState().stashes[0]?.ref

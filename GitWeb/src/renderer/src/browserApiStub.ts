@@ -819,6 +819,8 @@ function installBrowserApiStub(): void {
       stashPatch: async () => '',
       revertCommit: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
       remoteBranches: async () => [],
+      lockedFiles: async () => [],
+      setLockedFiles: async (paths: string[]) => paths,
       branchIntegration: async () => ({ base: 'origin/main', protectedNames: ['main', 'master'], branches: [] }),
       deleteIntegratedBranches: async () => [],
       checkoutRemoteBranch: async () => ({ switched: true as const }),

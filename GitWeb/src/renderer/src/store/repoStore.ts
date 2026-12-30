@@ -41,10 +41,30 @@ import { directPushBlock } from '../lib/branchProtection'
 import { readConflictedFile } from '../lib/conflicts'
 import { displayFolder, isInsidePath, joinPath, pathKey } from '../lib/path'
 import { nextWorkspaceColor, orderedGroupRepos, pickWorkspaceTargetRepo } from '../lib/workspaces'
-import { loadLockedFiles, saveLockedFiles } from '../lib/lockedFiles'
+import { clearLockedFiles, loadLockedFiles } from '../lib/lockedFiles'
 import { extractHunkPatch, parseFileDiff } from '../../../shared/patch'
 
 export type ViewName = 'changes' | 'history' | 'stash' | 'pullRequests' | 'actions' | 'collaborators' | 'dashboard' | 'messages' | 'settings' | 'about'
+
+// Locks live in the main process now; migrate the old localStorage list once.
+async function loadRepositoryLocks(path: string): Promise<string[]> {
+  const legacy = loadLockedFiles(path)
+  let stored: string[]
+  try {
+    stored = await window.api.git.lockedFiles(path)
+  } catch {
+    return legacy
+  }
+  if (legacy.length === 0) return stored
+  const merged = Array.from(new Set([...stored, ...legacy]))
+  try {
+    const saved = await window.api.git.setLockedFiles(merged, path)
+    clearLockedFiles(path)
+    return saved
+  } catch {
+    return merged
+  }
+}
 
 interface SelectedFile {
   path: string
@@ -97,7 +117,7 @@ interface RepoState {
   isBatchUpdating: boolean
   status: RepoStatus | null
   branches: BranchInfo[]
-  /** origin/* branches with no local branch of the same name. */
+  /** Every origin remote branch, including ones that also exist locally. */
   remoteBranches: string[]
   /** Set when a push was refused because already-pushed commits were rewritten locally. */
   forcePushPrompt: { branch: string } | null
@@ -195,7 +215,7 @@ interface RepoState {
   /** Paths locked locally in this repository to prevent accidental staging or committing. */
   lockedFiles: string[]
   lockFiles: (paths: string[]) => Promise<void>
-  unlockFiles: (paths: string[]) => void
+  unlockFiles: (paths: string[]) => Promise<void>
   discardPaths: (paths: string[]) => Promise<void>
   ignorePatterns: (patterns: string[], paths: string[], stopTracking: boolean) => Promise<void>
   /** Keeps one path of a case collision (agents.md / AGENTS.md); `source` picks the content. */
@@ -662,6 +682,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       }
       const recentData = await window.api.recentRepos.add(path)
       await window.api.settings.setLastRepositoryPath(path)
+      const lockedFiles = await loadRepositoryLocks(path)
       if (generation !== repoOpenGeneration) return
       // Another repo's status, branches and log would otherwise stay on screen
       // (and drive clicks, such as opening its first file) until this one loads.
@@ -678,7 +699,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         repoGroups: recentData.groups,
         ...previous,
         view: currentRepoPath && (view === 'history' || view === 'stash') ? view : 'changes',
-        lockedFiles: loadLockedFiles(path),
+        lockedFiles,
         selectedFile: null,
         diffText: '',
         conflictContent: null,
@@ -1129,8 +1150,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const { currentRepoPath, lockedFiles, status } = get()
     if (!currentRepoPath || paths.length === 0) return
     const next = Array.from(new Set([...lockedFiles, ...paths]))
-    saveLockedFiles(currentRepoPath, next)
-    set({ lockedFiles: next })
+    try {
+      const saved = await window.api.git.setLockedFiles(next, currentRepoPath)
+      set({ lockedFiles: saved })
+    } catch (err) {
+      set({ error: describeError(err) })
+      return
+    }
     const stagedSet = new Set(splitStatus(status).staged.map((e) => e.path))
     const toUnstage = paths.filter((p) => stagedSet.has(p))
     if (toUnstage.length > 0) {
@@ -1145,13 +1171,17 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  unlockFiles: (paths: string[]) => {
+  unlockFiles: async (paths: string[]) => {
     const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath || paths.length === 0) return
     const removing = new Set(paths)
     const next = lockedFiles.filter((p) => !removing.has(p))
-    saveLockedFiles(currentRepoPath, next)
-    set({ lockedFiles: next })
+    try {
+      const saved = await window.api.git.setLockedFiles(next, currentRepoPath)
+      set({ lockedFiles: saved })
+    } catch (err) {
+      set({ error: describeError(err) })
+    }
   },
 
   discardPaths: async (paths: string[]) => {
@@ -1167,8 +1197,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   ignorePatterns: async (patterns, paths, shouldStopTracking) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath) return
+    const blocked = paths.filter((path) => lockedFiles.includes(path))
+    if (blocked.length > 0) {
+      set({ error: getT().stores.lockedFilesBlocked(blocked.join(', ')) })
+      return
+    }
     set({ isBusy: true, error: null })
     try {
       const result = await window.api.git.addToGitIgnore(currentRepoPath, patterns)
@@ -1187,8 +1222,15 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   resolveCaseCollision: async (keepPath, source) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles, status } = get()
     if (!currentRepoPath) return false
+    const collision = status?.caseCollisions?.find((item) => item.versions.some((version) => version.path.toLowerCase() === keepPath.toLowerCase()))
+    const touched = Array.from(new Set([keepPath, source, ...(collision?.versions.map((version) => version.path) ?? [])]))
+    const blocked = touched.filter((path) => lockedFiles.includes(path))
+    if (blocked.length > 0) {
+      set({ error: getT().stores.lockedFilesBlocked(blocked.join(', ')) })
+      return false
+    }
     set({ isBusy: true, error: null })
     try {
       await window.api.git.resolveCaseCollision(currentRepoPath, keepPath, source)
@@ -1233,7 +1275,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const liveStatus = expected ? await window.api.git.status(currentRepoPath) : get().status
       const lockedSet = new Set(get().lockedFiles)
       if (lockedSet.size > 0) {
-        const candidatePaths = expected?.paths ?? splitStatus(liveStatus).staged.map((e) => e.path)
+        const candidatePaths = Array.from(new Set([...(expected?.paths ?? []), ...splitStatus(liveStatus).staged.map((e) => e.path)]))
         const lockedInCommit = candidatePaths.filter((p) => lockedSet.has(p))
         if (lockedInCommit.length > 0) {
           set({ error: getT().stores.lockedFilesBlocked(lockedInCommit.join(', ')) })
@@ -1948,8 +1990,12 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   resolveConflict: async (path: string, content: string, expected: string) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath) return
+    if (lockedFiles.includes(path)) {
+      set({ error: getT().stores.lockedFilesBlocked(path) })
+      return
+    }
     set({ isBusy: true, error: null })
     try {
       if ((await readConflictedFile(currentRepoPath, path)) !== expected) {
@@ -1970,8 +2016,12 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   resolveConflictWithSide: async (path: string, side: ConflictSide) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath) return
+    if (lockedFiles.includes(path)) {
+      set({ error: getT().stores.lockedFilesBlocked(path) })
+      return
+    }
     set({ isBusy: true, error: null })
     try {
       await window.api.git.resolveConflictWithSide(currentRepoPath, path, side)

@@ -170,6 +170,8 @@ const createApi = (invoke: Invoke) => ({
     status: (cwd: string): Promise<RepoStatus> => invoke('git:status', cwd),
     stage: (paths: string[], cwd: string): Promise<void> => invoke('git:stage', paths, cwd),
     unstage: (paths: string[], cwd: string): Promise<void> => invoke('git:unstage', paths, cwd),
+    lockedFiles: (cwd: string): Promise<string[]> => invoke('git:lockedFiles', cwd),
+    setLockedFiles: (paths: string[], cwd: string): Promise<string[]> => invoke('git:setLockedFiles', paths, cwd),
     discard: (paths: string[], cwd: string): Promise<void> => invoke('git:discard', paths, cwd),
     diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null): Promise<DiffFileContents> =>
       invoke('git:diffFileContents', cwd, path, source, refName),

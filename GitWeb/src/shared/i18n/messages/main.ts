@@ -6,6 +6,8 @@ const ptBR = {
   /** Two sentences the backend names separately, shown as one text. */
   sentences: (first: string, second: string) => `${first}${second}`,
   git: {
+    lockedFilesBlocked: (paths: string) =>
+      `Commit bloqueado: arquivos bloqueados (${paths}) seriam incluídos. Remova-os do stage ou desbloqueie antes.`,
     pushTargetChanged: 'A branch ou o remoto mudou desde a revisão — aprove o envio novamente.',
     sensitiveBlocked: (paths: string) =>
       `Commit bloqueado: possíveis arquivos sensíveis (segredos, chaves ou tokens) em ${paths}. Tire-os do commit ou mude para "Avisar" em Configurações › Segurança.`,
@@ -158,6 +160,7 @@ const ptBR = {
       `A resposta de ${origin} passou de ${megabytes} MB e foi interrompida.`
   },
   ai: {
+    lockedFilesBlocked: 'O assistente não pode alterar arquivos bloqueados.',
     protectedBranchBlocked: (branch: string) =>
       `${branch} está protegida nas regras da IA (Configurações › Ações da IA): o assistente não pode commitar, enviar, fazer merge nem reescrever commits nela. Crie outra branch e troque para ela antes.`,
     protectedBranchDeleteBlocked: (branches: string) =>
@@ -241,6 +244,8 @@ export type MainMessages = typeof ptBR
 const en: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    lockedFilesBlocked: (paths) =>
+      `Commit blocked: locked files (${paths}) would be included. Unstage or unlock them first.`,
     pushTargetChanged: 'The branch or remote changed since the approval card — review the push again.',
     sensitiveBlocked: (paths) =>
       `Commit blocked: possible sensitive files (secrets, keys or tokens) in ${paths}. Take them out of the commit or switch to "Warn" in Settings › Security.`,
@@ -390,6 +395,7 @@ const en: MainMessages = {
     bodyTooLarge: (origin, megabytes) => `The response from ${origin} went past ${megabytes} MB and was stopped.`
   },
   ai: {
+    lockedFilesBlocked: 'The assistant cannot change locked files.',
     protectedBranchBlocked: (branch) =>
       `${branch} is protected in the AI rules (Settings › AI actions): the assistant cannot commit, push, merge into or rewrite commits on it. Create another branch and switch to it first.`,
     protectedBranchDeleteBlocked: (branches) =>
@@ -469,6 +475,8 @@ const en: MainMessages = {
 const es: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    lockedFilesBlocked: (paths) =>
+      `Commit bloqueado: se incluirían archivos bloqueados (${paths}). Quítalos del stage o desbloquéalos primero.`,
     pushTargetChanged: 'La rama o el remoto cambió desde la tarjeta de aprobación — vuelve a revisar el envío.',
     sensitiveBlocked: (paths) =>
       `Commit bloqueado: posibles archivos sensibles (secretos, claves o tokens) en ${paths}. Sácalos del commit o cambia a "Avisar" en Configuración › Seguridad.`,
@@ -619,6 +627,7 @@ const es: MainMessages = {
     bodyTooLarge: (origin, megabytes) => `La respuesta de ${origin} superó ${megabytes} MB y se interrumpió.`
   },
   ai: {
+    lockedFilesBlocked: 'El asistente no puede cambiar archivos bloqueados.',
     protectedBranchBlocked: (branch) =>
       `${branch} está protegida en las reglas de la IA (Configuración › Acciones de la IA): el asistente no puede hacer commit, push, merge ni reescribir commits en ella. Crea otra rama y cambia a ella antes.`,
     protectedBranchDeleteBlocked: (branches) =>
@@ -698,6 +707,7 @@ const es: MainMessages = {
 const zhCN: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    lockedFilesBlocked: (paths) => `已阻止提交：将包含已锁定的文件（${paths}）。请先取消暂存或解除锁定。`,
     pushTargetChanged: '分支或远程仓库在审批后已发生变化，请重新确认后再推送。',
     sensitiveBlocked: (paths) =>
       `已阻止提交。${paths} 中可能包含敏感文件（如密码、密钥或令牌）。请将这些文件移出本次提交，或在“设置 › 安全”中改为“警告”。`,
@@ -831,6 +841,7 @@ const zhCN: MainMessages = {
     bodyTooLarge: (origin, megabytes) => `来自 ${origin} 的响应超过 ${megabytes} MB，已停止接收。`
   },
   ai: {
+    lockedFilesBlocked: 'AI 助手不能修改文件锁定状态。',
     protectedBranchBlocked: (branch) =>
       `AI 规则（设置 › AI 操作）已将 ${branch} 设为受保护分支。Gitin 无法在此分支上提交、推送、改写提交或将其他分支合入此分支。请先创建并切换到其他分支。`,
     protectedBranchDeleteBlocked: (branches) =>

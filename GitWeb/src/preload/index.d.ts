@@ -133,6 +133,9 @@ export interface Api {
     status: (cwd: string) => Promise<RepoStatus>
     stage: (paths: string[], cwd: string) => Promise<void>
     unstage: (paths: string[], cwd: string) => Promise<void>
+    /** Paths locked against staging/committing, persisted by the main process. */
+    lockedFiles: (cwd: string) => Promise<string[]>
+    setLockedFiles: (paths: string[], cwd: string) => Promise<string[]>
     discard: (paths: string[], cwd: string) => Promise<void>
     diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null) => Promise<DiffFileContents>
     diff: (path: string, cwd: string, staged: boolean) => Promise<string>

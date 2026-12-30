@@ -1,83 +1,52 @@
-title: "Gitloom: the Git client that works with you"
-description: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve. Free and open source, for Windows (primary) and Linux."
-skip: "Skip to content"
-languages: "Language"
-nav: { client: "Git client", assistant: "Assistant", install: "Install" }
-hero:
-  title: "The Git client that works with you, not instead of you."
-  lead: "A real Git client with an AI assistant that runs real actions on your repo, only after you approve."
-  download: "Download"
-  windows: "Download for Windows"
-  linux: "Download for Linux"
-  github: "View on GitHub"
-  note: "Free and open source. Windows (primary) and Linux."
-demo:
-  label: "Interactive demo of the approval step"
-  hint: "Try it. Nothing runs until you say so."
-  ask: "Create a branch, commit and open the PR"
-  question: "Can I go ahead with this? Take a look and tell me."
-  approve: "Go ahead"
-  refuse: "Not now"
-  steps:
-    - { title: "Create branch “feature/login”", key: "From", value: "(current HEAD)" }
-    - { title: "Commit “feat: sign-in”", key: "Files", value: "3 staged" }
-    - { title: "Open pull request", key: "Into", value: "feature/login → main" }
-  done: { title: "Pull request open.", text: "Three actions, three approvals from you.", again: "Run it again" }
-  refused: { title: "Okay, I stopped here.", text: "This step did not run. Your repo stays as it was.", again: "Ask me again" }
-  waiting: "waiting for your OK"
-  pr: "Pull request into main, ready for review"
-client:
-  title: "A complete Git client. AI optional."
-  lead: "It runs the Git already installed on your system. Stage, commit, branch, resolve conflicts and handle pull requests without opening the terminal, and without touching the assistant if you would rather not."
-  open: "Open the full-size image"
-  views:
-    - { id: "changes", name: "Changes", text: "+/− per file, stage by hunk, and a commit message drafted by the AI when you want one.", alt: "Changes screen with staged and unstaged files and the diff of the selected file" }
-    - { id: "history", name: "History", text: "A graph of every branch, line-by-line authorship and release tags.", alt: "History screen with the branch graph and the details of a commit" }
-    - { id: "pull-requests", name: "Pull Requests", text: "A merge box that flags conflicts. Review, comment and merge from the app.", alt: "Pull Requests screen with a pull request ready to merge" }
-    - { id: "stash", name: "Stash", text: "Put work aside and bring it back, seeing what is inside before you apply it.", alt: "Stash screen with three saved stashes and the diff of the first one" }
-    - { id: "dashboard", name: "Dashboard", text: "Code volume, the files that change most and the health of every branch.", alt: "Dashboard screen with commit activity, changed lines and the most changed files" }
-  facts:
-    - { name: "Your keys stay with you", text: "GitHub tokens and AI keys are encrypted with a key kept by your operating system. They are never written to the repo." }
-    - { name: "GitHub and GitHub Enterprise", text: "Sign in through the browser or with a personal access token. The same login covers clone, fetch, pull and push." }
-    - { name: "Guided sync", text: "Merge, visual rebase, fetch, pull and push, with the app telling you what your branch needs next." }
-    - { name: "Comfortable to look at", text: "Dark, light and high contrast themes that follow your system. In Simplified Chinese, English, Portuguese and Spanish." }
-assistant:
-  title: "Ask. Approve. Done."
-  lead: "Gitin, the assistant, works like a side branch: it prepares the work, and only what you approve reaches your repo."
-  shot_alt: "The assistant asking for approval before creating a branch, beside the diff of the open file"
-  points:
-    - { name: "Asks before it acts", text: "Branches, commits, PRs and tags: every change waits for your OK. Reading the repo does not." }
-    - { name: "Finds things by topic", text: "Searches the history and the pull requests by what they are about." }
-    - { name: "Always at hand", text: "Lives on the edge of the app. Pull it out or pin it beside your work." }
-  providers_title: "Bring your own AI, or none"
-  providers:
-    - { name: "With an API key", list: "OpenAI, Claude, OpenRouter, or any OpenAI-compatible service" }
-    - { name: "On your machine", list: "Ollama, LM Studio" }
-    - { name: "No API key", list: "Claude Code, Codex, opencode, Cursor, GitHub Copilot or Antigravity, if you already have one installed" }
+title: Gitloom | A lightweight desktop Git client
+description: Review diffs, stage changes and commit in one IDEA-style workspace. Keep local files out of commits. Free and open source for Windows and Linux.
+skip: Skip to content
+languages: Choose language
+nav: { workbench: Workbench, demo: Try a commit, download: Download, faq: FAQ }
+package: Windows installer
+headline: Commit only what you mean to
+lead: Gitloom is a lightweight desktop Git client.
+benefit: Commit in one click like in IDEA. Keep your debug settings local.
+download: Download free
+windows: Download for Windows
+linux: Download for Linux
+try: Try a commit
+expand: Open full screenshot
+views:
+  - { id: workbench, label: Workbench, alt: "Pick files on the left, review diffs on the right and trace branches below." }
+  - { id: context, label: File lock, alt: Right-click a file in the changes list to lock it. }
+  - { id: branch, label: Diff, alt: Review changes line by line and stage individual hunks. }
+  - { id: light, label: Light mode, alt: Switch themes without losing your place in the workbench. }
+workflow:
+  title: Stop unchecking the same file.
+  select: Changed the sign-in flow and your local server address? Lock the config file. Stage all picks up just the code and tests.
+  lock: Review the diff, write a summary and click Commit or press Ctrl + Enter. If a locked file is already staged, Gitloom blocks the commit until you unstage it.
+  show: See the lock menu
+  files: Changes
+  lockAction: Toggle file lock
+  all: Stage all
+  reset: Reset
+  message: Commit summary
+  commit: Commit
+  note: Try Stage all. This demo never touches your repository.
+  done: 'Demo complete. Files committed: {count}. Files left locally: {left}.'
+  blocked: A locked file is staged. Uncheck it before committing.
+  nojs: Enable JavaScript to try a commit.
 install:
-  title: "Install it"
-  lead: "Ready-made installers, nothing to compile. All you need is Git on your system."
-  latest: "Latest version:"
-  downloads:
-    - { name: "Windows 10 and 11", detail: "x64 installer, no admin rights", asset: "_x64-setup.exe", ext: ".exe" }
-    - { name: "Debian, Ubuntu, Mint", detail: "x64 package", asset: "_amd64.deb", ext: ".deb" }
-    - { name: "Other Linux", detail: "x64, a single file", asset: "_amd64.AppImage", ext: ".AppImage" }
-  agent_title: "Or ask your coding agent"
-  agent_text: "Paste this into Claude Code, Codex, Cursor or any other."
-  agent_prompt: "Install this app:"
-  terminal_title: "Or use the terminal"
-  copy: "Copy"
-  copied: "Copied"
-  notes_title: "Good to know"
-  notes:
-    - "The app is not code-signed yet. Windows may show a SmartScreen warning: choose More info, then Run anyway."
-    - "The app does not update itself. Download each new version from Releases."
-  guide: "Full install guide"
-close:
-  title: "Open the repo. Ask for the next step. Approve. Push."
-footer:
-  readme: "README.md"
-  links: { readme: "Documentation", contributing: "Contributing", security: "Security", license: "GPLv2 license", coffee: "Buy me a coffee" }
-  made: "Made by"
-  upstream: "Independent fork of"
-  trademarks: "Third-party names appear only to show which tools the app works with, and belong to their respective owners. Gitloom is an independent project, not affiliated with, sponsored or endorsed by any of them."
+  title: A lighter Git client.
+  body: Built with Rust and Tauri 2, Gitloom uses your system webview instead of shipping a separate copy of Chromium. Install Git and open a local repository.
+  guide: Installation guide
+  releases: All releases
+faq:
+  - q: Do I need IntelliJ IDEA?
+    a: No. Gitloom runs independently. The workbench puts changes, diffs and history together. You can also use the standard layout.
+  - q: Does a lock affect teammates or the command line?
+    a: Locks stay on this device for this repository. They leave .gitignore, other clients and the Git CLI untouched. You can still inspect diffs and unlock the file at any time.
+  - q: Does committing also push?
+    a: In the workbench, Commit saves locally. Commit and push opens a push review. Ctrl + Enter follows your commit preference.
+  - q: Do I need an account or an AI key?
+    a: Local Git operations need neither. Private remotes need their own credentials. The Gitin assistant is optional.
+fork: Independent fork of
+readme: README.md
+docs: Documentation
+issues: Issues

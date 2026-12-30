@@ -1,0 +1,52 @@
+title: Gitloom | 轻量的桌面 Git 客户端
+description: Gitloom 把更改、差异和分支历史放进同一个工作台。像在 IDEA 里一样一键提交，锁定暂时不想提交的文件。免费开源，支持 Windows 和 Linux。
+skip: 跳到正文
+languages: 切换语言
+nav: { workbench: 工作台, demo: 提交体验, download: 下载, faq: 常见问题 }
+package: Windows 安装包
+headline: 只提交你选中的改动
+lead: Gitloom 是一款轻量的桌面 Git 客户端。
+benefit: 像在 IDEA 里一样一键提交，把调试配置锁在本地。
+download: 免费下载
+windows: 下载 Windows 版
+linux: 下载 Linux 版
+try: 试试提交
+expand: 打开原图
+views:
+  - { id: workbench, label: 工作台, alt: 左侧选文件，右侧看差异，底部查分支历史。 }
+  - { id: context, label: 文件锁定, alt: 右键点击文件，选择「锁定文件（禁止提交）」。 }
+  - { id: branch, label: 代码差异, alt: 在差异区逐段检查，可以单独暂存某一块代码。 }
+  - { id: light, label: 浅色主题, alt: 切换浅色主题，保留当前的文件、差异和分支图。 }
+workflow:
+  title: 本地配置，不用每次都取消勾选。
+  select: 改了登录逻辑，也改了本机调试地址？锁定配置文件，再点「全部暂存」，只有代码和测试会被选中。
+  lock: 在工作台核对差异、写好摘要，点「提交」或按 Ctrl + Enter。如果锁定的文件已经暂存，Gitloom 会拦住提交，提示你先取消暂存。
+  show: 查看工作台里的锁定入口
+  files: 文件更改
+  lockAction: 切换文件锁定
+  all: 全部暂存
+  reset: 重新体验
+  message: 提交摘要
+  commit: 提交
+  note: 试试全部暂存。这里是模拟仓库，不会改动你的文件。
+  done: '已模拟提交 {count} 个文件，{left} 个文件留在工作区。'
+  blocked: 已锁定的文件仍在暂存区，取消勾选后才能提交。
+  nojs: 开启 JavaScript 后可体验模拟提交。
+install:
+  title: 轻装上阵。
+  body: Gitloom 使用 Rust、Tauri 2 和系统自带的网页渲染引擎，安装包无需再带一份 Chromium。装好 Git，打开本地仓库就能开始。
+  guide: 查看安装指南
+  releases: 所有发行版本
+faq:
+  - q: 需要安装 IntelliJ IDEA 吗？
+    a: 不需要。Gitloom 是独立的 Git 客户端。打开工作台就能在一个窗口里看文件、差异和提交历史，也可以切回标准布局。
+  - q: 文件锁定会影响同事或命令行吗？
+    a: 锁定按仓库保存在本机，不会改写 .gitignore，也不会限制命令行和其他客户端。你仍然可以查看差异，准备好后随时解除锁定。
+  - q: 提交会自动推送到远程吗？
+    a: 工作台的「提交」只创建本地提交。「提交并推送」会打开推送预览。Ctrl + Enter 遵循设置里的提交偏好。
+  - q: 必须登录账号或配置 AI 吗？
+    a: 本地查看、暂存和提交都不需要账号或 AI。访问私有远程仓库时需要对应凭据。Gitin 助手可选，想用时再配置。
+fork: 独立衍生自
+readme: README.zh-CN.md
+docs: 使用文档
+issues: 问题反馈

@@ -1,17 +1,20 @@
-# Landing page, published by GitHub Pages from /docs on main.
-# One layout (_layouts/landing.html) and one text file per language (_data/).
+# GitHub Pages 从 main 的 /docs 发布。预览和项目站点共用相对路径。
 title: Gitloom
 url: https://nobugd.github.io
 baseurl: /Gitloom
 repo: https://github.com/nobugd/Gitloom
-raw: https://raw.githubusercontent.com/nobugd/Gitloom/main
 languages:
-  - code: en
-    name: English
-    path: /
-  - code: pt-BR
-    name: Português
-    path: /pt-BR/
-  - code: es
-    name: Español
-    path: /es/
+  - { code: zh-CN, name: 简体中文, path: / }
+  - { code: en, name: English, path: /en/ }
+  - { code: pt-BR, name: Português, path: /pt-BR/ }
+  - { code: es, name: Español, path: /es/ }
+# GitHub API 不可用时，仅标注已核实版本的 Windows 安装包大小。
+release: { tag: v0.2.1, size: 4.9 MB }
+packages:
+  - { platform: Windows 10 / 11, format: x64 · .exe, suffix: _x64-setup.exe }
+  - { platform: Debian / Ubuntu / Mint, format: x64 · .deb, suffix: _amd64.deb }
+  - { platform: Linux, format: x64 · .AppImage, suffix: _amd64.AppImage }
+demo_files:
+  - { name: LoginForm.tsx, add: 18, remove: 4 }
+  - { name: login.test.ts, add: 12, remove: 2 }
+  - { name: config.local.ts, add: 3, remove: 1 }

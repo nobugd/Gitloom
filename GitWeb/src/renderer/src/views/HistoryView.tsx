@@ -611,7 +611,11 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     if (!container || !info || container.clientHeight <= 0) return
     info.scrollTop = 0
     if (info.scrollHeight <= info.clientHeight) return
-    const desired = Math.min(80, Math.max(25, Math.round(100 - (info.scrollHeight / container.clientHeight) * 100)))
+    const separatorHeight = container.querySelector<HTMLElement>('[role="separator"]')?.getBoundingClientRect().height ?? 6
+    const desired = Math.min(
+      80,
+      Math.max(25, Math.floor(((container.clientHeight - info.scrollHeight - separatorHeight) / container.clientHeight) * 100))
+    )
     if (desired !== detailFilesPercent) setDetailFilesPercent(desired)
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fit once per selected commit, not on every percent change
   }, [selectedCommitInfo?.hash])

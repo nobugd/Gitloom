@@ -237,6 +237,7 @@ const ptBR = {
 
   unresolvedConflicts: 'Há conflitos de merge não resolvidos. Resolva antes de commitar.',
   nothingToCommit: 'Nenhuma mudança para commitar.',
+  onlyNewFilesUnstaged: 'Só há arquivos novos (untracked), que ficam fora do stage por padrão. Adicione-os ao stage na aba Alterações para commitar.',
   aiNoCommitMessage: 'A IA não retornou uma mensagem de commit válida.',
   filesToStage: (n: number) => `Arquivos que serão staged e commitados (${n})`,
   stagedFiles: (n: number) => `Arquivos staged (${n})`,
@@ -969,6 +970,7 @@ const en: M = {
 
   unresolvedConflicts: 'There are unresolved merge conflicts. Resolve them before committing.',
   nothingToCommit: 'No changes to commit.',
+  onlyNewFilesUnstaged: 'Only new (untracked) files are pending, and they stay unstaged by default. Stage them in the Changes tab to commit them.',
   aiNoCommitMessage: 'The AI did not return a valid commit message.',
   filesToStage: (n) => `Files that will be staged and committed (${n})`,
   stagedFiles: (n) => `Staged files (${n})`,
@@ -1683,6 +1685,7 @@ const es: M = {
 
   unresolvedConflicts: 'Hay conflictos de fusión sin resolver. Resuélvelos antes de hacer commit.',
   nothingToCommit: 'No hay cambios para hacer commit.',
+  onlyNewFilesUnstaged: 'Solo hay archivos nuevos (untracked), que quedan fuera del stage por defecto. Añádelos al stage en la pestaña Cambios para hacer commit.',
   aiNoCommitMessage: 'La IA no devolvió un mensaje de commit válido.',
   filesToStage: (n) => `Archivos que se añadirán al stage y al commit (${n})`,
   stagedFiles: (n) => `Archivos en stage (${n})`,
@@ -2396,6 +2399,7 @@ const zhCN: M = {
 
   unresolvedConflicts: '仍有未解决的合并冲突。请先解决冲突再提交。',
   nothingToCommit: '没有可提交的更改。',
+  onlyNewFilesUnstaged: '只有新增（未跟踪）文件，它们默认不进入暂存区。请在“更改”标签页中暂存后再提交。',
   aiNoCommitMessage: 'AI 未返回有效的提交信息。',
   filesToStage: (n) => `将暂存并提交的文件（${n} 个）`,
   stagedFiles: (n) => `已暂存的文件（${n} 个）`,

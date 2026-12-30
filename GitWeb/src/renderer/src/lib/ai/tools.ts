@@ -987,14 +987,15 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       }
 
       const staged: StatusEntry[] = []
-      const unstaged: StatusEntry[] = []
+      const modified: StatusEntry[] = []
       for (const entry of status.entries) {
         if (entry.index !== ' ' && entry.index !== '?') staged.push(entry)
-        else unstaged.push(entry)
+        // Tracked edits default to the stage; new (untracked) files stay out of it.
+        else if (entry.index !== '?') modified.push(entry)
       }
 
       const autoStage = staged.length === 0
-      const filesToShow = autoStage ? unstaged : staged
+      const filesToShow = autoStage ? modified : staged
       // What approving commits, read from git: branch, HEAD and the exact tree,
       // the listed files staged. Main rebuilds it at approval and refuses unless
       // it is identical. Status read again: the list on the card is that tree's.
@@ -1015,7 +1016,10 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
         // Every conflict resolved by keeping the current branch's side leaves
         // nothing to stage, yet the merge still needs its commit. git has the
         // message ready ("Merge branch …"); an empty summary makes it use it.
-        if (!status.mergeInProgress) throw new Error(t.nothingToCommit)
+        if (!status.mergeInProgress) {
+          const hasUntracked = status.entries.some((entry) => entry.index === '?')
+          throw new Error(hasUntracked ? t.onlyNewFilesUnstaged : t.nothingToCommit)
+        }
         return {
           preview: {
             headline: t.concludeMergeHeadline,
@@ -1030,20 +1034,24 @@ async function prepareToolCallInner(call: ToolCallRequest): Promise<ToolPrepareR
       }
 
       // Also before the approval card. Auto-stage scans what it is about to
-      // add, untracked files included. Block: the model hears why and can
-      // offer ignore_files; warn: the card says it and approving it is the
-      // user's answer. Main re-checks block mode on the commit itself.
+      // add; new untracked files are not in the commit, so they do not block
+      // it. Block: the model hears why and can offer ignore_files; warn: the
+      // card says it and approving it is the user's answer. Main re-checks
+      // block mode on the commit itself.
       const security = getT().security
       const appSettings = useAppSettingsStore.getState().settings ?? DEFAULT_APP_SETTINGS
       let sensitiveWarning: string | undefined
       if (appSettings.sensitiveCheck && !status.mergeInProgress) {
-        const { findings, truncated } = await window.assistantApi.git.scanSensitive(repoPath, autoStage ? 'all' : 'staged')
+        const scan = await window.assistantApi.git.scanSensitive(repoPath, autoStage ? 'all' : 'staged')
+        const committedPaths = new Set(filesToShow.map((file) => file.path))
+        const findings = autoStage ? scan.findings.filter((finding) => committedPaths.has(finding.path)) : scan.findings
         if (findings.length > 0) {
           const list = describeFindings(findings, security)
           if (appSettings.sensitiveCheckMode === 'block') throw new SensitiveBlockedError(security.aiBlocked(list), findings)
           sensitiveWarning = security.aiWarning(list)
         }
-        if (truncated) sensitiveWarning = [sensitiveWarning, security.scanPartial].filter(Boolean).join(' ')
+        // Only untracked files can truncate the `all` scan, and they are not committed.
+        if (!autoStage && scan.truncated) sensitiveWarning = [sensitiveWarning, security.scanPartial].filter(Boolean).join(' ')
       }
 
       const preferences = projectCommitPreferences(repoPath) ?? appSettings

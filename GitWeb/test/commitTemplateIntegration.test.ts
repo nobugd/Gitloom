@@ -24,8 +24,8 @@ vi.mock('../src/renderer/src/lib/branchProtection', () => ({ directPushBlock: as
 
 const git = {
   status: vi.fn(), operationInProgress: vi.fn(), log: vi.fn(), remoteUrl: async () => 'https://user:secret@gitlab.corp/team/repo.git?token=hidden',
-  commitTarget: vi.fn(async () => ({ branch: 'feature', head: 'old', tree: 'tree', paths: [] })),
-  scanSensitive: vi.fn(async () => ({ findings: [], truncated: false })),
+  commitTarget: vi.fn(async () => ({ branch: 'feature', head: 'old', tree: 'tree', paths: [] as string[] })),
+  scanSensitive: vi.fn(async () => ({ findings: [] as { path: string; kind: string; line: number | null }[], truncated: false })),
   diffStagedAll: vi.fn(async () => 'diff'), diffUnstagedAll: vi.fn(async () => 'diff')
 }
 const commitChanges = vi.fn(async () => undefined)
@@ -59,12 +59,15 @@ it('keeps the PR default and raw AI draft independent of commit preferences', as
   expect(send.mock.calls[0][2][1].content).toContain(commitMessageLanguageInstruction('en'))
 })
 
-it.each(['M', '?'])('approves and executes the same locally rendered message for index %s', async (index) => {
-  const approved = index === 'M'
+it.each([
+  { label: 'staged', entry: { index: 'M', worktree: ' ', path: 'a.ts' }, autoStage: false },
+  { label: 'modified', entry: { index: ' ', worktree: 'M', path: 'a.ts' }, autoStage: true }
+])('approves and executes the same locally rendered message for $label files', async ({ entry, autoStage }) => {
+  const approved = !autoStage
   useAppSettingsStore.setState({ settings: { ...app, commitAndPush: approved } })
-  git.status.mockResolvedValue({ branch: 'feature', entries: [{ index, worktree: 'M', path: 'a.ts' }] })
+  git.status.mockResolvedValue({ branch: 'feature', entries: [entry] })
   const { preview, resolvedArgs } = await prepareToolCall(call)
-  expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', index === '?' ? 'all' : 'staged')
+  expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', autoStage ? 'all' : 'staged')
   const prompt = send.mock.calls[0][2][1].content
   expect(prompt).toContain('Japanese')
   expect(prompt).toContain('https://gitlab.corp/team/repo')
@@ -78,6 +81,35 @@ it.each(['M', '?'])('approves and executes the same locally rendered message for
   await executeToolCall({ ...call, arguments: resolvedArgs })
   expect(commitChanges).toHaveBeenCalledWith(resolvedArgs.summary, resolvedArgs.description, expect.objectContaining({ tree: 'tree' }), window.assistantApi, approved)
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('auto-stages tracked modifications but leaves new untracked files unstaged', async () => {
+  git.status.mockResolvedValue({
+    branch: 'feature',
+    entries: [
+      { index: ' ', worktree: 'M', path: 'a.ts' },
+      { index: '?', worktree: '?', path: 'new.ts' }
+    ]
+  })
+  git.commitTarget.mockResolvedValueOnce({ branch: 'feature', head: 'old', tree: 'tree', paths: ['a.ts'] })
+  // A secret in a new file is not committed, so it must not warn or block this commit.
+  git.scanSensitive.mockResolvedValueOnce({
+    findings: [{ path: 'new.ts', kind: 'envFile', line: null }],
+    truncated: true
+  })
+  const { preview, resolvedArgs } = await prepareToolCall(call)
+  expect(git.commitTarget).toHaveBeenCalledWith('C:/repo', ['a.ts'])
+  expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', 'all')
+  expect(resolvedArgs.paths).toBe('["a.ts"]')
+  expect(preview.fields.map((field) => field.value)).toContain('• a.ts')
+  expect(preview.warning ?? '').not.toMatch(/new\.ts|secret|private|partial/i)
+})
+
+it('does not commit when only new untracked files are pending', async () => {
+  git.status.mockResolvedValue({ branch: 'feature', entries: [{ index: '?', worktree: '?', path: 'new.ts' }] })
+  await expect(prepareToolCall(call)).rejects.toThrow(/untracked/i)
+  expect(git.commitTarget).toHaveBeenCalledWith('C:/repo', [])
+  expect(git.scanSensitive).not.toHaveBeenCalled()
 })
 
 it('审批字段完整保留超过二十个文件和 Markdown 特殊字符', async () => {

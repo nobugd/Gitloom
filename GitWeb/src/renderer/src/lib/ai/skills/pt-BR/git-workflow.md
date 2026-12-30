@@ -9,7 +9,7 @@ Use quando o usuário pedir commit, push, pull, criar ou trocar de branch, stash
 
 ## Commit
 - Chame `commit`. Ele escreve a mensagem sozinho — não escreva uma.
-- Nada no stage → `commit` coloca tudo no stage. Se as mudanças misturam trabalhos sem relação, avise e sugira fazer stage de um grupo por vez na aba Alterações. Senão, só faça o commit.
+- Nada no stage → `commit` coloca no stage só as modificações de arquivos rastreados; arquivos novos (untracked) ficam fora. Para incluir um arquivo novo, peça ao usuário para adicioná-lo ao stage na aba Alterações. Se as mudanças misturam trabalhos sem relação, avise e sugira fazer stage de um grupo por vez. Senão, só faça o commit.
 - O diff parece ter um segredo (`.env`, chave privada, token de API, senha) → não faça o commit. Cite o arquivo, nunca repita o valor, e pergunte ao usuário o que fazer.
 - Arquivos ainda em conflito → primeiro `resolve_conflict` em cada arquivo. Depois, `commit` se era um merge; `continue_operation` se era rebase, cherry-pick ou revert; nada se veio de um `stash_pop`.
 - "Author identity unknown" / "Please tell me who you are" → `get_git_identity`, depois `set_git_identity`. Pergunte "local ou global?" só se o usuário não disse.

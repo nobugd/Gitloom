@@ -183,6 +183,8 @@ interface RepoState {
   clearSelectedFile: () => void
   stagePaths: (paths: string[]) => Promise<void>
   unstagePaths: (paths: string[]) => Promise<void>
+  /** After the app writes a repo file: a tracked edit goes to the stage; a new file stays untracked. Returns whether it was staged. */
+  stageEditedFile: (repoPath: string, path: string) => Promise<boolean>
   /** Paths locked locally in this repository to prevent accidental staging or committing. */
   lockedFiles: string[]
   lockFiles: (paths: string[]) => Promise<void>
@@ -1005,6 +1007,22 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
+    }
+  },
+
+  stageEditedFile: async (repoPath, path) => {
+    if (get().currentRepoPath !== repoPath) return false
+    try {
+      const entry = (await window.api.git.status(repoPath)).entries.find((item) => item.path === path)
+      // Only an edit to a file Git already tracks is staged by default; a new
+      // (untracked) file waits for the user to stage it. Locked files never stage.
+      if (!entry || entry.index === '?' || get().lockedFiles.includes(path)) return false
+      await window.api.git.stage([path], repoPath)
+      await get().refreshStatus()
+      return true
+    } catch (err) {
+      set({ error: describeError(err) })
+      return false
     }
   },
 

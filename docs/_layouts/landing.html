@@ -1,13 +1,14 @@
 <!doctype html>
 {% assign t = site.data[page.lang] %}
 {% assign latest = site.repo | append: '/releases/latest' %}
+{% assign ver = site.time | date: '%s' %}
 <html lang="{{ page.lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ t.title | escape }}</title>
   <meta name="description" content="{{ t.description | escape }}">
-  <meta name="theme-color" content="#060910">
+  <meta name="theme-color" content="#07090e">
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   {% for l in site.languages %}
   <link rel="alternate" hreflang="{{ l.code }}" href="{{ l.path | absolute_url }}">
@@ -21,19 +22,32 @@
   <meta property="og:image" content="{{ '/assets/brand/og-' | absolute_url }}{{ page.lang }}.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="{{ '/assets/brand/icon.png' | relative_url }}">
-  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
-  <script src="{{ '/assets/site.js' | relative_url }}" defer></script>
+  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}?v={{ ver }}">
+  <script src="{{ '/assets/gitin-bloub.js' | relative_url }}?v={{ ver }}" defer></script>
+  <script src="{{ '/assets/site.js' | relative_url }}?v={{ ver }}" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">{{ t.skip }}</a>
 
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="gm-fur-filter" x="-22%" y="-22%" width="144%" height="144%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7.5" xChannelSelector="R" yChannelSelector="G" result="fuzzy"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="11" result="grain"/>
+      <feColorMatrix in="grain" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="softgrain">
+        <feFuncA type="linear" slope="0.24"/>
+      </feComponentTransfer>
+      <feComposite in="softgrain" in2="fuzzy" operator="in" result="clipped"/>
+      <feBlend in="fuzzy" in2="clipped" mode="soft-light"/>
+    </filter>
+  </defs>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
   <symbol id="unlock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0M12 15v2"/></symbol>
   <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 3v12m12-7c0 7-8 3-11 8"/></symbol>
-  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3 14.3 9.7 21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3Z"/></symbol>
   <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 5 3.2 8.2 7 9.5 3.8-1.3 7-4.5 7-9.5V6Z"/><path d="m9.2 12.2 2 2 3.8-4"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
@@ -43,7 +57,7 @@
 <header class="site-header" id="top">
   <div class="wrap header-inner">
     <a class="brand" href="#main">
-      <img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="118" height="23" alt="Gitloom">
+      <img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="116" height="22" alt="Gitloom">
     </a>
     <nav aria-label="Primary">
       <a href="#client" data-nav="client">{{ t.nav.workbench }}</a>
@@ -67,9 +81,8 @@
         </div>
       </details>
       <a class="github" href="{{ site.repo }}" target="_blank" rel="noreferrer">
-        <img src="{{ '/assets/github.svg' | relative_url }}" width="17" height="17" alt="">
+        <img src="{{ '/assets/github.svg' | relative_url }}" width="16" height="16" alt="">
         <span>GitHub</span>
-        <svg class="out" aria-hidden="true"><use href="#arrow"/></svg>
       </a>
       <a class="nav-cta" href="#install" id="nav-cta">{{ t.nav.download }}</a>
     </div>
@@ -78,9 +91,6 @@
 
 <main id="main">
   <section class="hero">
-    <canvas id="loom-canvas" class="loom-canvas" aria-hidden="true"></canvas>
-    <div class="hero-grid" aria-hidden="true"></div>
-
     <div class="pitch wrap">
       <a class="release" href="{{ site.repo }}/releases/tag/{{ site.release.tag }}" id="version" target="_blank" rel="noreferrer">
         <i aria-hidden="true"></i>
@@ -102,31 +112,28 @@
           <svg aria-hidden="true"><use href="#down"/></svg>
           <span>{{ t.download }}</span>
         </a>
-        <a class="button ghost" href="#demo">
+        <a class="button" href="#demo">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>
           <span>{{ t.try }}</span>
         </a>
       </div>
 
-      <ul class="trust-strip" aria-label="Highlights">
-        {% for item in t.trust %}
-        <li>{{ item }}</li>
-        {% endfor %}
-      </ul>
+      <p class="hero-meta">{{ t.meta_suffix }}</p>
     </div>
 
     <figure id="client" class="wrap showcase">
-      <div class="stage-3d" id="stage-3d">
-        <a class="screen-frame" href="{{ t.views[0].src | relative_url }}" title="{{ t.expand }}" id="screen-link">
-          <span class="screen-glare" aria-hidden="true"></span>
-          <img
-            src="{{ t.views[0].src | relative_url }}"
-            alt="{{ t.views[0].alt }}"
-            width="2400"
-            height="1500"
-            fetchpriority="high"
-            id="screen-img"
-          >
+      <div class="stage-3d">
+        <a class="screen-frame" href="{{ t.views[0].src | relative_url }}" title="{{ t.expand }}" id="screen-link" data-view="{{ t.views[0].id }}">
+          <div class="screen-viewport">
+            <img
+              src="{{ t.views[0].src | relative_url }}"
+              alt="{{ t.views[0].alt }}"
+              width="2400"
+              height="1500"
+              fetchpriority="high"
+              id="screen-img"
+            >
+          </div>
           <span class="zoom-pill" aria-hidden="true">
             <svg><use href="#expand"/></svg>
             <span>{{ t.expand }}</span>
@@ -160,7 +167,7 @@
     </div>
 
     <div class="bento-grid">
-      <article class="bento-card bento-wide">
+      <article class="bento-card bento-wide" data-reveal>
         <div class="bento-copy">
           <span class="bento-tag">{{ t.features.bento_workbench.tag }}</span>
           <h3>{{ t.features.bento_workbench.title }}</h3>
@@ -186,32 +193,32 @@
             </div>
           </div>
           <div class="mini-graph">
-            <svg viewBox="0 0 320 44" preserveAspectRatio="none">
+            <svg viewBox="0 0 320 42" preserveAspectRatio="none">
               <path class="mg-line mg-main" d="M 14 14 L 306 14"/>
-              <path class="mg-line mg-feat" d="M 78 14 C 102 14, 108 32, 134 32 L 222 32 C 246 32, 252 14, 276 14"/>
-              <circle class="mg-dot mg-dot-main" cx="42" cy="14" r="3.5"/>
-              <circle class="mg-dot mg-dot-main" cx="78" cy="14" r="3.5"/>
-              <circle class="mg-dot mg-dot-feat" cx="152" cy="32" r="3.5"/>
-              <circle class="mg-dot mg-dot-feat" cx="204" cy="32" r="3.5"/>
-              <circle class="mg-dot mg-dot-head" cx="276" cy="14" r="4.5"/>
+              <path class="mg-line mg-feat" d="M 78 14 C 102 14, 108 31, 134 31 L 222 31 C 246 31, 252 14, 276 14"/>
+              <circle class="mg-dot mg-dot-main" cx="42" cy="14" r="3.2"/>
+              <circle class="mg-dot mg-dot-main" cx="78" cy="14" r="3.2"/>
+              <circle class="mg-dot mg-dot-feat" cx="152" cy="31" r="3.2"/>
+              <circle class="mg-dot mg-dot-feat" cx="204" cy="31" r="3.2"/>
+              <circle class="mg-dot mg-dot-head" cx="276" cy="14" r="4"/>
             </svg>
           </div>
         </div>
       </article>
 
-      <article class="bento-card bento-compact">
+      <article class="bento-card bento-compact" data-reveal>
         <div class="bento-copy">
           <span class="bento-tag">{{ t.features.bento_lightweight.tag }}</span>
           <h3>{{ t.features.bento_lightweight.title }}</h3>
           <p>{{ t.features.bento_lightweight.body }}</p>
         </div>
-        <div class="size-compare" data-reveal>
+        <div class="size-compare" id="size-compare">
           <div class="size-row">
             <div class="size-meta">
               <span>{{ t.features.bento_lightweight.metric_gitloom }}</span>
-              <strong class="text-mint" id="bento-size">{{ site.release.size }}</strong>
+              <strong class="text-accent" id="bento-size">{{ site.release.size }}</strong>
             </div>
-            <div class="size-track"><div class="size-bar is-gitloom" style="--pct: 5%"></div></div>
+            <div class="size-track"><div class="size-bar is-gitloom" style="--pct: 6%"></div></div>
           </div>
           <div class="size-row">
             <div class="size-meta">
@@ -223,33 +230,23 @@
         </div>
       </article>
 
-      <article class="bento-card bento-compact">
+      <article class="bento-card bento-compact" data-reveal>
         <div class="bento-copy">
-          <span class="bento-tag">{{ t.features.bento_ai.tag }}</span>
-          <h3>{{ t.features.bento_ai.title }}</h3>
-          <p>{{ t.features.bento_ai.body }}</p>
+          <span class="bento-tag">{{ t.features.bento_local.tag }}</span>
+          <h3>{{ t.features.bento_local.title }}</h3>
+          <p>{{ t.features.bento_local.body }}</p>
         </div>
-        <div class="mini-approval" aria-hidden="true">
-          <div class="ma-head">
-            <span class="ma-orb"></span>
-            <div>
-              <strong>{{ t.features.bento_ai.approval_title }}</strong>
-              <small>{{ t.features.bento_ai.approval_meta }}</small>
-            </div>
+        <div class="stat-grid">
+          {% for st in t.features.bento_local.stats %}
+          <div class="stat-cell">
+            <strong>{{ st.val }}</strong>
+            <span>{{ st.label }}</span>
           </div>
-          <div class="ma-actions">
-            <span class="ma-btn is-ok"><svg><use href="#check"/></svg>{{ t.features.bento_ai.approval_ok }}</span>
-            <span class="ma-btn">{{ t.features.bento_ai.approval_cancel }}</span>
-          </div>
-          <div class="chip-row">
-            {% for p in t.features.bento_ai.providers %}
-            <span class="meta-chip">{{ p }}</span>
-            {% endfor %}
-          </div>
+          {% endfor %}
         </div>
       </article>
 
-      <article class="bento-card bento-wide">
+      <article class="bento-card bento-wide" data-reveal>
         <div class="bento-copy">
           <span class="bento-tag">{{ t.features.bento_safety.tag }}</span>
           <h3>{{ t.features.bento_safety.title }}</h3>
@@ -274,7 +271,7 @@
   </section>
 
   <section class="wrap split section-block gitin-section" id="gitin">
-    <div class="gitin-studio" id="gitin-studio">
+    <div class="gitin-studio" id="gitin-studio" data-reveal>
       <div class="gitin-stage" id="gitin-stage">
         <button
           type="button"
@@ -282,6 +279,7 @@
           id="gitin-mascot"
           data-look="pearl"
           data-action="idle"
+          data-material="flat"
           aria-label="{{ t.gitin.stage_hint }}"
           title="{{ t.gitin.stage_hint }}"
         >
@@ -292,22 +290,28 @@
             <span class="gm-shine"></span>
           </span>
 
-          <svg class="gm-bloub" viewBox="-60 -60 120 120" aria-hidden="true">
+          <canvas class="gm-bloub-canvas" id="gitin-bloub-canvas" aria-hidden="true"></canvas>
+
+          <svg class="gm-bloub-fallback" viewBox="-1.525 -1.525 3.05 3.05" aria-hidden="true">
             <defs>
               <radialGradient id="gm-sheen" cx="35%" cy="24%" r="74%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
-                <stop offset="50%" stop-color="#ffffff" stop-opacity="0"/>
-                <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
+                <stop offset="48%" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.2"/>
               </radialGradient>
+              <linearGradient id="gm-vinyl-gloss" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.46"/>
+                <stop offset="36%" stop-color="#ffffff" stop-opacity="0.12"/>
+                <stop offset="42%" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="68%" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="76%" stop-color="#ffffff" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.12"/>
+              </linearGradient>
             </defs>
-            <path class="gm-shape gm-shape-ghost" d="M 0,-46 C 28,-46 42,-26 42,6 L 42,35 C 42,43 34,46 28,39 C 23,33 17,33 12,39 C 6,46 -6,46 -12,39 C -17,33 -23,33 -28,39 C -34,46 -42,43 -42,35 L -42,6 C -42,-26 -28,-46 0,-46 Z"/>
-            <path class="gm-shape gm-shape-cloud" d="M -24,34 C -42,34 -50,20 -46,6 C -44,-3 -36,-9 -27,-11 C -27,-31 -12,-44 6,-42 C 21,-40 31,-28 32,-14 C 44,-11 51,2 47,16 C 44,28 34,34 22,34 Z"/>
-            <path class="gm-shape gm-shape-octopus" d="M 0,-46 C 26,-46 42,-28 42,-4 C 42,10 38,16 44,24 C 48,30 42,39 34,35 C 28,32 25,24 21,29 C 18,34 19,44 11,44 C 4,44 4,33 0,33 C -4,33 -4,44 -11,44 C -19,44 -18,34 -21,29 C -25,24 -28,32 -34,35 C -42,39 -48,30 -44,24 C -38,16 -42,10 -42,-4 C -42,-28 -26,-46 0,-46 Z"/>
-            <path class="gm-shape gm-shape-flower" d="M 0,-46 C 14,-46 21,-35 20,-24 C 31,-28 43,-21 44,-8 C 46,4 37,13 27,16 C 34,25 30,39 18,43 C 7,47 -2,40 -7,32 C -14,41 -27,44 -36,36 C -45,28 -44,15 -35,8 C -45,4 -49,-9 -42,-20 C -36,-31 -22,-31 -14,-24 C -15,-36 -10,-46 0,-46 Z"/>
-            <path class="gm-sheen-overlay gm-shape-ghost" fill="url(#gm-sheen)" d="M 0,-46 C 28,-46 42,-26 42,6 L 42,35 C 42,43 34,46 28,39 C 23,33 17,33 12,39 C 6,46 -6,46 -12,39 C -17,33 -23,33 -28,39 C -34,46 -42,43 -42,35 L -42,6 C -42,-26 -28,-46 0,-46 Z"/>
-            <path class="gm-sheen-overlay gm-shape-cloud" fill="url(#gm-sheen)" d="M -24,34 C -42,34 -50,20 -46,6 C -44,-3 -36,-9 -27,-11 C -27,-31 -12,-44 6,-42 C 21,-40 31,-28 32,-14 C 44,-11 51,2 47,16 C 44,28 34,34 22,34 Z"/>
-            <path class="gm-sheen-overlay gm-shape-octopus" fill="url(#gm-sheen)" d="M 0,-46 C 26,-46 42,-28 42,-4 C 42,10 38,16 44,24 C 48,30 42,39 34,35 C 28,32 25,24 21,29 C 18,34 19,44 11,44 C 4,44 4,33 0,33 C -4,33 -4,44 -11,44 C -19,44 -18,34 -21,29 C -25,24 -28,32 -34,35 C -42,39 -48,30 -44,24 C -38,16 -42,10 -42,-4 C -42,-28 -26,-46 0,-46 Z"/>
-            <path class="gm-sheen-overlay gm-shape-flower" fill="url(#gm-sheen)" d="M 0,-46 C 14,-46 21,-35 20,-24 C 31,-28 43,-21 44,-8 C 46,4 37,13 27,16 C 34,25 30,39 18,43 C 7,47 -2,40 -7,32 C -14,41 -27,44 -36,36 C -45,28 -44,15 -35,8 C -45,4 -49,-9 -42,-20 C -36,-31 -22,-31 -14,-24 C -15,-36 -10,-46 0,-46 Z"/>
+            <polygon class="gm-fallback-body" points=""/>
+            <polygon class="gm-fallback-sheen" points=""/>
+            <polygon class="gm-fallback-eye" points=""/>
+            <polygon class="gm-fallback-eye" points=""/>
           </svg>
 
           <span class="gm-eyes" aria-hidden="true">
@@ -328,43 +332,59 @@
           </span>
         </button>
 
-        <div class="gitin-status-pill" id="gitin-status" aria-live="polite">{{ t.gitin.statuses.idle }}</div>
+        <div class="gitin-status" id="gitin-status" aria-live="polite">{{ t.gitin.statuses.idle }}</div>
         <p class="gitin-stage-hint">{{ t.gitin.stage_hint }}</p>
       </div>
 
       <div class="gitin-controls">
-        <div class="gitin-control-group">
-          <span class="gitin-control-label">{{ t.gitin.looks_label }}</span>
+        <div class="gitin-row">
+          <span class="gitin-label">{{ t.gitin.looks_label }}</span>
           <div class="gitin-pills" role="group" aria-label="{{ t.gitin.looks_label }}">
             {% for item in t.gitin.looks %}
             <button
               type="button"
               class="gitin-pick"
               data-pick-look="{{ item.id }}"
-              aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+              aria-pressed="{% if item.id == 'pearl' %}true{% else %}false{% endif %}"
             >
-              <i class="gm-swatch is-{{ item.id }}" aria-hidden="true"></i>
+              <i class="gm-swatch is-{{ item.id }}" data-shape-swatch="{{ item.id }}" aria-hidden="true"></i>
               <span>{{ item.label }}</span>
             </button>
             {% endfor %}
           </div>
         </div>
 
-        <div class="gitin-control-group">
-          <span class="gitin-control-label">{{ t.gitin.actions_label }}</span>
+        <div class="gitin-row" id="gitin-material-row">
+          <span class="gitin-label">{{ t.gitin.materials_label }}</span>
+          <div class="gitin-pills" id="gitin-material-pills" role="group" aria-label="{{ t.gitin.materials_label }}" hidden>
+            {% for mat in t.gitin.materials %}
+            <button
+              type="button"
+              class="gitin-pick"
+              data-pick-material="{{ mat.id }}"
+              aria-pressed="{% if mat.id == 'flat' %}true{% else %}false{% endif %}"
+            >
+              <i class="gm-material-dot is-{{ mat.id }}" aria-hidden="true"></i>
+              <span>{{ mat.label }}</span>
+            </button>
+            {% endfor %}
+          </div>
+          <span class="gitin-material-note" id="gitin-material-note">{{ t.gitin.classic_material_note }}</span>
+        </div>
+
+        <div class="gitin-row">
+          <span class="gitin-label">{{ t.gitin.actions_label }}</span>
           <div class="gitin-pills" role="group" aria-label="{{ t.gitin.actions_label }}">
             {% for act in t.gitin.actions %}
             <button
               type="button"
-              class="gitin-pick is-action"
+              class="gitin-pick"
               data-pick-action="{{ act.id }}"
               aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
             >{{ act.label }}</button>
             {% endfor %}
           </div>
         </div>
-
-        <div class="gitin-extra">{{ t.gitin.extra_badge }}</div>
       </div>
 
       <script type="application/json" id="gitin-statuses-data">
@@ -374,17 +394,14 @@
           {% endfor %}
         }
       </script>
+      <script type="application/json" id="gitin-shapes-data">{{ site.data.gitin_shapes | jsonify }}</script>
     </div>
 
     <div class="copy">
       <div class="kicker"><svg aria-hidden="true"><use href="#spark"/></svg>{{ t.gitin.kicker }}</div>
       <h2>{{ t.gitin.title }}</h2>
       <p>{{ t.gitin.body }}</p>
-      <ul class="gitin-points">
-        {% for point in t.gitin.points %}
-        <li><svg aria-hidden="true"><use href="#check"/></svg><span>{{ point }}</span></li>
-        {% endfor %}
-      </ul>
+      <p class="copy-meta">{{ t.gitin.meta }}</p>
       <a class="inline" href="#client" id="see-ai">{{ t.gitin.show }} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
   </section>
@@ -398,15 +415,13 @@
       <a class="inline" href="#client" id="see-lock">{{ t.workflow.show }} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
 
-    <form class="demo" aria-label="{{ t.try }}" data-done="{{ t.workflow.done | escape }}">
-      <div class="demo-chrome">
-        <div class="demo-head">
-          <strong>{{ t.workflow.files }}</strong>
-          <div class="demo-pills">
-            <span class="demo-pill"><span id="demo-staged-count">1</span> {{ t.workflow.staged_label }}</span>
-            <span class="demo-pill is-lock"><span id="demo-locked-count">1</span> {{ t.workflow.locked_label }}</span>
-            <code class="demo-branch"><svg aria-hidden="true"><use href="#branch"/></svg>dev</code>
-          </div>
+    <form class="demo" aria-label="{{ t.try }}" data-done="{{ t.workflow.done | escape }}" data-reveal>
+      <div class="demo-head">
+        <strong>{{ t.workflow.files }}</strong>
+        <div class="demo-stats">
+          <span><b id="demo-staged-count">1</b> {{ t.workflow.staged_label }}</span>
+          <span class="is-lock"><b id="demo-locked-count">1</b> {{ t.workflow.locked_label }}</span>
+          <code class="demo-branch"><svg aria-hidden="true"><use href="#branch"/></svg>dev</code>
         </div>
       </div>
 
@@ -479,14 +494,13 @@
         <div class="kicker"><svg aria-hidden="true"><use href="#down"/></svg>{{ t.install.kicker }}</div>
         <h2>{{ t.install.title }}</h2>
         <p>{{ t.install.body }}</p>
-        <p class="install-note">{{ t.install.checksum }}</p>
         <div class="install-links">
           <a class="inline" href="{{ site.repo }}/blob/main/INSTALL.md" target="_blank" rel="noreferrer">{{ t.install.guide }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
           <a class="inline" href="{{ site.repo }}/releases" target="_blank" rel="noreferrer">{{ t.install.releases }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
       </div>
 
-      <div class="downloads" data-recommended="{{ t.install.recommended | escape }}">
+      <div class="downloads">
         {% for d in site.packages %}
         <a class="dl-card" href="{{ latest }}" data-asset="{{ d.suffix }}" data-os="{% if forloop.first %}windows{% else %}linux{% endif %}">
           <div class="dl-info">
@@ -532,7 +546,7 @@
 
 <footer class="site-footer">
   <div class="wrap footer-inner">
-    <a class="footer-brand" href="#top"><img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="106" height="20" alt="Gitloom"></a>
+    <a class="footer-brand" href="#top"><img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="104" height="20" alt="Gitloom"></a>
     <span class="footer-fork">{{ t.fork }} <a href="https://github.com/CariSoftwareBR/OpenGitDesktop" target="_blank" rel="noreferrer">OpenGitDesktop</a></span>
     <div class="footer-links">
       <a href="{{ site.repo }}/blob/main/{{ t.readme }}" target="_blank" rel="noreferrer">{{ t.docs }}</a>

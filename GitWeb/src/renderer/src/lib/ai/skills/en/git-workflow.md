@@ -9,7 +9,7 @@ Use when the user asks to commit, push, pull, create or switch a branch, stash, 
 
 ## Commit
 - Call `commit`. It writes the message itself — do not write one.
-- Nothing staged → `commit` stages everything. If the changes mix unrelated work, say so and suggest staging one group at a time in the Changes tab. Otherwise, just commit.
+- Nothing staged → `commit` stages tracked modifications automatically; new (untracked) files stay unstaged. To include a new file, ask the user to stage it in the Changes tab. If the changes mix unrelated work, say so and suggest staging one group at a time. Otherwise, just commit.
 - The diff looks like a secret (`.env`, private key, API token, password) → do not commit. Name the file, never repeat the value, and ask the user what to do.
 - Files still in conflict → `resolve_conflict` for each file first. Then `commit` if it was a merge; `continue_operation` for a rebase, cherry-pick or revert; nothing if it came from `stash_pop`.
 - "Author identity unknown" / "Please tell me who you are" → `get_git_identity`, then `set_git_identity`. Ask "local or global?" only if the user did not say.

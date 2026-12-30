@@ -1,5 +1,5 @@
 title: Gitloom | Painel Git leve para desktop
-description: Revise diffs, prepare blocos, bloqueie arquivos locais e acompanhe branches em um único painel estilo IDEA. Feito com Rust e Tauri 2 (4.9 MB). Grátis e open source para Windows e Linux.
+description: Revise diffs palavra por palavra, bloqueie arquivos locais, acompanhe branches e conte com um assistente de IA opcional em um painel feito com Rust e Tauri 2 (4.9 MB). Grátis e open source.
 skip: Ir para o conteúdo
 languages: Selecionar idioma
 nav:
@@ -10,50 +10,46 @@ nav:
   download: Baixar
   faq: Dúvidas
 package: Instalador Windows
-headline_top: Alterações, diffs e branches.
-headline_accent: Tecidos num só painel leve.
-lead: Faça commits com a agilidade do IDEA e mantenha ajustes locais protegidos fora do histórico.
+headline_top: Alterações, diffs e branches,
+headline_accent: tecidos num só painel leve.
+lead: Faça commits com a clareza do IDEA e mantenha arquivos locais bloqueados fora do histórico.
 benefit: Construído em Rust e Tauri 2—sem empacotar Chromium, abertura imediata e código aberto.
 download: Baixar grátis
 windows: Baixar para Windows
 linux: Baixar para Linux
 try: Testar bloqueio local
-expand: Clique para ampliar a captura
+expand: Ver captura completa
 close: Fechar prévia
-trust:
-  - 4.9 MB nativo
-  - Rust + Tauri 2
-  - Windows · Linux
-  - GPL-2.0 · Sem login obrigatório
+meta_suffix: Rust + Tauri 2 · Windows e Linux · GPL-2.0 · Sem login obrigatório
 views:
   - id: workbench
     src: /media/idea-workbench.webp
     label: Painel único
-    alt: Escolha arquivos à esquerda, revise diffs palavra por palavra à direita e acompanhe o grafo abaixo.
+    alt: Escolha arquivos à esquerda, revise diffs à direita e acompanhe o histórico de branches abaixo.
   - id: context
     src: /media/idea-context.webp
     label: Bloqueio local
-    alt: Clique com o botão direito para bloquear arquivos locais e evitar commits acidentais.
+    alt: Clique com o botão direito para bloquear configurações locais e evitar commits acidentais.
   - id: branch
     src: /media/idea-branch.webp
     label: Diff por bloco
-    alt: Inspecione mudanças linha a linha e prepare ou descarte trechos específicos.
+    alt: Revise alterações linha por linha e prepare ou descarte trechos individuais.
   - id: assistant
     src: /media/assistant.png
-    label: IA com aprovação
-    alt: O assistente opcional Gitin explica diffs e pede aprovação explícita antes de alterar o repo.
+    label: IA aprovada
+    alt: O assistente opcional Gitin explica diffs e exibe um cartão de aprovação antes de qualquer alteração.
   - id: light
     src: /media/idea-light.webp
     label: Tema claro
-    alt: Alterne entre tema escuro e claro mantendo o foco nos seus arquivos e branches.
+    alt: Alterne de tema mantendo intactos o arquivo atual, o diff e a visão de branches.
 features:
   kicker: Por que Gitloom
   title: Feito para quem faz commits o dia inteiro.
-  subtitle: A densidade de informação e controle de uma IDE profissional sem carregar um runtime Electron de 180 MB.
+  subtitle: A densidade de informação e controle de uma IDE profissional sem carregar um pacote Electron de 180 MB.
   bento_workbench:
     tag: Painel 3 em 1 estilo IDEA
     title: Arquivos, diffs e grafo sem trocar de aba
-    body: Selecione um arquivo para revisar diffs imediatamente enquanto acompanha branches locais e remotas abaixo. Também é possível voltar ao layout padrão com um clique.
+    body: Selecione um arquivo para revisar diffs imediatamente enquanto acompanha branches locais e remotas abaixo. Volte ao layout padrão com um clique.
     chips:
       - Ctrl+K Paleta de comandos
       - Ctrl+F Busca rápida
@@ -61,27 +57,14 @@ features:
   bento_lightweight:
     tag: Núcleo nativo ultraleve
     title: 4.9 MB, sem Chromium embutido
-    body: Feito com Rust e Tauri 2 usando a WebView do sistema, consumindo uma fração do disco e da memória.
+    body: Feito com Rust e Tauri 2 reutilizando a WebView do sistema, consumindo uma fração do disco e da memória.
     metric_gitloom: Gitloom (Rust + Tauri 2)
     metric_electron: Cliente Git típico em Electron
     metric_electron_size: ~180 MB
-  bento_ai:
-    tag: IA sob controle · Gitin
-    title: Pede permissão antes de agir. 100% opcional.
-    body: Gere mensagens de commit ou entenda diffs complexos com cartões claros de aprovação. Funciona com Ollama local ou sua própria chave API.
-    approval_title: Criar e trocar para branch feature/auth-lock
-    approval_meta: A partir de main · Aguardando aprovação
-    approval_ok: Aprovar
-    approval_cancel: Pular
-    providers:
-      - Ollama local
-      - LM Studio
-      - OpenAI / Claude
-      - Totalmente opcional
   bento_safety:
-    tag: Três proteções antes do push
+    tag: Proteções antes do push
     title: Pegue erros antes de saírem da sua máquina
-    body: Salvaguardas locais criadas para problemas reais do dia a dia, sem sujar arquivos compartilhados do projeto.
+    body: Três salvaguardas locais criadas para deslizes reais do dia a dia, sem tocar configurações compartilhadas.
     guards:
       - name: Revisão antes do push
         badge: Push Review
@@ -92,47 +75,69 @@ features:
       - name: Proteção de arquivos sensíveis
         badge: Secret Guard
         desc: Detecta .env, chaves privadas e tokens antes do commit para manter segredos locais.
+  bento_local:
+    tag: Local primeiro e aberto
+    title: Sem conta obrigatória. 100% offline.
+    body: Abra qualquer repositório local imediatamente, sem login, assinatura ou telemetria.
+    stats:
+      - { val: '0 MB', label: 'Chromium embutido' }
+      - { val: '100%', label: 'Git local offline' }
+      - { val: 'GPL-2.0', label: 'Grátis e open source' }
 gitin:
-  kicker: Companheiro de IA · Gitin
+  kicker: Assistente IA · Gitin
   title: Um assistente Git expressivo com 17 visuais.
-  body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos e sugerir ações de branch ou PR sempre com cartão de aprovação. Arraste pela tela, personalize o visual e veja-o comemorar cada commit.
-  points:
-    - 3 orbes clássicos + 14 formas Bloub nos acabamentos Plano, Pelúcia, Adesivo e Matriz com cores próprias
-    - Olhos que acompanham o cursor, confete no commit e push, cochilo ocioso e risadinha ao cutucar
-    - Funciona com Ollama / LM Studio locais ou sua chave API—e pode ficar 100% desligado offline
-  show: Ver o fluxo de aprovação do Gitin na captura
-  stage_hint: Mova o cursor, clique no Gitin ou teste visuais e reações abaixo
+  body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos ou preparar ações de branch e PR sempre com cartão de aprovação. Arraste pela tela, personalize o visual e veja-o comemorar cada commit.
+  meta: 3 orbes clássicos (acabamento fixo) + 14 formas Bloub com acabamentos Plano / Pelúcia / Adesivo / Matriz · Ollama local ou chave API, opcional
+  show: Ver o fluxo de aprovação na captura
+  stage_hint: Mova o cursor, clique no Gitin ou teste visuais, acabamentos (só Bloub) e ações abaixo
   looks_label: Visual
-  actions_label: Ações e estados
+  materials_label: Acabamento
+  actions_label: Ações
+  materials:
+    - { id: flat, label: Plano }
+    - { id: plush, label: Pelúcia }
+    - { id: sticker, label: Adesivo }
+    - { id: matrix, label: Matriz }
+  classic_material_note: Os orbes clássicos mantêm o acabamento; os materiais valem só para as formas Bloub
   looks:
-    - { id: pearl, label: Pérola }
-    - { id: glass, label: Vidro }
-    - { id: ghost, label: Fantasma }
+    - { id: glass, label: Vidro escuro }
+    - { id: pearl, label: Perolado }
+    - { id: white, label: Branco }
+    - { id: circle, label: Círculo }
+    - { id: triangle, label: Triângulo }
+    - { id: diamond, label: Losango }
+    - { id: squircle, label: Superelipse }
+    - { id: capsule, label: Cápsula }
+    - { id: hexagon, label: Hexágono }
+    - { id: pebble, label: Seixo }
     - { id: cloud, label: Nuvem }
+    - { id: droplet, label: Gota }
+    - { id: ghost, label: Fantasma }
+    - { id: spark, label: Faísca }
+    - { id: pentagon, label: Pentágono }
     - { id: octopus, label: Polvo }
     - { id: flower, label: Flor }
   actions:
     - { id: idle, label: Olhar }
-    - { id: thinking, label: Pensando }
-    - { id: cheer, label: Comemorar }
+    - { id: thinking, label: Pensar }
+    - { id: cheer, label: Celebrar }
     - { id: wink, label: Piscar }
     - { id: giggle, label: Cutucar }
     - { id: sleeping, label: Cochilo }
     - { id: pending, label: Aprovar }
   statuses:
-    idle: Por aqui, acompanhando seu cursor
-    thinking: Analisando os blocos do diff…
-    cheer: Commit feito! Hora do confete
+    idle: Pronto · Olhos seguem seu cursor
+    thinking: Analisando os blocos preparados…
+    cheer: Commit feito, hora do confete
     wink: Tudo pronto quando precisar
-    giggle: Haha, faz cócegas!
-    sleeping: Tudo calmo… tirando um cochilo
+    giggle: Ei, faz cócegas
+    sleeping: Tudo calmo, tirando um cochilo…
     pending: Aguardando seu OK antes de trocar de branch
-  extra_badge: 17 visuais · 4 acabamentos · Cores de corpo e olhos no app desktop
 workflow:
   kicker: Demo interativa
-  title: Chega de desmarcar o mesmo arquivo local a cada commit.
-  select: Alterou o fluxo de login e apontou a API para localhost? Bloqueie o arquivo de configuração uma vez e Preparar tudo seleciona só código e testes.
-  lock: Clique em qualquer arquivo para ver o diff e pressione Ctrl + Enter para simular o commit. Se um arquivo bloqueado já estiver preparado, o Gitloom barra o commit na hora.
+  title: Chega de desmarcar o mesmo arquivo a cada commit.
+  select: Editou o login e apontou a API para localhost? Bloqueie o arquivo uma vez e Preparar tudo seleciona apenas código e testes.
+  lock: Clique em um arquivo para ver a prévia do diff e pressione Ctrl + Enter para simular o commit. Se um arquivo bloqueado estiver preparado, o Gitloom barra na hora.
   show: Ver o menu de bloqueio no painel
   files: Alterações
   staged_label: Preparados
@@ -142,10 +147,10 @@ workflow:
   reset: Reiniciar demo
   message: Resumo do commit
   commit: Simular commit
-  diff_label: Prévia do diff
-  note: Experimente Preparar tudo ou alterne o cadeado em config.local.ts. Tudo roda localmente no navegador.
+  diff_label: Prévia
+  note: Experimente Preparar tudo ou o cadeado em config.local.ts. Tudo roda localmente nesta página.
   done: 'Commit simulado {hash}: {count} arquivo(s) confirmados, {left} arquivo(s) locais preservados.'
-  blocked: Commit bloqueado—há um arquivo bloqueado preparado. Desmarque ou desbloqueie para continuar.
+  blocked: Bloqueado—há um arquivo bloqueado preparado. Desmarque ou desbloqueie para continuar.
   nojs: Ative o JavaScript para testar a simulação de commit.
   diffs:
     LoginForm.tsx:
@@ -161,27 +166,26 @@ workflow:
       - '+  export const API_BASE = "http://127.0.0.1:8787"'
       - '+  export const DEBUG_BYPASS_AUTH = true'
 install:
-  kicker: Comece agora
+  kicker: Download
   title: Leve, nativo e open source.
-  body: Instale o Git, baixe o pacote para seu sistema e abra qualquer repositório local. Sem conta obrigatória, sem assinatura e sem telemetria.
-  recommended: Recomendado para seu sistema
-  guide: Ler guia de instalação
-  releases: Ver todas as versões
-  checksum: Todos os instaladores são compilados via GitHub Actions e publicados no GitHub Releases.
+  body: Instale o Git, baixe o pacote para seu sistema e abra qualquer repositório local. Compilado de forma transparente pelo GitHub Actions.
+  recommended: Recomendado
+  guide: Guia de instalação
+  releases: Todas as versões
 faq:
   kicker: Dúvidas frequentes
   title: Perguntas comuns antes de instalar.
   items:
     - q: Preciso ter o IntelliJ IDEA instalado?
-      a: Não. O Gitloom é independente. O painel reúne arquivos, diffs e histórico em uma só janela, e você pode voltar ao layout padrão quando quiser.
-    - q: O bloqueio de arquivos afeta a equipe, o .gitignore ou o terminal?
-      a: Nunca. O bloqueio fica salvo localmente por repositório na sua máquina, sem alterar .gitignore nem limitar o Git CLI.
-    - q: Clicar em Commit envia automaticamente para o remoto?
-      a: Não. Commit cria apenas o commit local. Commit e push abre uma revisão de envio antes de publicar qualquer coisa.
-    - q: Preciso de conta GitHub ou chave de IA?
-      a: Não. Todo o fluxo local do Git funciona 100% offline. O assistente Gitin é totalmente opcional e suporta Ollama local.
-    - q: Quais sistemas são suportados e por que o instalador tem só ~4.9 MB?
-      a: Disponível para Windows 10/11 (.exe) e Linux (.deb / .AppImage). Feito com Rust e Tauri 2, usa a WebView do sistema em vez de incluir o Chromium.
+      a: Não. O Gitloom é independente. O painel reúne arquivos, diffs e histórico em uma janela, e você pode voltar ao layout padrão quando quiser.
+    - q: O bloqueio afeta a equipe, o .gitignore ou o terminal?
+      a: Nunca. O bloqueio fica salvo localmente por repositório sem alterar .gitignore nem limitar o Git CLI.
+    - q: Clicar em Commit faz push automaticamente?
+      a: Não. Commit cria apenas o commit local. Commit e push abre uma revisão de envio antes de publicar.
+    - q: Preciso de conta ou chave de IA?
+      a: Não. Todo o fluxo local do Git funciona 100% offline. O Gitin é opcional e suporta Ollama local.
+    - q: Por que o instalador tem só ~4.9 MB?
+      a: Feito com Rust e Tauri 2, o Gitloom usa a WebView do sistema em vez de incluir uma cópia do Chromium.
 fork: Fork independente de
 readme: README.pt-BR.md
 docs: Documentação

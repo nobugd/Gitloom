@@ -875,10 +875,11 @@ export const useAiStore = create<AiState>((set, get) => ({
         return
       }
       await window.api.fs.writeRepoFile(repoPath, pending.path, pending.newContent)
+      const staged = await useRepoStore.getState().stageEditedFile(repoPath, pending.path)
       set({ pendingFix: null, isBusy: false })
       await useRepoStore.getState().refreshStatus()
       useRepoStore.getState().setView('changes')
-      await useRepoStore.getState().selectFile(pending.path, false)
+      await useRepoStore.getState().selectFile(pending.path, staged)
     } catch (error) {
       set({
         pendingFix: { ...pending, status: 'ready' },

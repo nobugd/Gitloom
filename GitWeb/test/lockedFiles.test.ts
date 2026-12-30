@@ -93,6 +93,23 @@ describe('local file commit locking', () => {
     expect(useRepoStore.getState().error).toContain('config.local.json')
   })
 
+  it('stages app-edited tracked files by default and leaves new files unstaged', async () => {
+    statusApi.mockResolvedValue(
+      makeStatus([
+        { path: 'src/app.ts', index: ' ', worktree: 'M' },
+        { path: 'new.ts', index: '?', worktree: '?' }
+      ])
+    )
+    expect(await useRepoStore.getState().stageEditedFile(REPO, 'src/app.ts')).toBe(true)
+    expect(stage).toHaveBeenCalledWith(['src/app.ts'], REPO)
+    stage.mockClear()
+    expect(await useRepoStore.getState().stageEditedFile(REPO, 'new.ts')).toBe(false)
+    expect(stage).not.toHaveBeenCalled()
+    useRepoStore.setState({ lockedFiles: ['src/app.ts'] })
+    expect(await useRepoStore.getState().stageEditedFile(REPO, 'src/app.ts')).toBe(false)
+    expect(stage).not.toHaveBeenCalled()
+  })
+
   it('removes paths cleanly on unlock', () => {
     useRepoStore.setState({ lockedFiles: ['config.local.json', 'src/app.ts'] })
     useRepoStore.getState().unlockFiles(['config.local.json'])

@@ -1,10 +1,19 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { AnimatePresence, m } from 'motion/react'
+import { CornerDownRight, ListChecks, MessageSquare, MessageSquarePlus, Pin, PinOff, SlidersHorizontal, Smile, Trash2 } from 'lucide-react'
 import { countPendingGates, useAiStore, type ChatUiMessage } from '../store/aiStore'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
+import { openSettings } from '../lib/openAiSettings'
 import { circleRevealFrames, SHEET_CLOSE_EASE, SHEET_EXPO, SHEET_SPRING } from '../lib/sheetReveal'
 import { clampOrb, dropOrb, loadOrbPosition, ORB_HOME, saveOrbPosition, type Box, type OrbPosition } from '../lib/orbPosition'
 import { GitinFace, useGitinLife, useGitinMood, useGitinStatus } from './Gitin'
+
+const MENU_ITEM =
+  'flex w-full items-center gap-2 rounded-sm px-2.5 py-[7px] text-left text-body text-primary-text transition-colors duration-75 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
+const MENU_ITEM_DANGER =
+  'flex w-full items-center gap-2 rounded-sm px-2.5 py-[7px] text-left text-body text-danger-red transition-colors duration-75 hover:bg-danger-red-soft focus-visible:bg-danger-red-soft focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
 
 /** How far the pointer must move before a press becomes a drag (and stops being a click). */
 const DRAG_START = 4
@@ -59,13 +68,21 @@ interface Props {
  */
 export default function AssistantEdge({ open, width, label, children }: Props): JSX.Element {
   const t = useT().common
+  const menuText = t.gitin.menu
   const panelOpen = useAiStore((s) => s.panelOpen)
   const setPanelOpen = useAiStore((s) => s.setPanelOpen)
+  const floating = useAiStore((s) => s.floating)
+  const setFloating = useAiStore((s) => s.setFloating)
+  const clearChat = useAiStore((s) => s.clearChat)
+  const hasMessages = useAiStore((s) => s.messages.length > 0)
   const isBusy = useAiStore((s) => s.isBusy)
   const pending = useAiStore((s) => countPendingGates(s.messages))
   const lastReply = useAiStore((s) => lastReplyId(s.messages))
   // null: its own corner, as the stylesheet places it.
   const [position, setPosition] = useState<OrbPosition | null>(loadOrbPosition)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 })
+  const menuRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState(false)
   // Let go: it glides to where it was dropped. Otherwise (a window resize) it follows at once.
   const [gliding, setGliding] = useState(false)
@@ -98,13 +115,72 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
   // Closing folds the sheet back into the orb before it goes; pinning just swaps it for the docked panel.
   if (shownOpen !== open) {
     setShownOpen(open)
-    if (open) setClosing(false)
-    else if (!panelOpen && !prefersReducedMotion()) setClosing(true)
+    if (open) {
+      setClosing(false)
+      setMenu(null)
+    } else if (!panelOpen && !prefersReducedMotion()) setClosing(true)
   }
   // A reply counts as read once the chat has been open with it.
   if (panelOpen && seenReply !== lastReply) setSeenReply(lastReply)
   const mood = useGitinMood(!panelOpen && !isBusy && lastReply !== null && lastReply !== seenReply)
   const status = useGitinStatus(mood)
+
+  useLayoutEffect(() => {
+    if (!menu) return
+    const el = menuRef.current
+    if (!el) {
+      setMenuPos({ left: menu.x, top: menu.y })
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    const left = menu.x + rect.width > window.innerWidth - 8 ? menu.x - rect.width : menu.x
+    const top = menu.y + rect.height > window.innerHeight - 8 ? menu.y - rect.height : menu.y
+    setMenuPos({
+      left: Math.max(8, Math.min(left, window.innerWidth - rect.width - 8)),
+      top: Math.max(8, Math.min(top, window.innerHeight - rect.height - 8))
+    })
+  }, [menu])
+
+  useEffect(() => {
+    if (!menu) return
+    function onPointerDown(event: globalThis.PointerEvent): void {
+      if (menuRef.current?.contains(event.target as Node)) return
+      setMenu(null)
+    }
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setMenu(null)
+      orbRef.current?.focus({ preventScroll: true })
+    }
+    function onBlur(): void {
+      setMenu(null)
+    }
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [menu])
+
+  function onContextMenu(e: MouseEvent<HTMLButtonElement>): void {
+    e.preventDefault()
+    e.stopPropagation()
+    setMenu({ x: e.clientX, y: e.clientY })
+  }
+
+  function resetOrbHome(): void {
+    setMenu(null)
+    const orb = orbRef.current
+    if (orb) place(orb, null)
+    if (position) glide(true)
+    setPosition(null)
+    saveOrbPosition(null)
+  }
 
   // A smaller window (or a wider pinned chat) must not leave it outside the work area, from the first frame on.
   useLayoutEffect(() => {
@@ -227,12 +303,16 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
         inert={panelOpen || closing || undefined}
         style={(position ? { '--orb-right': `${position.right}px`, '--orb-bottom': `${position.bottom}px` } : {}) as CSSProperties}
         aria-label={`${t.gitin.name}: ${status} · ${t.openAiChat}`}
-        onPointerDown={onPointerDown}
+        onPointerDown={(e) => {
+          if (menu) setMenu(null)
+          onPointerDown(e)
+        }}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => onPointerEnd(e, true)}
         onPointerCancel={(e) => onPointerEnd(e, false)}
         // After a release the drag is already over; without one (the capture taken away), it is undone.
         onLostPointerCapture={(e) => onPointerEnd(e, false)}
+        onContextMenu={onContextMenu}
         onClick={() => {
           if (swallowClick.current) swallowClick.current = false
           else setPanelOpen(true)
@@ -248,6 +328,134 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
         )}
         {pending > 0 && <span className="edge-count">{pending}</span>}
       </button>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {menu && !panelOpen && (
+              <m.div
+                ref={menuRef}
+                role="menu"
+                aria-label={t.gitin.name}
+                initial={prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
+                animate={prefersReducedMotion() ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+                exit={prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 2 }}
+                transition={{ duration: 0.12, ease: 'easeOut' }}
+                style={{ left: menuPos.left, top: menuPos.top }}
+                className="fixed z-[80] min-w-[196px] rounded-md border border-default-border bg-obsidian-panel p-1 shadow-floating"
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setMenu(null)
+                    setPanelOpen(true)
+                  }}
+                >
+                  <MessageSquare size={14} className="shrink-0 text-command-blue" aria-hidden />
+                  <span>{menuText.openChat}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  disabled={pending > 0}
+                  onClick={() => {
+                    setMenu(null)
+                    clearChat()
+                    setPanelOpen(true)
+                  }}
+                >
+                  <MessageSquarePlus size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  <span>{menuText.newChat}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setMenu(null)
+                    setFloating(!floating)
+                    setPanelOpen(true)
+                  }}
+                >
+                  {floating ? (
+                    <Pin size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  ) : (
+                    <PinOff size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  )}
+                  <span>{floating ? menuText.dockChat : menuText.floatChat}</span>
+                </button>
+
+                <hr className="my-1 h-px border-0 bg-default-border" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setMenu(null)
+                    openSettings('gitin')
+                  }}
+                >
+                  <Smile size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  <span>{menuText.customizeLook}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setMenu(null)
+                    openSettings('ai')
+                  }}
+                >
+                  <SlidersHorizontal size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  <span>{menuText.aiSettings}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setMenu(null)
+                    openSettings('aiRules')
+                  }}
+                >
+                  <ListChecks size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                  <span>{menuText.aiRules}</span>
+                </button>
+
+                {(position !== null || hasMessages) && <hr className="my-1 h-px border-0 bg-default-border" />}
+
+                {position !== null && (
+                  <button type="button" role="menuitem" className={MENU_ITEM} onClick={resetOrbHome}>
+                    <CornerDownRight size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                    <span>{menuText.resetPosition}</span>
+                  </button>
+                )}
+                {hasMessages && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={MENU_ITEM_DANGER}
+                    disabled={pending > 0}
+                    onClick={() => {
+                      setMenu(null)
+                      clearChat()
+                    }}
+                  >
+                    <Trash2 size={14} className="shrink-0" aria-hidden />
+                    <span>{menuText.clearChat}</span>
+                  </button>
+                )}
+              </m.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
 
       {(open || closing) && (
         <aside ref={sheetRef} className="assistant-sheet" style={{ width }} aria-label={label}>

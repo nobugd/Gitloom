@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { countPendingGates, useAiStore } from '../store/aiStore'
 import { useRepoStore } from '../store/repoStore'
@@ -7,7 +7,7 @@ import { DEFAULT_APP_SETTINGS, type GitinLook } from '../../../shared/settings'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
 import { gitinReaction, type GitinReaction } from '../lib/gitinReactions'
-import BloubFace, { bloubShape } from './BloubFace'
+import BloubFace, { bloubPalette, bloubShape, useBloubTheme } from './BloubFace'
 
 /**
  * Gitin (said "guitin") is the assistant's face: a dark glass orb with two lit
@@ -215,13 +215,19 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
   const body = useAppSettingsStore((s) => s.settings?.gitinBodyColor ?? null)
   const tone = color === undefined ? savedColor : color
   const shape = bloubShape(look ?? savedLook)
+  const currentBloubTheme = useBloubTheme()
+  const bloubBody = shape ? bloubPalette(shape, theme ?? currentBloubTheme, body).base : null
+  const isBloubRef = useRef(Boolean(shape))
+  const quirkSeq = useRef(0)
+  const [bloubQuirk, setBloubQuirk] = useState<{ id: number; name: Quirk } | null>(null)
   const waking = useGitin((s) => live && s.waking)
   const cheering = useGitin((s) => live && s.cheering)
   // Read by the gesture timers, which outlive renders.
   const moodRef = useRef(mood)
   useEffect(() => {
     moodRef.current = mood
-  }, [mood])
+    isBloubRef.current = Boolean(shape)
+  }, [mood, shape])
 
   // Gestures and reactions. They queue: each one plays to its end and the face
   // rests a moment before the next, so nothing is ever cut off mid-way.
@@ -244,6 +250,7 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
       // The CSS reads how long the gesture lasts from here: one source for its timing.
       face.style.setProperty('--quirk-ms', `${QUIRKS[quirk]}ms`)
       face.dataset.quirk = quirk
+      if (isBloubRef.current) setBloubQuirk({ id: ++quirkSeq.current, name: quirk })
       quirkTimer = window.setTimeout(() => {
         delete face.dataset.quirk
         quirkTimer = window.setTimeout(() => {
@@ -398,7 +405,8 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
           // About one screen pixel of soft edge, at any size (.gitin::before).
           '--feather': `${(1.1 * BASE_SIZE) / size}px`,
           ...(tone && { '--gitin-color': tone }),
-          ...(body && { '--gitin-body': body })
+          ...(body && { '--gitin-body': body }),
+          ...(bloubBody && { '--bloub-body': bloubBody })
         } as CSSProperties
       }
       aria-hidden
@@ -410,6 +418,10 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
           mood={mood}
           happy={happy || cheering || waking}
           size={size}
+          baseSize={BASE_SIZE}
+          gaze={gaze}
+          live={live}
+          quirk={bloubQuirk}
           preview={look !== undefined}
           theme={theme}
           body={body}

@@ -26,7 +26,7 @@ pub const GITIN_LOOKS: [&str; 17] = [
 pub const GITIN_MATERIALS: [&str; 4] = ["flat", "plush", "sticker", "matrix"];
 pub const MAX_CLONE_BASE_FOLDERS: usize = 10;
 pub const MAX_PROTECTED_BRANCHES: usize = 30;
-pub const DEFAULT_COMMIT_MAX_LENGTH: i64 = 100;
+pub const DEFAULT_COMMIT_MAX_LENGTH: i64 = 300;
 pub const MIN_COMMIT_MAX_LENGTH: i64 = 50;
 pub const MAX_COMMIT_MAX_LENGTH: i64 = 2000;
 

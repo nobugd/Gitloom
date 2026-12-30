@@ -29,6 +29,17 @@ const ptBR = {
       pending: (n: number) => (n === 1 ? 'Esperando seu OK' : `${n} OKs pendentes`),
       error: 'Algo deu errado'
     },
+    menu: {
+      openChat: 'Abrir conversa',
+      newChat: 'Nova conversa',
+      dockChat: 'Fixar na barra lateral',
+      floatChat: 'Abrir como painel flutuante',
+      customizeLook: 'Personalizar aparência',
+      aiSettings: 'Configurações de IA',
+      aiRules: 'Regras e ações de IA',
+      resetPosition: 'Voltar para o canto',
+      clearChat: 'Limpar conversa'
+    }
   }
 }
 
@@ -62,6 +73,17 @@ const en: M = {
       pending: (n) => (n === 1 ? 'Waiting for your OK' : `${n} OKs pending`),
       error: 'Something went wrong'
     },
+    menu: {
+      openChat: 'Open chat',
+      newChat: 'New chat',
+      dockChat: 'Open docked sidebar',
+      floatChat: 'Open as floating panel',
+      customizeLook: 'Customize appearance',
+      aiSettings: 'AI assistant settings',
+      aiRules: 'AI rules & log',
+      resetPosition: 'Return to corner',
+      clearChat: 'Clear conversation'
+    }
   }
 }
 
@@ -93,6 +115,17 @@ const es: M = {
       pending: (n) => (n === 1 ? 'Esperando tu OK' : `${n} OK pendientes`),
       error: 'Algo salió mal'
     },
+    menu: {
+      openChat: 'Abrir chat',
+      newChat: 'Nueva conversación',
+      dockChat: 'Abrir acoplado al lateral',
+      floatChat: 'Abrir como panel flotante',
+      customizeLook: 'Personalizar apariencia',
+      aiSettings: 'Ajustes de IA',
+      aiRules: 'Reglas y acciones de IA',
+      resetPosition: 'Volver a la esquina',
+      clearChat: 'Limpiar conversación'
+    }
   }
 }
 
@@ -121,6 +154,17 @@ const zhCN: M = {
       idea: '有答案了！',
       pending: (n) => (n === 1 ? '等你批准' : `有 ${n} 项操作等你批准`),
       error: '出了点问题'
+    },
+    menu: {
+      openChat: '打开对话',
+      newChat: '新建对话',
+      dockChat: '在侧边栏固定打开',
+      floatChat: '以悬浮窗打开',
+      customizeLook: '外观与形象设置',
+      aiSettings: 'AI 助手设置',
+      aiRules: 'AI 操作规则',
+      resetPosition: '归位到右下角',
+      clearChat: '清空当前对话'
     }
   }
 }

@@ -2387,12 +2387,79 @@
     mask: radial-gradient(closest-side, #000 calc(100% - var(--feather, 1px)), transparent 100%);
     pointer-events: none;
   }
-  /* 保留 Gitin 的动作和状态提示，隐藏会遮住不规则轮廓的圆形底板。 */
+  /* 保留 Gitin 的动作和状态提示；隐藏会遮住不规则轮廓的圆形底板，改用柔和的轮廓光晕与投影。 */
   .gitin[data-bloub] {
+    --bloub-glow: var(--gitin-color, var(--bloub-body, var(--tone)));
     box-shadow: none;
   }
+  .gitin[data-bloub]:is([data-mood='idea'], [data-mood='pending'], [data-mood='error']) {
+    --bloub-glow: var(--tone);
+  }
   .gitin[data-bloub]::before {
-    content: none;
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 46%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 18%), transparent) 48%,
+      transparent 74%
+    );
+    box-shadow: none;
+    mask: none;
+    pointer-events: none;
+    transition: opacity 400ms ease-out;
+  }
+  .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 7px 12px rgb(0 0 0 / 0.42))
+      drop-shadow(0 0 12px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 44%), transparent));
+    transition: filter 400ms ease-out;
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .gitin[data-bloub]::before,
+  .is-light .gitin[data-bloub]::before {
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 24%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 8%), transparent) 46%,
+      transparent 72%
+    );
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .gitin[data-bloub] .bloub-layer,
+  .is-light .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 6px 11px rgb(15 23 42 / 0.24))
+      drop-shadow(0 0 10px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 24%), transparent));
+  }
+  .is-dark .gitin[data-bloub]::before {
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 46%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 18%), transparent) 48%,
+      transparent 74%
+    );
+  }
+  .is-dark .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 7px 12px rgb(0 0 0 / 0.42))
+      drop-shadow(0 0 12px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 44%), transparent));
+  }
+  /* Bloub 造型已由引擎原生播放这些动作，避免与外层 CSS 抖动叠加。 */
+  .gitin[data-bloub]:is(
+      [data-quirk='wink'],
+      [data-quirk='curious'],
+      [data-quirk='scan'],
+      [data-quirk='hop'],
+      [data-quirk='stretch'],
+      [data-quirk='surprise'],
+      [data-quirk='nod'],
+      [data-quirk='pleased'],
+      [data-quirk='giggle'],
+      [data-quirk='pout'],
+      [data-quirk='sorry']
+    ) {
+    animation: none;
   }
   /* Pearl and white: a white gel body, lit from above by a wide reflection, with
      Gitin's colour glowing up from inside and a darker rim to round it off. */
@@ -4902,6 +4969,79 @@
     place-items: center;
     height: 78px;
   }
+  .bloub-look-tile {
+    padding: 8px 8px 9px;
+    gap: 4px;
+  }
+  .bloub-look-stage {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 54px;
+    border-radius: calc(var(--radius-md) - 3px);
+    background: color-mix(in oklab, var(--color-primary-text) 3.5%, var(--color-coal-raised));
+    border: 1px solid color-mix(in oklab, var(--color-default-border) 70%, transparent);
+  }
+  .bloub-look-tile .gitin[data-bloub]::before {
+    inset: -8px;
+    opacity: 0.7;
+  }
+  .bloub-look-tile .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 3px 6px rgb(0 0 0 / 0.24))
+      drop-shadow(0 0 8px color-mix(in oklab, var(--bloub-glow) 28%, transparent));
+  }
+  .bloub-look-tile .choice-check {
+    width: 16px;
+    height: 16px;
+  }
+  .bloub-material-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-default-border);
+    background: var(--color-obsidian-panel);
+  }
+  .bloub-material-track {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: calc(var(--radius-md) - 2px);
+    background: var(--color-coal-raised);
+    border: 1px solid color-mix(in oklab, var(--color-default-border) 75%, transparent);
+  }
+  .bloub-material-option {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: calc(var(--radius-sm) + 1px);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-secondary-text);
+    transition:
+      background-color 150ms var(--ease-out-expo),
+      color 150ms var(--ease-out-expo),
+      box-shadow 150ms var(--ease-out-expo);
+  }
+  .bloub-material-option:hover {
+    color: var(--color-primary-text);
+  }
+  .bloub-material-option[aria-checked='true'] {
+    color: var(--color-primary-text);
+    background: var(--color-obsidian-panel);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.14),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-primary-text) 10%, transparent);
+  }
+  .bloub-material-option:focus-visible {
+    outline: 2px solid var(--color-command-blue);
+    outline-offset: 1px;
+  }
   .gitin-swatch {
     position: relative;
     display: grid;
@@ -6476,4 +6616,254 @@
 }
 .cmdk-item:active {
   transform: scale(0.992);
+}
+
+/* Radial theme transition: drive clip-path atomically in CSS so Frame 0 never
+   flashes unclipped, and freeze descendant CSS color transitions during the
+   snapshot so every surface switches in lockstep with the circular edge. */
+@keyframes theme-circle-expand {
+  from {
+    clip-path: circle(0px at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+  to {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+}
+@keyframes theme-circle-shrink {
+  from {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+  to {
+    clip-path: circle(0px at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+}
+:root[data-theme-transition^='radial'] *,
+:root[data-theme-transition^='radial'] *::before,
+:root[data-theme-transition^='radial'] *::after {
+  transition: none !important;
+}
+:root[data-theme-transition^='radial']::view-transition-group(root) {
+  animation: none;
+}
+:root[data-theme-transition^='radial']::view-transition-old(root),
+:root[data-theme-transition^='radial']::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+:root[data-theme-transition='radial-expand']::view-transition-old(root) {
+  z-index: 1;
+  animation: none;
+}
+:root[data-theme-transition='radial-expand']::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-circle-expand 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+:root[data-theme-transition='radial-shrink']::view-transition-new(root) {
+  z-index: 1;
+  animation: none;
+}
+:root[data-theme-transition='radial-shrink']::view-transition-old(root) {
+  z-index: 9999;
+  animation: theme-circle-shrink 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Unified floating Ctrl+F search capsule (DiffViewer + App-level PageFindHost) */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: min(332px, calc(100% - 24px));
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--color-primary-text) 11%, var(--color-default-border));
+  background: color-mix(in oklab, var(--color-obsidian-panel) 90%, transparent);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  box-shadow:
+    0 10px 28px -10px rgb(0 0 0 / 0.55),
+    0 2px 6px -1px rgb(0 0 0 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.find-bar:focus-within {
+  border-color: color-mix(in oklab, var(--color-command-blue) 52%, var(--color-default-border));
+  box-shadow:
+    0 12px 30px -10px rgb(0 0 0 / 0.58),
+    0 0 0 2.5px var(--color-command-blue-soft),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.find-bar[data-no-matches] {
+  border-color: color-mix(in oklab, var(--color-danger-red) 55%, var(--color-default-border));
+}
+.find-bar[data-no-matches]:focus-within {
+  box-shadow:
+    0 12px 30px -10px rgb(0 0 0 / 0.58),
+    0 0 0 2.5px color-mix(in oklab, var(--color-danger-red) 18%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+:is([data-theme='light'], [data-theme='light-hc']) .find-bar {
+  background: color-mix(in oklab, var(--color-obsidian-panel) 94%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary-text) 12%, var(--color-default-border));
+  box-shadow:
+    0 10px 26px -10px rgb(15 23 42 / 0.18),
+    0 2px 6px -1px rgb(15 23 42 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.find-bar-input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 12.5px;
+  color: var(--color-primary-text);
+}
+.find-bar-input::placeholder {
+  color: var(--color-tertiary-text);
+}
+.find-bar-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  color: var(--color-tertiary-text);
+  background: color-mix(in oklab, var(--color-primary-text) 8%, transparent);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-clear:hover {
+  color: var(--color-primary-text);
+  background: color-mix(in oklab, var(--color-primary-text) 16%, transparent);
+}
+.find-bar-clear:active {
+  transform: scale(0.92);
+}
+.find-bar-count {
+  flex-shrink: 0;
+  padding: 0 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-tertiary-text);
+  white-space: nowrap;
+}
+.find-bar-count.is-empty {
+  color: var(--color-danger-red);
+}
+.find-bar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-tertiary-text);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-toggle:hover {
+  color: var(--color-primary-text);
+  background: var(--color-hover-overlay);
+}
+.find-bar-toggle[aria-pressed='true'] {
+  color: var(--color-command-blue);
+  background: var(--color-command-blue-soft);
+}
+.find-bar-toggle:active {
+  transform: scale(0.94);
+}
+.find-bar-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  background: var(--color-default-border);
+}
+.find-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--color-secondary-text);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-btn:hover:not(:disabled) {
+  color: var(--color-primary-text);
+  background: var(--color-hover-overlay);
+}
+.find-bar-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.find-bar-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.find-bar-btn:focus-visible,
+.find-bar-toggle:focus-visible,
+.find-bar-clear:focus-visible {
+  outline: 1.5px solid var(--color-command-blue);
+  outline-offset: 1px;
+}
+
+.diff-find-trigger {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, var(--color-default-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--color-tertiary-text);
+  opacity: 0.55;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 120ms ease;
+}
+.diff-find-trigger:hover,
+.diff-find-trigger:focus-visible {
+  opacity: 1;
+  color: var(--color-primary-text);
+  background: var(--color-obsidian-panel);
+  border-color: color-mix(in oklab, var(--color-primary-text) 16%, var(--color-default-border));
+}
+.diff-find-trigger:active {
+  transform: scale(0.94);
+}
+
+/* Native CSS Custom Highlight API markers for zero-DOM-mutation Ctrl+F matches */
+::highlight(app-find) {
+  background-color: color-mix(in oklab, var(--color-warning-amber) 30%, transparent);
+  color: inherit;
+}
+::highlight(app-find-active) {
+  background-color: color-mix(in oklab, var(--color-warning-amber) 72%, transparent);
+  color: #111318;
 }

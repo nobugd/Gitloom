@@ -5,6 +5,7 @@ import { useLocale, useT } from '../../lib/i18n'
 import { hostingMessages } from '../../lib/projectHostingMessages'
 import { resolveHosting, safeCommitUrl, safeProjectUrl, safeToolUrl } from '../../lib/projectHosting'
 import { destination, saveProjectPreferences, serviceModules, useProjectHosting, type OptionalModule, type Project, type ProjectPreferences } from '../../store/projectHostingStore'
+import Combobox from '../Combobox'
 
 export default function ProjectHostingSettings(): JSX.Element | null {
   const project = useProjectHosting()
@@ -57,13 +58,22 @@ function ProjectForm({ project, path }: { project: Project; path: string }): JSX
             )}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5">
-              {t.platform}
-              <select className={field} value={draft.provider} onChange={(e) => update({ provider: e.target.value as ProjectPreferences['provider'] })}>
-                <option value="auto">{t.auto} · {detected === 'github' ? 'GitHub' : detected === 'gitlab' ? 'GitLab' : 'Git'}</option>
-                <option value="gitlab">GitLab</option><option value="github">GitHub / Enterprise</option><option value="git">{t.git}</option>
-              </select>
-            </label>
+            <div className="flex flex-col gap-1.5">
+              <span>{t.platform}</span>
+              <Combobox
+                searchable={false}
+                ariaLabel={t.platform}
+                value={draft.provider}
+                onChange={(next) => update({ provider: next as ProjectPreferences['provider'] })}
+                triggerClassName="h-[34px] text-caption"
+                options={[
+                  { value: 'auto', label: `${t.auto} · ${detected === 'github' ? 'GitHub' : detected === 'gitlab' ? 'GitLab' : 'Git'}` },
+                  { value: 'gitlab', label: 'GitLab' },
+                  { value: 'github', label: 'GitHub / Enterprise' },
+                  { value: 'git', label: t.git }
+                ]}
+              />
+            </div>
             <label className="flex flex-col gap-1.5">
               {t.project}
               <input className={field} value={draft.webUrl} placeholder={project.originWebUrl ?? 'https://git.example.org/team/repo'} onChange={(e) => update({ webUrl: e.target.value.trim() })} />
@@ -96,13 +106,17 @@ function ProjectForm({ project, path }: { project: Project; path: string }): JSX
           </details>
         </div>
         <div className="settings-row flex flex-col gap-2.5">
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="font-medium text-primary-text">{t.ai}</span>
-            <select className={field} value={draft.commitAi} onChange={(e) => update({ commitAi: e.target.value as ProjectPreferences['commitAi'] })}>
-              <option value="">{t.inherit}</option>
-              {apiProviderOptions(messages.aiSettings).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
+            <Combobox
+              searchable={false}
+              ariaLabel={t.ai}
+              value={draft.commitAi}
+              onChange={(next) => update({ commitAi: next as ProjectPreferences['commitAi'] })}
+              triggerClassName="h-[34px] text-caption"
+              options={[{ value: '', label: t.inherit }, ...apiProviderOptions(messages.aiSettings)]}
+            />
+          </div>
           <p className="text-tertiary-text">{t.hint}</p>
           <div className="mt-1 flex items-center justify-end gap-3">
             {invalid || status === 'failed' ? (

@@ -95,6 +95,8 @@ pub fn run() {
                 .title("Gitloom")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(960.0, 600.0)
+                .decorations(false)
+                .shadow(true)
                 .disable_drag_drop_handler()
                 .on_navigation(move |url| {
                     if is_app_url(url) {

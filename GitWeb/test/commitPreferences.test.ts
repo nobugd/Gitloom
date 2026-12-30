@@ -62,7 +62,7 @@ describe('commit preferences', () => {
     expect(html).toContain(`disabled="">${t.save}</button>`)
     expect(html).toContain(`value="${DEFAULT_APP_SETTINGS.commitMaxLength}"`)
     expect(html).toContain('{{summary}}\n\n{{description}}')
-    expect(DEFAULT_APP_SETTINGS).toMatchObject({ commitLanguage: '', commitTemplate: '', commitMaxLength: 100 })
+    expect(DEFAULT_APP_SETTINGS).toMatchObject({ commitLanguage: '', commitTemplate: '', commitMaxLength: 300 })
   })
 
   it('rejects out-of-range commit length limits', () => {

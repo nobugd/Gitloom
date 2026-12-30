@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, ChevronUp, FileDiff, Plus, Search, X } from 'lucide-react'
+import { FileDiff, Plus, Search } from 'lucide-react'
 import { annotateDiff, type AnnotatedDiffLine } from '../../../shared/patch'
 import { useT } from '../lib/i18n'
 import { isOverlayActive } from '../lib/useFocusTrap'
 import { computePairedWordDiffs, findDiffMatches, type DiffMatch, type WordSegment } from '../lib/wordDiff'
 import EmptyState from './EmptyState'
+import FloatingFindBar from './FloatingFindBar'
 
 interface DiffViewerProps {
   diffText: string
@@ -255,6 +256,7 @@ function DiffViewer({
   const viewer = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState<string | null>(null)
+  const [caseSensitive, setCaseSensitive] = useState(false)
   const [current, setCurrent] = useState(0)
   const messages = useT()
   const t = messages.ui
@@ -276,7 +278,7 @@ function DiffViewer({
   const hunkRows = hunkMode !== 'none' && rows.some((row) => row.kind === 'hunk' && row.hunkIndex != null)
   const words = useMemo(() => raw ? undefined : computePairedWordDiffs(rows), [raw, rows])
   const { matches, byRow } = useMemo(() => {
-    const matches = findDiffMatches(rows, query ?? '')
+    const matches = findDiffMatches(rows, query ?? '', caseSensitive)
     const byRow = new Map<number, DiffMatch[]>()
     for (const hit of matches) {
       const group = byRow.get(hit.rowIndex)
@@ -284,7 +286,7 @@ function DiffViewer({
       else byRow.set(hit.rowIndex, [hit])
     }
     return { matches, byRow }
-  }, [rows, query])
+  }, [rows, query, caseSensitive])
   const active = matches[current]
   const virtual = rows.length > VIRTUALIZE_THRESHOLD
 
@@ -332,8 +334,8 @@ function DiffViewer({
       e.preventDefault()
       openSearch()
     }
-    window.addEventListener('keydown', onFind)
-    return () => window.removeEventListener('keydown', onFind)
+    window.addEventListener('keydown', onFind, true)
+    return () => window.removeEventListener('keydown', onFind, true)
   }, [openSearch])
 
   useEffect(() => {
@@ -398,35 +400,38 @@ function DiffViewer({
 
   return (
     <div ref={viewer} role="group" data-diff-viewer tabIndex={-1} className="relative flex h-full min-h-0 flex-col outline-none">
-      {query === null ? (
-        <button type="button" className="btn-ghost absolute left-0 top-0 z-10 size-5 px-0 text-tertiary-text hover:text-primary-text"
-          title={t.findInDiff} aria-label={t.findInDiff} onClick={openSearch}>
+      {!searching && (
+        <button
+          type="button"
+          className="diff-find-trigger"
+          title={`${t.findInDiff} (Ctrl+F)`}
+          aria-label={t.findInDiff}
+          onClick={openSearch}
+        >
           <Search size={13} aria-hidden />
         </button>
-      ) : (
-        <div role="search" className="flex shrink-0 items-center gap-1 border-b border-default-border bg-obsidian-panel px-2 py-1 text-caption text-secondary-text">
-          <Search size={14} aria-hidden />
-          <input ref={input} value={query} placeholder={t.findInDiff} aria-label={t.findInDiff}
-            className="min-w-0 flex-1 bg-transparent px-1 text-primary-text"
-            onChange={(e) => { setQuery(e.target.value); setCurrent(0) }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
-              e.preventDefault()
-              e.stopPropagation()
-              jump(e.shiftKey ? -1 : 1)
-            }} />
-          <span aria-live="polite" className="tabular-nums">{active ? current + 1 : 0} / {matches.length}</span>
-          <button type="button" className="btn-ghost size-6 px-0" disabled={!active} title={t.prevMatch} aria-label={t.prevMatch} onClick={() => jump(-1)}>
-            <ChevronUp size={14} aria-hidden />
-          </button>
-          <button type="button" className="btn-ghost size-6 px-0" disabled={!active} title={t.nextMatch} aria-label={t.nextMatch} onClick={() => jump(1)}>
-            <ChevronDown size={14} aria-hidden />
-          </button>
-          <button type="button" className="btn-ghost size-6 px-0" title={t.closeSearch} aria-label={t.closeSearch} onClick={closeSearch}>
-            <X size={14} aria-hidden />
-          </button>
-        </div>
       )}
+      <FloatingFindBar
+        open={searching}
+        query={query ?? ''}
+        onQueryChange={(value) => {
+          setQuery(value)
+          setCurrent(0)
+        }}
+        caseSensitive={caseSensitive}
+        onToggleCaseSensitive={() => {
+          setCaseSensitive((v) => !v)
+          setCurrent(0)
+        }}
+        activeIndex={active ? current : 0}
+        matchCount={matches.length}
+        placeholder={t.findInDiff}
+        onPrev={() => jump(-1)}
+        onNext={() => jump(1)}
+        onClose={closeSearch}
+        inputRef={input}
+        className="absolute top-2.5 right-3.5 z-20"
+      />
       {virtual
         ? <VirtualizedDiff rows={rows} active={active} renderRow={renderRow} className={containerClass} />
         : <div className={containerClass}>{rows.map(renderRow)}</div>}

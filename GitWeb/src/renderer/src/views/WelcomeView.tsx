@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { LaneMark } from '../components/RepoLane'
 import { GitinFace } from '../components/Gitin'
+import Combobox from '../components/Combobox'
 import GithubAccountSection from '../components/settings/GithubAccountSection'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { AiChoiceTile, GitinLookPicker, LanguagePicker, ThemePicker } from '../components/settings/ChoicePickers'
@@ -352,18 +353,13 @@ export default function WelcomeView(): JSX.Element {
                 void testKey()
               }}
             >
-              <select
-                aria-label={t.providerAria}
+              <Combobox
+                searchable={false}
+                ariaLabel={t.providerAria}
                 value={keyProvider}
-                onChange={(e) => setKeyProvider(e.target.value as AiProvider)}
-                className="field"
-              >
-                {keyProviders.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => setKeyProvider(next as AiProvider)}
+                options={keyProviders}
+              />
               <input
                 type="password"
                 aria-label={t.keyAria}

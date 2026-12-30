@@ -31,7 +31,7 @@ import { useRepoStore, type ViewName } from '../store/repoStore'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { openSettings, type SettingsTab } from '../lib/openAiSettings'
-import { resolveTheme } from '../lib/theme'
+import { resolveTheme, switchThemeWithTransition } from '../lib/theme'
 import { useT } from '../lib/i18n'
 
 const MOD_KEY = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -181,7 +181,13 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                   )}
                   <Command.Item
                     value={`${t.toggleTheme} theme dark light appearance`}
-                    onSelect={() => run(() => void updateSettings({ colorScheme: isDark ? 'light' : 'dark' }))}
+                    onSelect={() =>
+                      run(() => {
+                        const next = isDark ? 'light' : 'dark'
+                        const trigger = document.querySelector<HTMLElement>('[data-theme-trigger]')
+                        switchThemeWithTransition(next, trigger, () => void updateSettings({ colorScheme: next }))
+                      })
+                    }
                     className="cmdk-item"
                   >
                     {isDark ? (

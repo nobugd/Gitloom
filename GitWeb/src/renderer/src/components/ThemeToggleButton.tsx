@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { m } from 'motion/react'
 import { useAppSettingsStore } from '../store/appSettingsStore'
-import { resolveTheme } from '../lib/theme'
+import { resolveTheme, switchThemeWithTransition } from '../lib/theme'
 import { useT } from '../lib/i18n'
 
 /**
@@ -23,7 +23,11 @@ export default function ThemeToggleButton({
   return (
     <button
       type="button"
-      onClick={() => void updateSettings({ colorScheme: isDark ? 'light' : 'dark' })}
+      data-theme-trigger="true"
+      onClick={(e) => {
+        const next = isDark ? 'light' : 'dark'
+        switchThemeWithTransition(next, e.currentTarget, () => void updateSettings({ colorScheme: next }))
+      }}
       title={title}
       aria-label={title}
       aria-pressed={isDark}

@@ -1,9 +1,13 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import type { ColorSchemePreference } from '../../../shared/settings'
+import { prefersReducedMotion } from './disintegrate'
 
 export type ResolvedTheme = 'dark' | 'light' | 'dark-hc' | 'light-hc'
+
+let themeTransitionSeq = 0
 
 export function resolveTheme(preference: ColorSchemePreference): ResolvedTheme {
   const prefersDark =
@@ -13,8 +17,16 @@ export function resolveTheme(preference: ColorSchemePreference): ResolvedTheme {
   return prefersHc ? 'light-hc' : 'light'
 }
 
+function syncWindowTheme(theme: ResolvedTheme): void {
+  if (!isTauri()) return
+  const scheme = theme.startsWith('light') ? 'light' : 'dark'
+  void getCurrentWindow().setTheme(scheme).catch((error) => {
+    console.warn('Failed to sync window theme', error)
+  })
+}
+
 /** Dark is the CSS `@theme` baseline — omit `data-theme` for that variant. */
-export function applyTheme(theme: ResolvedTheme): void {
+export function applyTheme(theme: ResolvedTheme, options?: { syncWindow?: boolean }): void {
   const root = document.documentElement
   if (theme === 'dark') {
     delete root.dataset.theme
@@ -23,11 +35,82 @@ export function applyTheme(theme: ResolvedTheme): void {
   }
   const scheme = theme.startsWith('light') ? 'light' : 'dark'
   root.style.colorScheme = scheme
-  if (isTauri()) {
-    void getCurrentWindow().setTheme(scheme).catch((error) => {
-      console.warn('Failed to sync window theme', error)
-    })
+  const transitioning = Boolean(root.dataset.themeTransition)
+  if ((options?.syncWindow ?? true) && !transitioning) {
+    syncWindowTheme(theme)
   }
+}
+
+function clearTransitionVars(root: HTMLElement): void {
+  delete root.dataset.themeTransition
+  if (typeof root.style.removeProperty === 'function') {
+    root.style.removeProperty('--theme-tx')
+    root.style.removeProperty('--theme-ty')
+    root.style.removeProperty('--theme-r')
+  }
+}
+
+/**
+ * Switches the app theme with an atomic CSS-driven directional circular View Transition:
+ * - Dark → Light (`radial-shrink`): old dark layer stays on top and collapses R → 0 into `origin`.
+ * - Light → Dark (`radial-expand`): new dark layer expands 0 → R outward from `origin`.
+ *
+ * Driving the clip-path purely via CSS `@keyframes` + CSS variables set before `startViewTransition`
+ * prevents the 1-frame unclipped flash on Light → Dark, while freezing descendant CSS transitions
+ * and deferring native WebView2 `setTheme` until `transition.finished` prevents mid-wipe flicker.
+ */
+export function switchThemeWithTransition(
+  preference: ColorSchemePreference,
+  origin: HTMLElement | null,
+  onPersist: () => void
+): void {
+  const nextTheme = resolveTheme(preference)
+  const root = document.documentElement
+  const currentTheme = (root.dataset.theme as ResolvedTheme | undefined) ?? 'dark'
+  const startViewTransition = (
+    document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> }
+    }
+  ).startViewTransition
+
+  if (currentTheme === nextTheme || prefersReducedMotion() || typeof startViewTransition !== 'function') {
+    applyTheme(nextTheme)
+    onPersist()
+    return
+  }
+
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const rect = origin?.getBoundingClientRect()
+  const hasOrigin = Boolean(rect && (rect.width > 0 || rect.height > 0))
+  const cx = hasOrigin && rect ? rect.left + rect.width / 2 : vw / 2
+  const cy = hasOrigin && rect ? rect.top + rect.height / 2 : vh / 2
+  const endR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy))
+  const shrink = !currentTheme.startsWith('light') && nextTheme.startsWith('light')
+
+  const seq = ++themeTransitionSeq
+  if (typeof root.style.setProperty === 'function') {
+    root.style.setProperty('--theme-tx', `${cx}px`)
+    root.style.setProperty('--theme-ty', `${cy}px`)
+    root.style.setProperty('--theme-r', `${endR}px`)
+  }
+  root.dataset.themeTransition = shrink ? 'radial-shrink' : 'radial-expand'
+
+  const transition = startViewTransition.call(document, () => {
+    // Commit both CSS variables and React state synchronously before the browser snapshots the new view.
+    applyTheme(nextTheme, { syncWindow: false })
+    flushSync(() => {
+      onPersist()
+    })
+  })
+
+  void transition.finished
+    .catch(() => undefined)
+    .finally(() => {
+      if (seq !== themeTransitionSeq) return
+      clearTransitionVars(root)
+      syncWindowTheme(nextTheme)
+    })
 }
 
 /**

@@ -218,3 +218,7 @@ export function pushTargetBranch(status: Pick<RepoStatus, 'branch' | 'upstream'>
   return status.upstream.startsWith('origin/') ? status.upstream.slice('origin/'.length) : null
 }
 
+export function isValidTagName(name: string): boolean {
+  return /^[\w][\w.\-/]*$/.test(name) && !name.includes('..') && !name.endsWith('.') && !name.endsWith('/')
+}
+

@@ -91,14 +91,19 @@ export function computePairedWordDiffs(lines: AnnotatedDiffLine[]): Map<number, 
   return result
 }
 
-export function findDiffMatches(rows: { kind: string; text?: string }[], query: string): DiffMatch[] {
+export function buildLiteralSearchRegex(query: string, caseSensitive = false): RegExp {
+  // 转义后按字面量匹配，直接使用原文偏移，避免 Unicode 大小写转换改变字符串长度。
+  return new RegExp(query.replace(/[.*+?^$()|[\]\\]/g, '\\$&'), caseSensitive ? 'gu' : 'giu')
+}
+
+export function findDiffMatches(rows: { kind: string; text?: string }[], query: string, caseSensitive = false): DiffMatch[] {
   const matches: DiffMatch[] = []
   if (!query) return matches
-  // 转义后按字面量匹配，直接使用原文偏移，避免 Unicode 大小写转换改变字符串长度。
-  const pattern = new RegExp(query.replace(/[.*+?^$()|[\]\\]/g, '\\$&'), 'giu')
+  const pattern = buildLiteralSearchRegex(query, caseSensitive)
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     const text = rows[rowIndex].text
     if (!text) continue
+    pattern.lastIndex = 0
     let match
     while ((match = pattern.exec(text))) {
       matches.push({ rowIndex, start: match.index, end: pattern.lastIndex })

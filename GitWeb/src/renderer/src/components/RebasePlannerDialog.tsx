@@ -6,6 +6,7 @@ import { validateRebasePlan } from '../../../shared/gitParsing'
 import { useRepoStore } from '../store/repoStore'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useT } from '../lib/i18n'
+import Combobox from './Combobox'
 import { RebasePlanPicture } from './ToolVisualCard'
 
 const ACTIONS: RebaseAction[] = ['pick', 'reword', 'squash', 'fixup', 'drop']
@@ -251,19 +252,16 @@ function RebasePlannerDialog(): JSX.Element | null {
                             <span className="font-mono">{row.shortHash}</span> · {t.actionHint[row.action]}
                           </span>
                         </span>
-                        <select
+                        <Combobox
+                          searchable={false}
                           value={row.action}
-                          onChange={(e) => update(index, { action: e.target.value as RebaseAction })}
+                          onChange={(next) => update(index, { action: next as RebaseAction })}
                           disabled={applying}
-                          aria-label={`${row.summary}`}
-                          className="field h-8 w-[11.5rem] shrink-0 py-0 text-caption"
-                        >
-                          {ACTIONS.map((action) => (
-                            <option key={action} value={action}>
-                              {t.actionLabel[action]}
-                            </option>
-                          ))}
-                        </select>
+                          ariaLabel={row.summary}
+                          className="w-[11.5rem] shrink-0"
+                          triggerClassName="h-8 text-caption"
+                          options={ACTIONS.map((action) => ({ value: action, label: t.actionLabel[action] }))}
+                        />
                       </div>
                       {(row.action === 'reword' || row.action === 'squash') && (
                         <div className="px-3 pb-2 pl-[52px]">

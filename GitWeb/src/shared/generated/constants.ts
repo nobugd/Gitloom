@@ -7,7 +7,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "commitAndPush": false,
   "commitTemplate": "",
   "commitLanguage": "",
-  "commitMaxLength": 100,
+  "commitMaxLength": 300,
   "coAuthorProject": false,
   "sensitiveCheck": true,
   "sensitiveCheckMode": "block",
@@ -57,7 +57,7 @@ export const MAX_CLONE_BASE_FOLDERS = 10
 
 export const MAX_PROTECTED_BRANCHES = 30
 
-export const DEFAULT_COMMIT_MAX_LENGTH = 100
+export const DEFAULT_COMMIT_MAX_LENGTH = 300
 
 export const MIN_COMMIT_MAX_LENGTH = 50
 

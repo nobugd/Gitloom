@@ -1,83 +1,52 @@
-title: "Gitloom: o cliente Git que trabalha com você"
-description: "Um cliente Git de verdade com um assistente de IA que executa ações reais no repo, só depois que você aprova. Grátis e de código aberto, para Windows (principal) e Linux."
-skip: "Ir para o conteúdo"
-languages: "Idioma"
-nav: { client: "Cliente Git", assistant: "Assistente", install: "Instalar" }
-hero:
-  title: "O cliente Git que trabalha com você, não no seu lugar."
-  lead: "Um cliente Git de verdade com um assistente de IA que executa ações reais no repo, só depois que você aprova."
-  download: "Baixar"
-  windows: "Baixar para Windows"
-  linux: "Baixar para Linux"
-  github: "Ver no GitHub"
-  note: "Grátis e de código aberto. Windows (principal) e Linux."
-demo:
-  label: "Demonstração interativa da etapa de aprovação"
-  hint: "Experimente. Nada roda sem o seu OK."
-  ask: "Crie uma branch, faça o commit e abra o PR"
-  question: "Posso seguir com isso? Dá uma olhada e me diz."
-  approve: "Pode seguir"
-  refuse: "Agora não"
-  steps:
-    - { title: "Criar branch “feature/login”", key: "A partir de", value: "(HEAD atual)" }
-    - { title: "Commit “feat: sign-in”", key: "Arquivos", value: "3 no stage" }
-    - { title: "Abrir pull request", key: "Destino", value: "feature/login → main" }
-  done: { title: "Pull request aberto.", text: "Três ações, três aprovações suas.", again: "Rodar de novo" }
-  refused: { title: "Certo, parei por aqui.", text: "Esta etapa não rodou. O seu repo continua como estava.", again: "Pergunte de novo" }
-  waiting: "esperando o seu OK"
-  pr: "Pull request para a main, pronto para revisão"
-client:
-  title: "Um cliente Git completo. IA opcional."
-  lead: "Ele usa o Git que já está instalado no seu sistema. Prepare o stage, faça commits, crie branches, resolva conflitos e cuide dos pull requests sem abrir o terminal, e sem encostar no assistente, se preferir."
-  open: "Abrir a imagem em tamanho real"
-  views:
-    - { id: "changes", name: "Alterações", text: "+/− por arquivo, stage por trecho e uma mensagem de commit escrita pela IA quando você quiser.", alt: "Tela de Alterações com arquivos dentro e fora do stage e o diff do arquivo selecionado" }
-    - { id: "history", name: "Histórico", text: "Um grafo de todas as branches, autoria linha a linha e tags de release.", alt: "Tela de Histórico com o grafo de branches e os detalhes de um commit" }
-    - { id: "pull-requests", name: "Pull Requests", text: "O painel de merge avisa sobre conflitos. Revise, comente e mescle pelo app.", alt: "Tela de Pull Requests com um pull request pronto para mesclar" }
-    - { id: "stash", name: "Stash", text: "Guarde um trabalho e traga de volta, vendo o que tem dentro antes de aplicar.", alt: "Tela de Stash com três stashes guardados e o diff do primeiro" }
-    - { id: "dashboard", name: "Dashboard", text: "Volume de código, os arquivos que mais mudam e a saúde de cada branch.", alt: "Tela de Dashboard com a atividade de commits, as linhas alteradas e os arquivos mais alterados" }
-  facts:
-    - { name: "Suas chaves ficam com você", text: "Os tokens do GitHub e as chaves de IA são cifrados com uma chave guardada pelo sistema operacional. Nunca são gravados no repo." }
-    - { name: "GitHub e GitHub Enterprise", text: "Entre pelo navegador ou com um token de acesso pessoal. O mesmo login vale para clone, fetch, pull e push." }
-    - { name: "Sync guiado", text: "Merge, rebase visual, fetch, pull e push, com o app mostrando o que a sua branch precisa em seguida." }
-    - { name: "Confortável de olhar", text: "Temas escuro, claro e de alto contraste, que acompanham o sistema. Em chinês simplificado, português, inglês e espanhol." }
-assistant:
-  title: "Peça. Aprove. Pronto."
-  lead: "O Gitin, o assistente, funciona como uma branch lateral: ele prepara o trabalho, e só o que você aprova chega ao seu repo."
-  shot_alt: "O assistente pedindo aprovação antes de criar uma branch, ao lado do diff do arquivo aberto"
-  points:
-    - { name: "Pergunta antes de agir", text: "Branches, commits, PRs e tags: toda mudança espera o seu OK. Só a leitura do repo é que não." }
-    - { name: "Acha as coisas pelo assunto", text: "Procura no histórico e nos pull requests pelo tema de que tratam." }
-    - { name: "Sempre à mão", text: "Mora na borda do app. Puxe para fora ou fixe ao lado do trabalho." }
-  providers_title: "Use a sua IA, ou nenhuma"
-  providers:
-    - { name: "Com chave de API", list: "OpenAI, Claude, OpenRouter ou qualquer serviço compatível com a OpenAI" }
-    - { name: "Na sua máquina", list: "Ollama, LM Studio" }
-    - { name: "Sem chave de API", list: "Claude Code, Codex, opencode, Cursor, GitHub Copilot ou Antigravity, se você já tiver um deles instalado" }
+title: Gitloom | Cliente Git leve para desktop
+description: Revise diferenças e faça commits em um painel inspirado no IDEA. Bloqueie arquivos locais. Grátis e de código aberto para Windows e Linux.
+skip: Ir para o conteúdo
+languages: Selecionar idioma
+nav: { workbench: Painel, demo: Simular commit, download: Baixar, faq: Dúvidas }
+package: Instalador para Windows
+headline: Só o que você escolheu
+lead: Gitloom é um cliente Git leve para desktop.
+benefit: Faça commits com um clique como no IDEA. Mantenha a configuração de teste local.
+download: Baixar grátis
+windows: Baixar para Windows
+linux: Baixar para Linux
+try: Simular commit
+expand: Abrir captura em tamanho real
+views:
+  - { id: workbench, label: Painel, alt: "Escolha à esquerda, revise à direita e veja o histórico abaixo." }
+  - { id: context, label: Bloqueio, alt: Clique com o botão direito no arquivo para bloqueá-lo. }
+  - { id: branch, label: Diferenças, alt: Revise as alterações linha por linha e prepare trechos individuais. }
+  - { id: light, label: Tema claro, alt: Alterne o tema sem perder de vista seus arquivos e o histórico. }
+workflow:
+  title: Chega de desmarcar o mesmo arquivo.
+  select: Mudou o login e o endereço do servidor local? Bloqueie a configuração. Ao preparar tudo, só entram o código e os testes.
+  lock: Confira as alterações, escreva um resumo e clique em Commit ou pressione Ctrl + Enter. Se um arquivo bloqueado já estiver preparado, o Gitloom impede o commit até você retirá-lo da preparação.
+  show: Ver o menu de bloqueio
+  files: Alterações
+  lockAction: Alternar bloqueio de
+  all: Preparar tudo
+  reset: Reiniciar
+  message: Resumo do commit
+  commit: Commit
+  note: Experimente preparar tudo. A simulação não altera seu repositório.
+  done: 'Simulação concluída. Arquivos no commit: {count}. Arquivos restantes: {left}.'
+  blocked: Um arquivo bloqueado está preparado. Desmarque-o antes do commit.
+  nojs: Ative o JavaScript para simular um commit.
 install:
-  title: "Instale"
-  lead: "Instaladores prontos, nada para compilar. Você só precisa ter o Git no sistema."
-  latest: "Última versão:"
-  downloads:
-    - { name: "Windows 10 e 11", detail: "Instalador x64, sem permissão de administrador", asset: "_x64-setup.exe", ext: ".exe" }
-    - { name: "Debian, Ubuntu, Mint", detail: "Pacote x64", asset: "_amd64.deb", ext: ".deb" }
-    - { name: "Outros Linux", detail: "x64, um único arquivo", asset: "_amd64.AppImage", ext: ".AppImage" }
-  agent_title: "Ou peça ao seu agente de código"
-  agent_text: "Cole isto no Claude Code, no Codex, no Cursor ou em qualquer outro."
-  agent_prompt: "Instale este app:"
-  terminal_title: "Ou use o terminal"
-  copy: "Copiar"
-  copied: "Copiado"
-  notes_title: "Bom saber"
-  notes:
-    - "O app ainda não tem assinatura de código. O Windows pode mostrar um aviso do SmartScreen: escolha Mais informações e depois Executar assim mesmo."
-    - "O app não se atualiza sozinho. Baixe cada versão nova no Releases."
-  guide: "Guia de instalação completo"
-close:
-  title: "Abra o repo. Peça o próximo passo. Aprove. Envie."
-footer:
-  readme: "README.pt-BR.md"
-  links: { readme: "Documentação", contributing: "Como contribuir", security: "Segurança", license: "Licença GPLv2", coffee: "Me pague um café" }
-  made: "Feito por"
-  upstream: "Bifurcação independente de"
-  trademarks: "Os nomes de terceiros aparecem só para mostrar com quais ferramentas o app funciona e pertencem aos seus respectivos donos. O Gitloom é um projeto independente, sem vínculo, patrocínio ou endosso de nenhum deles."
+  title: Um cliente Git leve.
+  body: Com Rust e Tauri 2, o Gitloom usa a WebView do sistema e dispensa uma cópia própria do Chromium. Instale o Git e abra seu repositório local.
+  guide: Guia de instalação
+  releases: Todas as versões
+faq:
+  - q: Preciso do IntelliJ IDEA?
+    a: Não. O Gitloom é independente. O painel reúne arquivos, diferenças e histórico. Você também pode usar o layout padrão.
+  - q: O bloqueio afeta a equipe ou o terminal?
+    a: O bloqueio é local e vale por repositório. Não altera o .gitignore nem limita outras ferramentas ou o terminal. Você pode ver as diferenças e desbloquear o arquivo quando quiser.
+  - q: O commit também envia as alterações?
+    a: No painel, Commit salva localmente. Commit e push abre uma revisão do envio. Ctrl + Enter segue a preferência de commit.
+  - q: Preciso de uma conta ou de uma chave de IA?
+    a: Não para usar o Git localmente. Repositórios privados remotos exigem suas próprias credenciais. O assistente Gitin é opcional.
+fork: Fork independente de
+readme: README.pt-BR.md
+docs: Documentação
+issues: Relatar problema

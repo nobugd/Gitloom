@@ -2,7 +2,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
-import type { ColorSchemePreference } from '../../../shared/settings'
+import type { ColorSchemePreference, DarkSurface } from '../../../shared/settings'
 import { prefersReducedMotion } from './disintegrate'
 
 export type ResolvedTheme = 'dark' | 'light' | 'dark-hc' | 'light-hc'
@@ -26,11 +26,14 @@ function syncWindowTheme(theme: ResolvedTheme): void {
 }
 
 /** Dark is the CSS `@theme` baseline — omit `data-theme` for that variant. */
-export function applyTheme(theme: ResolvedTheme, options?: { syncWindow?: boolean }): void {
+export function applyTheme(theme: ResolvedTheme, options?: { syncWindow?: boolean; darkSurface?: DarkSurface }): void {
   const root = document.documentElement
   if (theme === 'dark') {
     delete root.dataset.theme
+    root.dataset.darkSurface = options?.darkSurface ?? 'graphite'
   } else {
+    // 浅色和高对比度始终使用独立配色，保留设置供切回普通深色时使用。
+    delete root.dataset.darkSurface
     root.dataset.theme = theme
   }
   const scheme = theme.startsWith('light') ? 'light' : 'dark'
@@ -62,7 +65,8 @@ function clearTransitionVars(root: HTMLElement): void {
 export function switchThemeWithTransition(
   preference: ColorSchemePreference,
   origin: HTMLElement | null,
-  onPersist: () => void
+  onPersist: () => void,
+  darkSurface?: DarkSurface
 ): void {
   const nextTheme = resolveTheme(preference)
   const root = document.documentElement
@@ -74,7 +78,7 @@ export function switchThemeWithTransition(
   ).startViewTransition
 
   if (currentTheme === nextTheme || prefersReducedMotion() || typeof startViewTransition !== 'function') {
-    applyTheme(nextTheme)
+    applyTheme(nextTheme, { darkSurface })
     onPersist()
     return
   }
@@ -98,7 +102,7 @@ export function switchThemeWithTransition(
 
   const transition = startViewTransition.call(document, () => {
     // Commit both CSS variables and React state synchronously before the browser snapshots the new view.
-    applyTheme(nextTheme, { syncWindow: false })
+    applyTheme(nextTheme, { syncWindow: false, darkSurface })
     flushSync(() => {
       onPersist()
     })
@@ -117,10 +121,10 @@ export function switchThemeWithTransition(
  * Keeps `data-theme` in sync with the user preference and OS media queries.
  * Preference `system` follows `prefers-color-scheme`; contrast media bumps to *-hc.
  */
-export function useResolvedTheme(preference: ColorSchemePreference): void {
+export function useResolvedTheme(preference: ColorSchemePreference, darkSurface: DarkSurface = 'graphite'): void {
   useEffect(() => {
     function sync(): void {
-      applyTheme(resolveTheme(preference))
+      applyTheme(resolveTheme(preference), { darkSurface })
     }
     sync()
 
@@ -132,5 +136,5 @@ export function useResolvedTheme(preference: ColorSchemePreference): void {
       scheme.removeEventListener('change', sync)
       contrast.removeEventListener('change', sync)
     }
-  }, [preference])
+  }, [preference, darkSurface])
 }

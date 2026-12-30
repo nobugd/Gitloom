@@ -1,10 +1,22 @@
 // Shared components: dialogs, menus, lists and the diff viewer.
 const ptBR = {
-  folderName: 'Nome da pasta',
-  renameFolder: 'Renomear pasta',
-  renameFolderAria: (name: string) => `Renomear a pasta ${name}`,
-  deleteFolder: 'Excluir pasta (os repositórios voltam para Sem pasta)',
-  deleteFolderAria: (name: string) => `Excluir a pasta ${name}`,
+  diffTools: {
+    previous: 'Diferença anterior',
+    next: 'Próxima diferença',
+    split: 'Lado a lado',
+    unified: 'Unificado',
+    full: 'Arquivo completo',
+    collapse: 'Recolher trechos inalterados',
+    ignore: 'Ignorar espaços',
+    words: 'Destacar palavras',
+    hunk: 'Trecho',
+    binary: 'Diferença binária · Prévia da cópia de trabalho'
+  },
+  folderName: 'Nome do espaço',
+  renameFolder: 'Renomear espaço',
+  renameFolderAria: (name: string) => `Renomear o espaço de trabalho ${name}`,
+  deleteFolder: 'Excluir espaço',
+  deleteFolderAria: (name: string) => `Excluir o espaço de trabalho ${name}`,
   dropReposHere: 'Arraste repositórios para cá.',
 
   prMergedInto: (n: number, base: string) => `PR #${n} mesclada em ${base}`,
@@ -30,6 +42,7 @@ const ptBR = {
   copyRelativePath: 'Copiar caminho relativo',
   showInExplorer: 'Mostrar no Explorer',
   openDefault: 'Abrir com o programa padrão',
+  openSourceFile: 'Abrir arquivo-fonte',
 
   findInDiff: 'Pesquisar no diff',
   findInPage: 'Pesquisar na página',
@@ -89,11 +102,23 @@ const ptBR = {
 type M = typeof ptBR
 
 const en: M = {
-  folderName: 'Folder name',
-  renameFolder: 'Rename folder',
-  renameFolderAria: (name) => `Rename the folder ${name}`,
-  deleteFolder: 'Delete folder (its repositories move back to No folder)',
-  deleteFolderAria: (name) => `Delete the folder ${name}`,
+  diffTools: {
+    previous: 'Previous difference',
+    next: 'Next difference',
+    split: 'Split',
+    unified: 'Unified',
+    full: 'Full file',
+    collapse: 'Collapse unchanged',
+    ignore: 'Ignore whitespace',
+    words: 'Highlight words',
+    hunk: 'Hunk',
+    binary: 'Binary diff · Working tree preview'
+  },
+  folderName: 'Workspace name',
+  renameFolder: 'Rename workspace',
+  renameFolderAria: (name) => `Rename the workspace ${name}`,
+  deleteFolder: 'Delete workspace',
+  deleteFolderAria: (name) => `Delete the workspace ${name}`,
   dropReposHere: 'Drag repositories here.',
 
   prMergedInto: (n, base) => `PR #${n} merged into ${base}`,
@@ -119,6 +144,7 @@ const en: M = {
   copyRelativePath: 'Copy relative path',
   showInExplorer: 'Show in Explorer',
   openDefault: 'Open with default program',
+  openSourceFile: 'Open source file',
 
   findInDiff: 'Find in diff',
   findInPage: 'Find on page',
@@ -176,11 +202,23 @@ const en: M = {
 }
 
 const es: M = {
-  folderName: 'Nombre de la carpeta',
-  renameFolder: 'Renombrar carpeta',
-  renameFolderAria: (name) => `Renombrar la carpeta ${name}`,
-  deleteFolder: 'Eliminar carpeta (los repositorios vuelven a Sin carpeta)',
-  deleteFolderAria: (name) => `Eliminar la carpeta ${name}`,
+  diffTools: {
+    previous: 'Diferencia anterior',
+    next: 'Siguiente diferencia',
+    split: 'En paralelo',
+    unified: 'Unificado',
+    full: 'Archivo completo',
+    collapse: 'Plegar sin cambios',
+    ignore: 'Ignorar espacios',
+    words: 'Resaltar palabras',
+    hunk: 'Bloque',
+    binary: 'Diferencia binaria · Vista de la copia de trabajo'
+  },
+  folderName: 'Nombre del espacio',
+  renameFolder: 'Renombrar espacio',
+  renameFolderAria: (name) => `Renombrar el espacio de trabajo ${name}`,
+  deleteFolder: 'Eliminar espacio',
+  deleteFolderAria: (name) => `Eliminar el espacio de trabajo ${name}`,
   dropReposHere: 'Arrastra repositorios aquí.',
 
   prMergedInto: (n, base) => `PR #${n} fusionada en ${base}`,
@@ -206,6 +244,7 @@ const es: M = {
   copyRelativePath: 'Copiar ruta relativa',
   showInExplorer: 'Mostrar en el Explorador',
   openDefault: 'Abrir con el programa predeterminado',
+  openSourceFile: 'Abrir archivo fuente',
 
   findInDiff: 'Buscar en el diff',
   findInPage: 'Buscar en la página',
@@ -263,11 +302,23 @@ const es: M = {
 }
 
 const zhCN: M = {
-  folderName: '文件夹名称',
-  renameFolder: '重命名文件夹',
-  renameFolderAria: (name) => `重命名文件夹 ${name}`,
-  deleteFolder: '删除文件夹（其中的仓库会移回“未归类”）',
-  deleteFolderAria: (name) => `删除文件夹 ${name}`,
+  diffTools: {
+    previous: '上一处差异',
+    next: '下一处差异',
+    split: '并排',
+    unified: '统一',
+    full: '完整文件',
+    collapse: '折叠未变更',
+    ignore: '忽略空白',
+    words: '高亮单词',
+    hunk: '区块',
+    binary: '二进制差异 · 预览工作区中的文件'
+  },
+  folderName: '工作区名称',
+  renameFolder: '重命名工作区',
+  renameFolderAria: (name) => `重命名工作区 ${name}`,
+  deleteFolder: '删除工作区',
+  deleteFolderAria: (name) => `删除工作区 ${name}`,
   dropReposHere: '将仓库拖到这里。',
 
   prMergedInto: (n, base) => `PR #${n} 已合并到 ${base}`,
@@ -293,6 +344,7 @@ const zhCN: M = {
   copyRelativePath: '复制相对路径',
   showInExplorer: '在文件资源管理器中显示',
   openDefault: '使用默认程序打开',
+  openSourceFile: '打开源文件',
 
   findInDiff: '在差异中查找',
   findInPage: '在页面中查找',

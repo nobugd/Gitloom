@@ -13,6 +13,9 @@ import type {
   CommitRef,
   CommitSummary,
   CommitSummaryWithStats,
+  DiffFileContents,
+  DiffFileSource,
+  RepoBinaryFile,
   FileBlame,
   FileHistoryLocation,
   FileTimelineEntry,
@@ -31,6 +34,7 @@ import type {
   ConflictSide,
   ConflictSides,
   RecentReposData,
+  RepoGroupPatch,
   RepoStatus,
   RepoUpdateResult,
   RepoUpdateStatus,
@@ -130,6 +134,7 @@ export interface Api {
     stage: (paths: string[], cwd: string) => Promise<void>
     unstage: (paths: string[], cwd: string) => Promise<void>
     discard: (paths: string[], cwd: string) => Promise<void>
+    diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null) => Promise<DiffFileContents>
     diff: (path: string, cwd: string, staged: boolean) => Promise<string>
     diffStagedAll: (cwd: string) => Promise<string>
     diffUnstagedAll: (cwd: string) => Promise<string>
@@ -232,6 +237,8 @@ export interface Api {
     undoUnpublishedCommit: (cwd: string, expectedHash: string) => Promise<void>
   }
   fs: {
+    /** 超过限制时只返回大小和类型，不返回截断的二进制内容。 */
+    readRepoFileBinary: (cwd: string, path: string, maxBytes?: number) => Promise<RepoBinaryFile>
     /** `maxBytes`: only the head of the file, for a preview. */
     readRepoFile: (cwd: string, path: string, maxBytes?: number) => Promise<string>
     writeRepoFile: (cwd: string, path: string, content: string) => Promise<void>
@@ -400,7 +407,9 @@ export interface Api {
     addMany: (paths: string[]) => Promise<RecentReposData>
     remove: (path: string) => Promise<RecentReposData>
 
-    createGroup: (name: string) => Promise<RecentReposData>
+    createGroup: (name: string, color?: string | null) => Promise<RecentReposData>
+    updateGroup: (id: string, patch: RepoGroupPatch) => Promise<RecentReposData>
+    setGroupRepos: (id: string, paths: string[]) => Promise<RecentReposData>
     renameGroup: (id: string, name: string) => Promise<RecentReposData>
     deleteGroup: (id: string) => Promise<RecentReposData>
     setRepoGroup: (path: string, groupId: string | null) => Promise<RecentReposData>

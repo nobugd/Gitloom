@@ -318,7 +318,13 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
           else setPanelOpen(true)
         }}
       >
-        <GitinFace mood={mood} gaze live happy={dragging} />
+        <GitinFace
+          mood={mood}
+          gaze
+          live
+          happy={dragging}
+          handoverSide={position && areaWidth > 0 && position.right > areaWidth / 2 ? 'right' : 'left'}
+        />
         {mood === 'working' && (
           <span className="gitin-typing" aria-hidden>
             <span />

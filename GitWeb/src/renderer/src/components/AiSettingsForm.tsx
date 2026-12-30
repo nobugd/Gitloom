@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Bot, Check, CheckCircle2, KeyRound, Loader2, Lock, RotateCcw, SquareTerminal, XCircle } from 'lucide-react'
 import {
   DEFAULT_MAX_DIFF_CHARS,
+  HARNESS_IDS,
   HARNESS_NAMES,
   isHarnessProvider,
   normalizeMaxDiffChars,
@@ -22,6 +23,7 @@ import { AiChoiceTile } from './settings/ChoicePickers'
 import SectionHint from './SectionHint'
 import Combobox from './Combobox'
 import type { Messages } from '../../../shared/i18n'
+import type { Locale } from '../../../shared/i18n/locales'
 import { useLocale, useT } from '../lib/i18n'
 import { useAiUi } from '../lib/useAiUi'
 
@@ -48,29 +50,33 @@ const INVESTIGATION_CONTEXT_OPTIONS = [
 const localHints = {
   'pt-BR': {
     found: 'Encontrado no computador',
+    checking: 'Verificando…',
     model: 'Informe provedor/modelo ou deixe em branco para usar o padrão do OpenCode. Salvar não envia mensagens.',
-    missing: 'OpenCode não encontrado. Instale a CLI do OpenCode, adicione-a ao PATH e verifique novamente.',
+    missing: 'Os módulos marcados como não instalados localmente precisam da CLI instalada e adicionada ao PATH.',
     rescan: 'Verificar novamente'
   },
   en: {
     found: 'Found on this computer',
+    checking: 'Checking…',
     model: 'Enter provider/model or leave blank for the OpenCode default. Saving sends no messages.',
-    missing: 'OpenCode was not found. Install the OpenCode CLI, add it to PATH and scan again.',
+    missing: 'Modules marked as not installed locally need their CLI installed and added to PATH.',
     rescan: 'Scan again'
   },
   es: {
     found: 'Encontrado en este equipo',
+    checking: 'Comprobando…',
     model: 'Escribe proveedor/modelo o deja el campo vacío para usar el predeterminado de OpenCode. Guardar no envía mensajes.',
-    missing: 'No se encontró OpenCode. Instala la CLI de OpenCode, añádela al PATH y vuelve a buscar.',
+    missing: 'Los módulos marcados como no instalados localmente necesitan su CLI instalada y añadida al PATH.',
     rescan: 'Volver a buscar'
   },
   'zh-CN': {
     found: '已在本机找到',
+    checking: '检测中…',
     model: '输入提供商/模型，留空则使用 OpenCode 默认模型。保存设置不会发送消息。',
-    missing: '本机未找到 OpenCode。请安装 OpenCode CLI，将其加入 PATH 后重新检测。',
+    missing: '标记为“本地未安装”的模块需要先安装对应 CLI 并加入 PATH。',
     rescan: '重新检测'
   }
-} satisfies Record<ReturnType<typeof useLocale>, Record<'found' | 'model' | 'missing' | 'rescan', string>>
+} satisfies Record<Locale, { found: string; checking: string; model: string; missing: string; rescan: string }>
 
 /**
  * A labelled control with an optional hint. The hint sits outside the <label>
@@ -452,9 +458,7 @@ function AiSettingsForm(): JSX.Element | null {
     label: m || t.harnessDefaultModel
   }))
 
-  // Installed programs, plus the active one if it has since gone, so a saved choice still shows as picked.
-  const harnessIds = (harnesses ?? []).map((h) => h.id)
-  if (activeHarness && !harnessIds.includes(activeHarness)) harnessIds.push(activeHarness)
+  const hasMissingHarness = harnesses !== null && HARNESS_IDS.some((id) => !harnesses.some((h) => h.id === id))
 
   return (
     <div className="flex flex-col gap-6">
@@ -483,7 +487,7 @@ function AiSettingsForm(): JSX.Element | null {
           )}
         </h2>
         <div role="radiogroup" aria-label={t.whichAi} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {harnessIds.map((id) => {
+          {HARNESS_IDS.map((id) => {
             const found = harnesses?.find((h) => h.id === id)
             return (
               <AiChoiceTile
@@ -491,14 +495,28 @@ function AiSettingsForm(): JSX.Element | null {
                 checked={draft.activeProvider === id}
                 icon={<SquareTerminal size={18} aria-hidden />}
                 name={HARNESS_NAMES[id]}
-                detail={found ? found.version || hints.found : harnesses === null ? t.detecting : t.notFound}
+                detail={
+                  found ? (
+                    found.version || hints.found
+                  ) : harnesses === null ? (
+                    hints.checking
+                  ) : (
+                    <span
+                      className="mt-0.5 inline-flex w-fit items-center rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 text-label text-tertiary-text"
+                      title={t.harnessMissing(HARNESS_NAMES[id])}
+                    >
+                      {t.notFound}
+                    </span>
+                  )
+                }
+                disabled={harnesses !== null && !found}
                 onPick={() => update('activeProvider', id)}
               />
             )
           })}
           <AiChoiceTile
             // Alone on its row, it takes the whole row.
-            className={harnessIds.length % 2 === 0 ? 'sm:col-span-2' : undefined}
+            className={HARNESS_IDS.length % 2 === 0 ? 'sm:col-span-2' : undefined}
             checked={!activeHarness}
             icon={<KeyRound size={18} aria-hidden />}
             name={t.useApiKey}
@@ -506,8 +524,7 @@ function AiSettingsForm(): JSX.Element | null {
             onPick={() => update('activeProvider', draft.keyProvider)}
           />
         </div>
-        {harnesses === null && <p className="text-caption text-tertiary-text">{t.detecting}</p>}
-        {harnesses && !harnesses.some((h) => h.id === 'opencode') && (
+        {hasMissingHarness && (
           <div className="flex items-center gap-2 text-caption text-secondary-text" role="status">
             <span>{hints.missing}</span>
             <button
@@ -520,11 +537,11 @@ function AiSettingsForm(): JSX.Element | null {
                 detectHarnesses()
               }}
             >
-              <RotateCcw size={13} aria-hidden /> {rescanning ? t.detecting : hints.rescan}
+              <RotateCcw size={13} aria-hidden /> {rescanning ? hints.checking : hints.rescan}
             </button>
           </div>
         )}
-        {activeHarness && activeHarness !== 'opencode' && harnesses && !detectedHarness && (
+        {activeHarness && harnesses && !detectedHarness && (
           <p className="text-caption text-tertiary-text">{t.harnessMissing(HARNESS_NAMES[activeHarness])}</p>
         )}
       </section>

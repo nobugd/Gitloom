@@ -67,8 +67,11 @@ import CloneModal from './CloneModal'
 import RepoPickerModal from './RepoPickerModal'
 import { openCommandPalette } from './CommandPaletteHost'
 import RollingNumber from './RollingNumber'
+import DarkSurfaceButton from './DarkSurfaceButton'
 import ThemeToggleButton from './ThemeToggleButton'
-import { WindowControls } from './WindowControls'
+import WorkspaceDot from './WorkspaceDot'
+import { workspaceSections } from '../lib/workspaces'
+import { handleTitleBarDoubleClick } from './WindowControls'
 import { LaneMark } from './RepoLane'
 import { isConflicted, isValidTagName } from '../../../shared/git'
 
@@ -144,6 +147,7 @@ function readRecentBranches(repo: string): string[] {
 
 function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
   const repoPath = useRepoStore((s) => s.currentRepoPath)
+  const groups = useRepoStore((s) => s.repoGroups)
   const recentRepos = useRepoStore((s) => s.recentRepos)
   const openRepository = useRepoStore((s) => s.openRepository)
   const closeRepository = useRepoStore((s) => s.closeRepository)
@@ -286,7 +290,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
                 <hr className="my-1 h-px border-0 bg-default-border" />
               </>
             )}
-            {recentRepos.length > 8 && (
+            {(recentRepos.length > 8 || groups.length > 0) && (
               <input
                 type="search"
                 value={repoFilter}
@@ -296,28 +300,36 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
                 className="field mb-1.5 w-full py-1"
               />
             )}
-            {recentRepos
-              .filter((repo) => !repoFilter.trim() || repo.name.toLowerCase().includes(repoFilter.trim().toLowerCase()))
-              .map((repo) => {
-                const isCurrent = samePath(repo.path, repoPath)
-                return (
-                  <button
-                    key={repo.path}
-                    type="button"
-                    role="menuitem"
-                    className={MENU_ITEM}
-                    title={repo.missing ? t.folderMissing(repo.path) : repo.path}
-                    disabled={repo.missing}
-                    onClick={() => {
-                      setOpen(false)
-                      if (!isCurrent) leaveView(() => void openRepository(repo.path))
-                    }}
-                  >
-                    <span className={`truncate ${isCurrent ? 'font-semibold text-primary-text' : ''} ${repo.missing ? 'opacity-50' : ''}`}>{repo.name}</span>
-                    {isCurrent && <Check size={13} className="ml-auto shrink-0 text-primary-text" aria-label={t.currentMarker} />}
-                  </button>
-                )
-              })}
+            {workspaceSections(groups, recentRepos, repoPath).map(({ group, members }) => {
+              const label = group?.name ?? messages.initial.noFolder
+              const matching = members.filter((repo) => (repo.name + ' ' + label).toLowerCase().includes(repoFilter.trim().toLowerCase()))
+              if (!matching.length) return null
+              return <div key={group?.id ?? ''}>
+                <div className="flex items-center gap-2 px-2 py-1 text-caption text-secondary-text">
+                  <WorkspaceDot color={group?.color} /><span className="truncate">{label}</span>
+                </div>
+                {matching.map((repo) => {
+                  const isCurrent = samePath(repo.path, repoPath)
+                  return (
+                    <button
+                      key={repo.path}
+                      type="button"
+                      role="menuitem"
+                      className={MENU_ITEM}
+                      title={repo.missing ? t.folderMissing(repo.path) : repo.path}
+                      disabled={repo.missing}
+                      onClick={() => {
+                        setOpen(false)
+                        if (!isCurrent) leaveView(() => void openRepository(repo.path))
+                      }}
+                    >
+                      <span className={`truncate ${isCurrent ? 'font-semibold text-primary-text' : ''} ${repo.missing ? 'opacity-50' : ''}`}>{repo.name}</span>
+                      {isCurrent && <Check size={13} className="ml-auto shrink-0 text-primary-text" aria-label={t.currentMarker} />}
+                    </button>
+                  )
+                })}
+              </div>
+            })}
           </div>,
           document.body
         )}
@@ -1759,20 +1771,11 @@ function TopBar(): JSX.Element {
       <>
         <header
           data-tauri-drag-region
-          className="wb-top flex h-[40px] shrink-0 items-center gap-2 pl-1.5 select-none"
+          onDoubleClick={handleTitleBarDoubleClick}
+          className="wb-top flex h-[32px] shrink-0 items-center gap-2 pl-[38px] pr-3 pb-1 select-none"
           aria-label={t.repoBranchSync}
         >
-          <div className="wb-switchers flex h-[30px] min-w-0 items-stretch [&>button]:shrink-0">
-            <button
-              type="button"
-              className="flex w-7 shrink-0 items-center justify-center text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
-              onClick={() => leaveView(closeRepository)}
-              title={t.backToRecents}
-              aria-label={t.backToRecents}
-            >
-              <ArrowLeft size={13} />
-            </button>
-            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
+          <div className="wb-switchers flex h-[28px] min-w-0 items-stretch [&>button]:shrink-0">
             <RepoCard compact />
             <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
             <BranchCard compact />
@@ -1783,17 +1786,17 @@ function TopBar(): JSX.Element {
 
           <span data-tauri-drag-region className="min-w-4 flex-1 self-stretch" />
 
-          <div className="flex shrink-0 items-center gap-2 pr-1">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={openCommandPalette}
               title={`${t.commandPalette.trigger} (Ctrl+K)`}
               aria-label={t.commandPalette.trigger}
-              className="inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-[6px] border border-default-border bg-coal-raised/70 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
+              className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--wb-island-border)] bg-[var(--wb-island-bg)]/80 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
             >
               <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
               <span className="hidden md:inline">{t.commandPalette.trigger}</span>
-              <kbd className="rounded bg-obsidian-panel px-1 py-px font-mono text-[10px] text-tertiary-text">
+              <kbd className="rounded bg-[var(--wb-surface-elevated)] px-1 py-px font-mono text-[10px] text-tertiary-text">
                 Ctrl K
               </kbd>
             </button>
@@ -1801,7 +1804,6 @@ function TopBar(): JSX.Element {
             <ProjectAccount compact />
             <UpdateIconButton iconBtn={iconBtn} />
           </div>
-          <WindowControls className="border-l border-default-border/70" />
         </header>
         <SwitchBlockedDialog />
         <WorktreeBlockedDialog />
@@ -1892,9 +1894,9 @@ function TopBar(): JSX.Element {
           </div>
 
           {/* Account + back + layout toggle + settings footer — mirrors Northline's bottom bar */}
-          <footer className="flex items-center gap-1 border-t border-default-border px-2 py-2">
+          <footer className="flex flex-wrap items-center gap-1 border-t border-default-border px-2 py-2 [&>*]:min-w-8">
             <ProjectAccount compact={false} rail />
-            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            <div className="ml-auto flex max-w-full flex-wrap items-center gap-0.5">
               <button
                 type="button"
                 className={iconBtn(false)}
@@ -1906,6 +1908,7 @@ function TopBar(): JSX.Element {
               </button>
               <UpdateIconButton iconBtn={iconBtn} />
               <ThemeToggleButton className={iconBtn(false)} size={14} />
+              <DarkSurfaceButton className={iconBtn(false)} size={14} />
               <button
                 type="button"
                 className={iconBtn(false)}
@@ -1969,22 +1972,13 @@ function TopBar(): JSX.Element {
     <>
       <header
         data-tauri-drag-region
+        onDoubleClick={handleTitleBarDoubleClick}
         className="flex h-[48px] items-center gap-2 overflow-hidden border-b border-default-border bg-obsidian-panel pl-2.5"
       >
         <div
           className="flex h-[36px] min-w-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)] [&>button]:shrink-0"
           aria-label={t.repoBranchSync}
         >
-          <button
-            type="button"
-            className="flex w-[36px] shrink-0 items-center justify-center text-secondary-text transition-[background-color,color] duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/15"
-            onClick={() => leaveView(closeRepository)}
-            title={t.backToRecents}
-            aria-label={t.backToRecents}
-          >
-            <ArrowLeft size={15} />
-          </button>
-          <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
           <RepoCard compact={narrow} />
           <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
           <BranchCard compact={narrow} />
@@ -1997,7 +1991,6 @@ function TopBar(): JSX.Element {
           <ProjectAccount compact={narrow} />
           <UpdateIconButton iconBtn={iconBtn} />
         </div>
-        <WindowControls className="border-l border-default-border/70" />
       </header>
 
       <nav
@@ -2105,7 +2098,7 @@ export function WorkbenchIconRail(): JSX.Element {
 
   return (
     <aside
-      className="wb-rail flex h-full w-[41px] shrink-0 flex-col items-center gap-1 overflow-y-auto pt-[5px] pb-2 select-none"
+      className="wb-rail flex h-full w-[38px] shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0 pb-1.5 select-none"
       aria-label={t.repoViews}
     >
       <nav className="flex shrink-0 flex-col items-center gap-2.5" aria-label={t.repoViews}>
@@ -2150,6 +2143,7 @@ export function WorkbenchIconRail(): JSX.Element {
       </nav>
       <div className="mt-auto flex flex-col items-center gap-1">
         <ThemeToggleButton className={railBtn(false)} size={17} />
+        <DarkSurfaceButton className={railBtn(false)} size={17} />
         <button
           type="button"
           onClick={toggleLayoutMode}

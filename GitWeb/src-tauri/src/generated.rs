@@ -11,8 +11,14 @@ fn constants() -> Vec<(&'static str, &'static str, Value)> {
     let num = |n: i64| Value::from(n);
     vec![
         ("DEFAULT_APP_SETTINGS", ": AppSettings", settings::default_app_settings()),
+        ("DARK_SURFACES", " as const", serde_json::json!(settings::DARK_SURFACES)),
         ("GITIN_LOOKS", " as const", serde_json::json!(settings::GITIN_LOOKS)),
         ("GITIN_MATERIALS", " as const", serde_json::json!(settings::GITIN_MATERIALS)),
+        ("GITIN_SHIFT_MODES", " as const", serde_json::json!(settings::GITIN_SHIFT_MODES)),
+        ("MAX_GITIN_SHIFTS", "", num(settings::MAX_GITIN_SHIFTS as i64)),
+        ("MIN_GITIN_RANDOM_DAYS", "", num(settings::MIN_GITIN_RANDOM_DAYS)),
+        ("MAX_GITIN_RANDOM_DAYS", "", num(settings::MAX_GITIN_RANDOM_DAYS)),
+        ("GITIN_RANDOM_HANDOVER_HOUR", "", num(settings::GITIN_RANDOM_HANDOVER_HOUR)),
         ("MAX_CLONE_BASE_FOLDERS", "", num(settings::MAX_CLONE_BASE_FOLDERS as i64)),
         ("MAX_PROTECTED_BRANCHES", "", num(settings::MAX_PROTECTED_BRANCHES as i64)),
         ("DEFAULT_COMMIT_MAX_LENGTH", "", num(settings::DEFAULT_COMMIT_MAX_LENGTH)),

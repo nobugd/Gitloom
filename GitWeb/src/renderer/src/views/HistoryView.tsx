@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDiffFileContents } from '../lib/useDiffFileContents'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -16,6 +17,7 @@ import {
   History,
   ListOrdered,
   Loader2,
+  RotateCcw,
   Search,
   Tag,
   Undo2,
@@ -31,11 +33,12 @@ import DiffViewer from '../components/DiffViewer'
 import RevisionDiffModal from '../components/RevisionDiffModal'
 import ConfirmDialog, { PromptDialog } from '../components/ConfirmDialog'
 import { sanitizeBranchInput, validateBranchName } from '../lib/branchName'
-import Pagination from '../components/Pagination'
 import CommitGraphCell, { graphColumnWidth } from '../components/CommitGraphCell'
 import RefChips from '../components/RefChips'
 import EmptyState from '../components/EmptyState'
-import { computeGraphLayout, type GraphRow } from '../lib/commitGraph'
+import FileContextMenu, { type FileContextMenuTarget } from '../components/FileContextMenu'
+import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
+import { canUndoCommit, computeGraphLayout, computeLocalOnly, isHeadCommit, type GraphRow } from '../lib/commitGraph'
 import { useElementWidth } from '../lib/useElementWidth'
 import { commitTimestamp } from '../lib/commitTimestamp'
 import { useFormatters, useLocale, useT } from '../lib/i18n'
@@ -48,7 +51,6 @@ const DEFAULT_FILES_WIDTH = 236
 const LOG_FILTER_KINDS = ['branch', 'user', 'date', 'paths'] as const
 type LogFilterKind = (typeof LOG_FILTER_KINDS)[number]
 const LOG_ROW_HEIGHT = 26
-const HISTORY_PAGE_SIZE = 18
 const MAX_GRAPH_LANES_SHOWN = 10
 
 function formatDate(fmt: Formatters, iso: string): string {
@@ -57,33 +59,6 @@ function formatDate(fmt: Formatters, iso: string): string {
   } catch {
     return iso
   }
-}
-
-/**
- * Commits no remote-tracking ref reaches: walk parents from every commit that
- * carries a remote ref; whatever is left was never pushed.
- */
-function computeLocalOnly(commits: GraphCommit[]): Set<string> {
-  // The main process asked git directly; the walk below is only a fallback.
-  if (commits.some((c) => c.unpublished !== undefined)) {
-    return new Set(commits.filter((c) => c.unpublished).map((c) => c.hash))
-  }
-  const byHash = new Map(commits.map((c) => [c.hash, c]))
-  const published = new Set<string>()
-  const stack = commits.filter((c) => c.refs.some((r) => r.kind === 'remote')).map((c) => c.hash)
-  while (stack.length > 0) {
-    const hash = stack.pop() as string
-    if (published.has(hash)) continue
-    published.add(hash)
-    for (const parent of byHash.get(hash)?.parents ?? []) if (!published.has(parent)) stack.push(parent)
-  }
-  // With no remote at all, "local only" would paint everything — say nothing then.
-  if (published.size === 0) return new Set()
-  return new Set(commits.filter((c) => !published.has(c.hash)).map((c) => c.hash))
-}
-
-function isHeadCommit(commit: GraphCommit): boolean {
-  return commit.refs.some((r) => r.current || r.kind === 'head')
 }
 
 function CommitList({
@@ -244,7 +219,7 @@ function ContainedIn({ hash }: { hash: string }): JSX.Element {
   }, [currentRepoPath, hash])
 
   return (
-    <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
       <span className="text-label uppercase tracking-wide text-tertiary-text">{t.containedIn}</span>
       {refs === null ? (
         <span className="flex items-center gap-1 text-caption text-tertiary-text">
@@ -325,12 +300,21 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const remoteBranches = useRepoStore((s) => s.remoteBranches)
   const createBranch = useRepoStore((s) => s.createBranch)
   const revertCommit = useRepoStore((s) => s.revertCommit)
+  const undoLastCommit = useRepoStore((s) => s.undoLastCommit)
   const repoBusy = useRepoStore((s) => s.isBusy)
   const [branchFrom, setBranchFrom] = useState<{ hash: string; shortHash: string } | null>(null)
   const [revertTarget, setRevertTarget] = useState<{ hash: string; shortHash: string; summary: string } | null>(null)
+  const [undoTarget, setUndoTarget] = useState<{ hash: string; shortHash: string; summary: string; body: string } | null>(null)
   const [tagTarget, setTagTarget] = useState<{ hash: string; shortHash: string } | null>(null)
   const [pushTagTarget, setPushTagTarget] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
+  const [fileMenu, setFileMenu] = useState<{
+    x: number
+    y: number
+    target: FileContextMenuTarget
+    fullPath: string | null
+    fileExists: boolean
+  } | null>(null)
   const [diffWithWorking, setDiffWithWorking] = useState<GraphCommit | null>(null)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -388,6 +372,25 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     setMenu({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - 264)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 340)), commit })
   }
 
+  async function openCommitFileMenu(event: React.MouseEvent, path: string): Promise<void> {
+    event.preventDefault()
+    event.stopPropagation()
+    const x = event.clientX
+    const y = event.clientY
+    let fullPath: string | null = null
+    let fileExists = false
+    if (currentRepoPath) {
+      try {
+        fullPath = await window.api.fs.resolveRepoPath(currentRepoPath, path)
+        fileExists = await window.api.fs.pathExists(fullPath)
+      } catch {
+        fullPath = null
+        fileExists = false
+      }
+    }
+    setFileMenu({ x, y, target: { path }, fullPath, fileExists })
+  }
+
   async function createPatch(commit: GraphCommit): Promise<void> {
     if (!currentRepoPath) return
     try {
@@ -399,9 +402,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     }
   }
 
-  async function copyHash(hash: string): Promise<void> {
+  async function copyText(text: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(hash)
+      await navigator.clipboard.writeText(text)
     } catch {
       // clipboard unavailable: nothing useful to report
     }
@@ -526,9 +529,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     return count
   }, [graph, log])
 
-  const [requestedPage, setPage] = useState(saved?.requestedPage ?? 1)
   const restoreHash = useRef(saved?.hash)
   const hash = selectedCommit?.hash ?? null
+  const { contents } = useDiffFileContents(currentRepoPath, workbench ? null : selectedCommit?.selectedPath ?? null, 'commit', hash)
   useEffect(() => {
     // 显式跳转优先，只恢复当前日志仍包含的提交，避免清空选择后再次自动打开。
     if (hash || historyFocus) restoreHash.current = null
@@ -541,19 +544,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   useEffect(() => {
     if (!currentRepoPath) return
     useRepoStore.getState().saveViewContext(currentRepoPath, {
-      history: { query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, limit: log.length }
+      history: { query, useRegex, matchCase, authorFilter, dateFilter, logPath, logBranch, logScope, hash, limit: log.length }
     })
-  }, [currentRepoPath, query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, log.length])
-  const pageKey = `${query}\0${useRegex}\0${matchCase}\0${authorFilter ?? ''}\0${dateFilter.kind}\0${logPath ?? ''}\0${logBranch ?? ''}`
-  const [pageKeyShown, setPageKeyShown] = useState(pageKey)
-  if (pageKeyShown !== pageKey) {
-    setPageKeyShown(pageKey)
-    setPage(1)
-  }
-  const pageCount = Math.max(1, Math.ceil(filteredLog.length / HISTORY_PAGE_SIZE))
-  const page = Math.min(requestedPage, pageCount)
-  // The graph is one continuous, virtualized canvas; paging would cut its lanes.
-  const visibleLog = graphMode ? filteredLog : filteredLog.slice((page - 1) * HISTORY_PAGE_SIZE, page * HISTORY_PAGE_SIZE)
+  }, [currentRepoPath, query, useRegex, matchCase, authorFilter, dateFilter, logPath, logBranch, logScope, hash, log.length])
 
   const detailDraggingRef = useRef(false)
   const detailMaxWidth = Math.max(210, Math.min(520, workbench?.detailMaxWidth ?? 520))
@@ -604,7 +597,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const detailInfoRef = useRef<HTMLDivElement>(null)
   // On a new selection, give the commit info enough height to show in full
   // when the pane allows it; manual divider drags stand until the next click.
-  useLayoutEffect(() => {
+  const fitCommitInfo = useEffectEvent(() => {
     if (!workbench || !selectedCommitInfo) return
     const container = detailPaneRef.current
     const info = detailInfoRef.current
@@ -617,7 +610,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       Math.max(25, Math.floor(((container.clientHeight - info.scrollHeight - separatorHeight) / container.clientHeight) * 100))
     )
     if (desired !== detailFilesPercent) setDetailFilesPercent(desired)
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fit once per selected commit, not on every percent change
+  })
+  useLayoutEffect(() => {
+    if (selectedCommitInfo?.hash) fitCommitInfo()
   }, [selectedCommitInfo?.hash])
   const handleDetailFilesResizeStart = useCallback(
     (e: React.PointerEvent) => {
@@ -1142,8 +1137,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </div>,
           document.body
         )}
-      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
-      {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
+      <CommitList commits={filteredLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
     </div>
   )
 
@@ -1163,7 +1157,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       )}
       <div className="max-h-[42%] shrink-0 overflow-y-auto border-b border-default-border bg-obsidian-panel/50 px-3.5 py-2.5">
         <div className="flex items-start gap-2.5">
-          <h2 className="min-w-0 flex-1 text-title font-semibold text-primary-text">{selectedCommitInfo.summary}</h2>
+          <h2 className="min-w-0 flex-1 text-title font-semibold leading-snug text-primary-text">{selectedCommitInfo.summary}</h2>
           <button
             type="button"
             onClick={() => {
@@ -1185,9 +1179,13 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             <span className={narrow ? 'sr-only' : undefined}>{ui.exploreBug}</span>
           </button>
         </div>
-        <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">
-          {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} · <span className="font-mono">{selectedCommitInfo.shortHash}</span>
-          {selectedCommitInfo.parents.length > 1 && <> · {g.mergeCommit}</>}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption leading-5 tabular-nums text-tertiary-text">
+          <span>{selectedCommitInfo.authorName}</span>
+          <span aria-hidden>·</span>
+          <span>{formatDate(fmt, selectedCommitInfo.date)}</span>
+          <span aria-hidden>·</span>
+          <span className="font-mono">{selectedCommitInfo.shortHash}</span>
+          {selectedCommitInfo.parents.length > 1 && <><span aria-hidden>·</span><span>{g.mergeCommit}</span></>}
         </p>
         <ContainedIn hash={selectedCommitInfo.hash} />
         {commitTags.length > 0 && (
@@ -1206,7 +1204,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
             ))}
           </div>
         )}
-        {selectedCommitInfo.body && <p className="mt-1.5 whitespace-pre-wrap text-caption text-secondary-text">{selectedCommitInfo.body}</p>}
+        {selectedCommitInfo.body && <p className="mt-2.5 whitespace-pre-wrap text-caption leading-[1.75] text-secondary-text">{selectedCommitInfo.body}</p>}
       </div>
 
       <div className={`flex min-h-0 flex-1 ${narrow ? 'flex-col' : ''}`}>
@@ -1223,7 +1221,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
               const filePath = file.path
               const shownPath = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
               return (
-                <li key={file.path} className="group/file flex items-center gap-0.5">
+                // Right-click anywhere on the row opens the file menu.
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                <li key={file.path} className="group/file flex items-center gap-0.5" onContextMenu={(e) => void openCommitFileMenu(e, filePath)}>
                   <button
                     type="button"
                     onClick={() => selectCommitFile(file.path)}
@@ -1282,7 +1282,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         )}
 
         <div className="min-w-0 flex-1 overflow-auto">
-          <DiffViewer diffText={commitDiffText} />
+          <DiffViewer diffText={commitDiffText} repoPath={currentRepoPath} filePath={selectedCommit?.selectedPath ?? undefined} {...contents} />
         </div>
       </div>
     </div>
@@ -1354,9 +1354,28 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           if (target) void revertCommit(target.hash)
         }}
       />
+      <ConfirmDialog
+        open={undoTarget !== null}
+        title={t.undoCommitDialogTitle}
+        message={undoTarget ? t.undoCommitDialogMessage(undoTarget.summary, undoTarget.shortHash) : ''}
+        confirmLabel={t.undoCommitConfirm}
+        onCancel={() => setUndoTarget(null)}
+        onConfirm={() => {
+          const target = undoTarget
+          setUndoTarget(null)
+          if (!target) return
+          void undoLastCommit(target.hash).then((ok) => {
+            if (!ok) return
+            const { commitSummary, commitDescription, setCommitDraft } = useRepoStore.getState()
+            if (!commitSummary.trim() && !commitDescription.trim()) {
+              setCommitDraft({ summary: target.summary, description: target.body })
+            }
+          })
+        }}
+      />
       {menu && createPortal(
         <div ref={menuRef} role="menu" aria-label={t.commitMenu} className="fixed z-50 min-w-[236px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating" style={{ left: menu.x, top: menu.y }}>
-          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyHash(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
+          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyText(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
           <button
             type="button"
             role="menuitem"
@@ -1373,6 +1392,21 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           <hr className="my-1 h-px border-0 bg-default-border" />
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setBranchFrom({ hash: commit.hash, shortHash: commit.shortHash }) }}><GitBranchPlus size={13} aria-hidden />{t.branchHere}</button>
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setTagTarget({ hash: commit.hash, shortHash: commit.shortHash }) }}><Tag size={13} aria-hidden />{t.createTagMenu}</button>
+          {canUndoCommit(menu.commit, log, remoteBranches.length > 0, status?.operation ?? (status?.mergeInProgress ? 'merge' : null)) && (
+            <button
+              type="button"
+              role="menuitem"
+              className="wb-history-menu-item"
+              disabled={repoBusy}
+              onClick={() => {
+                const commit = menu.commit
+                setMenu(null)
+                setUndoTarget({ hash: commit.hash, shortHash: commit.shortHash, summary: commit.summary, body: commit.body })
+              }}
+            >
+              <RotateCcw size={13} aria-hidden />{t.undoCommit}
+            </button>
+          )}
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { setRevertTarget(menu.commit); setMenu(null) }}><Undo2 size={13} aria-hidden />{t.revert}</button>
         </div>, document.body)}
       <RevisionDiffModal
@@ -1380,6 +1414,24 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         revision={diffWithWorking?.hash ?? null}
         subtitle={diffWithWorking ? `${diffWithWorking.shortHash} · ${diffWithWorking.summary}` : undefined}
         onClose={() => setDiffWithWorking(null)}
+      />
+      <FileContextMenu
+        open={fileMenu !== null}
+        x={fileMenu?.x ?? 0}
+        y={fileMenu?.y ?? 0}
+        target={fileMenu?.target ?? null}
+        fullPath={fileMenu?.fullPath ?? null}
+        fileExists={fileMenu?.fileExists ?? false}
+        onClose={() => setFileMenu(null)}
+        onCopy={(text) => void copyText(text)}
+        onShowInExplorer={(path) => {
+          if (currentRepoPath) void window.api.shell.showItemInFolder(currentRepoPath, path).catch(() => undefined)
+        }}
+        onOpenDefault={(path) => {
+          if (currentRepoPath) void window.api.shell.openPath(currentRepoPath, path).catch(() => undefined)
+        }}
+        onOpenSource={workbench ? (path) => useWorkbenchLayoutStore.getState().setSelectedProjectFile(path) : undefined}
+        onShowTimeline={(path) => openFileInsight(path)}
       />
       <ConfirmDialog
         open={pendingExplore !== null}
@@ -1444,7 +1496,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                         const filePath = file.path
                         const shownPath = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
                         return (
-                          <li key={file.path} className="group/file flex items-center gap-0.5">
+                          // Right-click anywhere on the row opens the file menu.
+                          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                          <li key={file.path} className="group/file flex items-center gap-0.5" onContextMenu={(e) => void openCommitFileMenu(e, filePath)}>
                             <button
                               type="button"
                               onClick={() => {
@@ -1504,9 +1558,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                   />
 
                   {/* Lower: commit summary, metadata, body & quick actions */}
-                  <div ref={detailInfoRef} className="min-h-0 flex-1 overflow-y-auto bg-obsidian-panel px-2.5 py-2">
-                    <div className="flex items-start gap-1.5">
-                      <h2 className="min-w-0 flex-1 text-caption font-semibold leading-snug text-primary-text [overflow-wrap:anywhere]">
+                  <div ref={detailInfoRef} className="min-h-0 flex-1 overflow-y-auto bg-obsidian-panel py-3">
+                    <div className="flex items-start gap-2">
+                      <h2 className="min-w-0 flex-1 text-body font-semibold leading-[1.45] text-primary-text [overflow-wrap:anywhere]">
                         {selectedCommitInfo.summary}
                       </h2>
                       <button
@@ -1529,18 +1583,21 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                         <Bug size={12} aria-hidden />
                       </button>
                     </div>
-                    <p className="mt-0.5 text-meta tabular-nums text-tertiary-text">
-                      {selectedCommitInfo.authorName} · {formatDate(fmt, selectedCommitInfo.date)} ·{' '}
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption leading-5 tabular-nums text-tertiary-text">
+                      <span>{selectedCommitInfo.authorName}</span>
+                      <span aria-hidden>·</span>
+                      <span>{formatDate(fmt, selectedCommitInfo.date)}</span>
+                      <span aria-hidden>·</span>
                       <span className="font-mono">{selectedCommitInfo.shortHash}</span>
                     </p>
                     {selectedCommitInfo.body && (
-                      <p className="mt-1.5 whitespace-pre-wrap text-meta leading-relaxed text-secondary-text">
+                      <p className="mt-2.5 whitespace-pre-wrap text-caption leading-[1.75] text-secondary-text">
                         {selectedCommitInfo.body}
                       </p>
                     )}
                     <ContainedIn hash={selectedCommitInfo.hash} />
                     {commitTags.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-0.5">
+                      <div className="mt-2 flex flex-wrap items-center gap-0.5">
                         {commitTags.map((tag) => (
                           <button
                             key={tag.name}

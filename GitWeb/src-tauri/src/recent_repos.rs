@@ -23,10 +23,35 @@ const MAX_UNGROUPED: usize = 20;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
 pub struct RepoGroup {
     pub id: String,
     pub name: String,
     pub collapsed: bool,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub repo_order: Vec<String>,
+    #[serde(default)]
+    pub last_repo_path: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct RepoGroupPatch {
+    #[cfg_attr(test, ts(optional))]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "patch_color")]
+    #[cfg_attr(test, ts(optional))]
+    pub color: Option<Option<String>>,
+    #[cfg_attr(test, ts(optional))]
+    pub repo_order: Option<Vec<String>>,
+}
+
+// 缺省时保留原色，显式 null 清除颜色。
+fn patch_color<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::deserialize(d).map(Some)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -135,6 +160,10 @@ fn normalize(raw: Option<Value>) -> StoredFile {
                     Some(RepoGroup {
                         id: text(group, "id")?,
                         name: text(group, "name")?,
+                        color: text(group, "color"),
+                        repo_order: group.get("repoOrder").and_then(Value::as_array).into_iter().flatten()
+                            .filter_map(|p| p.as_str().map(String::from)).collect(),
+                        last_repo_path: text(group, "lastRepoPath"),
                         collapsed: group.get("collapsed").and_then(Value::as_bool).unwrap_or(false),
                     })
                 })
@@ -155,7 +184,29 @@ fn normalize(raw: Option<Value>) -> StoredFile {
                 .collect()
         })
         .unwrap_or_default();
-    StoredFile { version: 2, groups, repos: dedupe(repos) }
+    let mut file = StoredFile { version: 2, groups, repos: dedupe(repos) };
+    reconcile_groups(&mut file);
+    file
+}
+
+// 按标签顺序取出已有成员，再按最近列表顺序补齐新成员，打开仓库不会改变标签位置。
+fn reconcile_groups(file: &mut StoredFile) {
+    for group in &mut file.groups {
+        group.color = group.color.take().filter(|c| matches!(c.as_str(),
+            "viz-1" | "viz-2" | "viz-3" | "viz-4" | "viz-5" | "viz-6" | "viz-7" | "viz-8"));
+        let mut members: Vec<_> = file.repos.iter()
+            .filter(|r| r.group_id.as_ref() == Some(&group.id)).map(|r| &r.path).collect();
+        let mut order = Vec::new();
+        for path in &group.repo_order {
+            if let Some(i) = members.iter().position(|p| paths::same_path(p, path)) {
+                order.push(members.remove(i).clone());
+            }
+        }
+        order.extend(members.into_iter().cloned());
+        group.last_repo_path = group.last_repo_path.as_ref()
+            .and_then(|last| order.iter().find(|p| paths::same_path(p, last)).cloned());
+        group.repo_order = order;
+    }
 }
 
 /// Drops loose repositories that vanished from disk or fell past the cap.
@@ -193,7 +244,11 @@ fn to_data(file: StoredFile) -> RecentReposData {
 }
 
 fn mutate(dir: &Path, updater: impl FnOnce(StoredFile) -> StoredFile) -> io::Result<RecentReposData> {
-    update_json(&dir.join(FILE_NAME), |raw| prune_and_cap(updater(normalize(raw)))).map(to_data)
+    update_json(&dir.join(FILE_NAME), |raw| {
+        let mut file = prune_and_cap(updater(normalize(raw)));
+        reconcile_groups(&mut file);
+        file
+    }).map(to_data)
 }
 
 /// Read-only: prunes for the caller's view but never writes, so a listing does
@@ -215,7 +270,12 @@ pub fn add(dir: &Path, paths: &[String]) -> io::Result<RecentReposData> {
             })
             .collect();
         file.repos.retain(|r| !incoming.iter().any(|path| paths::same_path(path, &r.path)));
-        file.repos.splice(0..0, added);
+        if let [repo] = added.as_slice() {
+            if let Some(group) = file.groups.iter_mut().find(|g| Some(&g.id) == repo.group_id.as_ref()) {
+                group.last_repo_path = Some(repo.path.clone());
+            }
+        }
+        file.repos.splice(0..0, dedupe(added));
         file
     })
 }
@@ -223,16 +283,24 @@ pub fn add(dir: &Path, paths: &[String]) -> io::Result<RecentReposData> {
 /// Repositories that changed folder keep their place in the list and in their group.
 pub fn move_repos(dir: &Path, moves: &[RepoMove]) -> io::Result<RecentReposData> {
     mutate(dir, |mut file| {
+        let relocate = |path: &str| moves.iter().find_map(|m| {
+            let suffix = suffix_under(&canonical(&m.from), path)?;
+            Some(canonical(&Path::new(&m.to).join(suffix).to_string_lossy()))
+        });
+        for group in &mut file.groups {
+            for path in group.repo_order.iter_mut().chain(&mut group.last_repo_path) {
+                if let Some(target) = relocate(path) {
+                    *path = target;
+                }
+            }
+        }
         for repo in &mut file.repos {
-            let moved = moves.iter().find_map(|m| {
-                let suffix = suffix_under(&canonical(&m.from), &repo.path)?;
-                Some(canonical(&Path::new(&m.to).join(suffix).to_string_lossy()))
-            });
-            if let Some(path) = moved {
+            if let Some(path) = relocate(&repo.path) {
                 repo.name = paths::basename(&path);
                 repo.path = path;
             }
         }
+        file.repos = dedupe(file.repos);
         file
     })
 }
@@ -255,22 +323,54 @@ pub fn new_id() -> String {
     format!("{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..32])
 }
 
-pub fn create_group(dir: &Path, name: &str) -> io::Result<RecentReposData> {
+pub fn create_group(dir: &Path, name: &str, color: Option<String>) -> io::Result<RecentReposData> {
     let name = match name.trim() {
         "" => "Nova pasta".to_string(),
         trimmed => trimmed.to_string(),
     };
     mutate(dir, |mut file| {
-        file.groups.push(RepoGroup { id: new_id(), name, collapsed: false });
+        file.groups.push(RepoGroup { id: new_id(), name, collapsed: false, color, repo_order: vec![], last_repo_path: None });
         file
     })
 }
 
 pub fn rename_group(dir: &Path, id: &str, name: &str) -> io::Result<RecentReposData> {
-    let name = name.trim();
+    update_group(dir, id, RepoGroupPatch { name: Some(name.to_string()), ..Default::default() })
+}
+
+pub fn update_group(dir: &Path, id: &str, patch: RepoGroupPatch) -> io::Result<RecentReposData> {
     mutate(dir, |mut file| {
-        if let Some(group) = file.groups.iter_mut().find(|g| g.id == id && !name.is_empty()) {
-            group.name = name.to_string();
+        if let Some(group) = file.groups.iter_mut().find(|g| g.id == id) {
+            if let Some(name) = patch.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+                group.name = name.to_string();
+            }
+            if let Some(color) = patch.color {
+                group.color = color;
+            }
+            if let Some(order) = patch.repo_order {
+                group.repo_order = order;
+            }
+        }
+        file
+    })
+}
+
+pub fn set_group_repos(dir: &Path, id: &str, paths: Vec<String>) -> io::Result<RecentReposData> {
+    mutate(dir, |mut file| {
+        let Some(group) = file.groups.iter_mut().find(|g| g.id == id) else { return file };
+        for repo in &mut file.repos {
+            if repo.group_id.as_deref() == Some(id) {
+                repo.group_id = None;
+            }
+        }
+        group.repo_order = paths.iter().map(|p| canonical(p)).collect();
+        for path in &group.repo_order {
+            let group_id = Some(id.to_string());
+            if let Some(repo) = file.repos.iter_mut().find(|r| paths::same_path(&r.path, path)) {
+                repo.group_id = group_id;
+            } else {
+                file.repos.push(StoredRepo { name: paths::basename(path), path: path.clone(), group_id });
+            }
         }
         file
     })
@@ -334,7 +434,16 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         }
         "recentRepos:createGroup" => {
             let name: String = args.get(0)?;
-            blocking(move || create_group(&dir, &name)).await
+            let color = args.get(1)?;
+            blocking(move || create_group(&dir, &name, color)).await
+        }
+        "recentRepos:updateGroup" => {
+            let (id, patch): (String, _) = (args.get(0)?, args.get(1)?);
+            blocking(move || update_group(&dir, &id, patch)).await
+        }
+        "recentRepos:setGroupRepos" => {
+            let (id, paths): (String, _) = (args.get(0)?, args.get(1)?);
+            blocking(move || set_group_repos(&dir, &id, paths)).await
         }
         "recentRepos:renameGroup" => {
             let (id, name): (String, String) = (args.get(0)?, args.get(1)?);
@@ -381,11 +490,54 @@ mod tests {
     }
 
     #[test]
+    fn legacy_workspace_order_survives_mru_and_moves() {
+        let dir = TempDir::new("workspace");
+        let (a, b, c) = (dir.dir("a"), dir.dir("b"), dir.dir("c"));
+        let raw = serde_json::json!({"version":2,"groups":[{"id":"g","name":"G"}],
+            "repos":[{"path":a,"groupId":"g"},{"path":b,"groupId":"g"}]});
+        fs::write(dir.0.join(FILE_NAME), raw.to_string()).unwrap();
+        let group = &list(&dir.0).groups[0];
+        assert_eq!(group.repo_order, [a.clone(), b.clone()]);
+        assert_eq!((&group.color, &group.last_repo_path), (&None, &None));
+        let data = add(&dir.0, std::slice::from_ref(&b)).unwrap();
+        assert_eq!(data.repos[0].path, b);
+        assert_eq!(data.groups[0].repo_order, group.repo_order);
+        assert_eq!(data.groups[0].last_repo_path.as_ref(), Some(&b));
+        let data = move_repos(&dir.0, &[RepoMove { from: b, to: c.clone() }]).unwrap();
+        assert_eq!(data.groups[0].last_repo_path.as_ref(), Some(&c));
+        assert_eq!(data.groups[0].repo_order, [a, c]);
+    }
+
+    #[test]
+    fn workspace_patch_and_exact_membership() {
+        let dir = TempDir::new("patch");
+        let (a, b, c) = (dir.dir("a"), dir.dir("b"), dir.dir("c"));
+        let data = create_group(&dir.0, "G", Some("viz-9".into())).unwrap();
+        assert_eq!(data.groups[0].color, None);
+        let g = &data.groups[0].id;
+        let h = &create_group(&dir.0, "H", Some("viz-1".into())).unwrap().groups[1].id;
+        set_group_repos(&dir.0, g, vec![a.clone(), b.clone(), c.clone()]).unwrap();
+        let patch = |v| update_group(&dir.0, g, serde_json::from_value(v).unwrap()).unwrap().groups.remove(0);
+        let group = patch(serde_json::json!({"name":" New ","color":"viz-8","repoOrder":[b,b,"gone"]}));
+        assert_eq!(group.name, "New");
+        assert_eq!(group.repo_order, [b.clone(), a.clone(), c.clone()]);
+        assert_eq!(patch(serde_json::json!({})).color.as_deref(), Some("viz-8"));
+        assert_eq!(patch(serde_json::json!({"color":null})).color, None);
+        add(&dir.0, std::slice::from_ref(&a)).unwrap();
+        set_group_repos(&dir.0, h, vec![a.clone()]).unwrap();
+        let data = set_group_repos(&dir.0, g, vec![c.clone()]).unwrap();
+        assert_eq!(data.groups[0].repo_order, [c]);
+        assert_eq!(data.groups[0].last_repo_path, None);
+        assert_eq!(data.groups[1].repo_order, [a]);
+        assert_eq!(data.repos[1].group_id, None);
+    }
+
+    #[test]
     fn re_adding_keeps_the_group() {
         let dir = TempDir::new("regroup");
         let a = dir.dir("a");
         add(&dir.0, std::slice::from_ref(&a)).unwrap();
-        let group = create_group(&dir.0, "  Work ").unwrap().groups[0].clone();
+        let group = create_group(&dir.0, "  Work ", None).unwrap().groups[0].clone();
         assert_eq!(group.name, "Work");
         set_repo_group(&dir.0, &a, Some(group.id.clone())).unwrap();
         let data = add(&dir.0, &[a]).unwrap();
@@ -397,7 +549,7 @@ mod tests {
         let dir = TempDir::new("prune");
         let (loose, grouped) = (dir.dir("loose"), dir.dir("grouped"));
         add(&dir.0, &[loose.clone(), grouped.clone()]).unwrap();
-        let group = create_group(&dir.0, "Work").unwrap().groups[0].id.clone();
+        let group = create_group(&dir.0, "Work", None).unwrap().groups[0].id.clone();
         set_repo_group(&dir.0, &grouped, Some(group)).unwrap();
         fs::remove_dir_all(&loose).unwrap();
         fs::remove_dir_all(&grouped).unwrap();
@@ -411,7 +563,7 @@ mod tests {
         let dir = TempDir::new("cap");
         let grouped = dir.dir("grouped");
         add(&dir.0, std::slice::from_ref(&grouped)).unwrap();
-        let group = create_group(&dir.0, "Work").unwrap().groups[0].id.clone();
+        let group = create_group(&dir.0, "Work", None).unwrap().groups[0].id.clone();
         set_repo_group(&dir.0, &grouped, Some(group)).unwrap();
         let many: Vec<String> = (0..25).map(|i| dir.dir(&format!("r{i}"))).collect();
         let data = add(&dir.0, &many).unwrap();
@@ -424,7 +576,7 @@ mod tests {
         let dir = TempDir::new("delete");
         let a = dir.dir("a");
         add(&dir.0, std::slice::from_ref(&a)).unwrap();
-        let group = create_group(&dir.0, "Work").unwrap().groups[0].id.clone();
+        let group = create_group(&dir.0, "Work", None).unwrap().groups[0].id.clone();
         set_repo_group(&dir.0, &a, Some(group.clone())).unwrap();
         set_group_collapsed(&dir.0, &group, true).unwrap();
         assert!(rename_group(&dir.0, &group, " ").unwrap().groups[0].collapsed);
@@ -452,7 +604,7 @@ mod tests {
         let dir = TempDir::new("move");
         let (site, api) = (dir.dir("site"), dir.dir("api"));
         add(&dir.0, &[api.clone(), site.clone()]).unwrap();
-        let group = create_group(&dir.0, "Work").unwrap().groups[0].id.clone();
+        let group = create_group(&dir.0, "Work", None).unwrap().groups[0].id.clone();
         set_repo_group(&dir.0, &site, Some(group.clone())).unwrap();
         let (new_site, new_api) = (dir.dir("acme/site"), dir.dir("acme/api"));
         let data = move_repos(

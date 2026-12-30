@@ -1,3 +1,4 @@
+import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -45,7 +46,7 @@ import { captureDust, prefersReducedMotion, type Dust } from '../lib/disintegrat
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
-import DiffViewer from '../components/DiffViewer'
+import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
 import { isOverlayActive } from '../lib/useFocusTrap'
 import ConflictResolver from '../components/ConflictResolver'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -61,8 +62,8 @@ import FileContextMenu, { type FileContextMenuTarget } from '../components/FileC
 import { basename } from '../lib/path'
 import { ignoreSensitive, unstageSensitive } from '../lib/sensitive'
 import { isConflicted, type CaseCollision, type FileLineStat, type StatusEntry } from '../../../shared/git'
-import { relativeTime } from '../lib/relativeTime'
 import { useLocale, useT } from '../lib/i18n'
+import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
 
@@ -93,8 +94,8 @@ const MIN_COMMIT_PANEL_HEIGHT = 136
 const MAX_COMMIT_PANEL_HEIGHT = 480
 const DEFAULT_COMMIT_PANEL_HEIGHT = 228
 const WB_HEIGHT_KEY = 'workbench.commitPanelHeight'
-const WB_MIN_COMMIT_HEIGHT = 168
-const WB_DEFAULT_COMMIT_HEIGHT = 176
+const WB_MIN_COMMIT_HEIGHT = 200
+const WB_DEFAULT_COMMIT_HEIGHT = 220
 /** Git's own convention: a summary that fits 72 columns stays whole in `log --oneline` and on GitHub. */
 const SUMMARY_SOFT_LIMIT = 72
 // The shortcuts accept Ctrl or Cmd (ctrlKey || metaKey); the help shows the one this keyboard has.
@@ -258,10 +259,11 @@ function UnstagedSectionHeader({
             type="button"
             onClick={onStageAll}
             disabled={count === 0 || busy}
-            className="section-action is-primary"
+            title={t.stageAll}
+            aria-label={t.stageAll}
+            className="wb-group-icon is-stage"
           >
-            {bulkAction === 'stage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
-            {bulkAction === 'stage' ? t.staging : t.stageAll}
+            {bulkAction === 'stage' ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <Plus size={13} aria-hidden />}
           </button>
         </span>
       </div>
@@ -557,6 +559,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const lockedSet = useMemo(() => new Set(lockedFiles), [lockedFiles])
   const selectedEntry = selectedFile ? status?.entries.find((item) => item.path === selectedFile.path) : undefined
   const selectedIsUntracked = selectedEntry?.index === '?' && selectedEntry.worktree === '?'
+  const { contents } = useDiffFileContents(
+    currentRepoPath, selectedIsUntracked || selectedFile?.conflicted ? null : selectedFile?.path ?? null,
+    selectedFile?.staged ? 'staged' : 'unstaged', null, diffText
+  )
   const hunkMode = useMemo<'stage' | 'unstage' | 'none'>(() => {
     if (!selectedFile || selectedFile.conflicted) return 'none'
     if (!selectedEntry || selectedIsUntracked) return 'none'
@@ -619,6 +625,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const [aiError, setAiError] = useState<string | null>(null)
   const [liveMessage, setLiveMessage] = useState('')
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH)
+  const expandedSidebarWidthRef = useRef<number | null>(null)
+  const lastSidebarDownRef = useRef<{ time: number; x: number } | null>(null)
   const effectiveSidebarWidth = workbench ? workbench.width : sidebarWidth
   const updateSidebarWidth = useCallback(
     (next: number) => {
@@ -629,6 +637,16 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     [workbench]
   )
   const inWorkbench = Boolean(workbench)
+  const toggleSidebarWidth = useCallback(() => {
+    const expandedWidth = inWorkbench ? WORKBENCH_BOUNDS.commitWidth.max : MAX_SIDEBAR_WIDTH
+    if (expandedSidebarWidthRef.current !== null && effectiveSidebarWidth === expandedWidth) {
+      updateSidebarWidth(expandedSidebarWidthRef.current)
+      expandedSidebarWidthRef.current = null
+      return
+    }
+    expandedSidebarWidthRef.current = effectiveSidebarWidth
+    updateSidebarWidth(expandedWidth)
+  }, [effectiveSidebarWidth, inWorkbench, updateSidebarWidth])
   const [commitPanelHeight, setCommitPanelHeight] = useState(() => {
     if (!workbench) return DEFAULT_COMMIT_PANEL_HEIGHT
     try {
@@ -678,6 +696,15 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
   const handleResizeStart = useCallback(
     (e: React.MouseEvent) => {
+      const now = performance.now()
+      const lastDown = lastSidebarDownRef.current
+      lastSidebarDownRef.current = { time: now, x: e.clientX }
+      if (lastDown && now - lastDown.time < 400 && Math.abs(e.clientX - lastDown.x) < 5) {
+        lastSidebarDownRef.current = null
+        e.preventDefault()
+        toggleSidebarWidth()
+        return
+      }
       e.preventDefault()
       draggingRef.current = true
       const startX = e.clientX
@@ -702,7 +729,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       document.addEventListener('pointerup', onMouseUp)
       document.addEventListener('pointercancel', onMouseUp)
     },
-    [effectiveSidebarWidth, updateSidebarWidth]
+    [effectiveSidebarWidth, toggleSidebarWidth, updateSidebarWidth]
   )
 
   const handleCommitPanelResizeStart = useCallback(
@@ -1620,7 +1647,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               <span className="ml-auto flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  className={hasSelection ? 'wb-group-pill' : 'wb-group-icon'}
+                  className={hasSelection ? 'wb-group-pill' : (checked ? 'wb-group-icon' : 'wb-group-icon is-stage')}
                   aria-label={stageActionLabel}
                   title={stageActionLabel}
                   disabled={!row.count || !!bulkAction || isBusy}
@@ -1629,7 +1656,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                     else void (hasSelection ? handleStageSubset(selectedPaths) : handleStageAll())
                   }}
                 >
-                  {checked ? <Minus size={13} aria-hidden /> : <Plus size={13} aria-hidden />}
+                  {bulkAction === (checked ? 'unstage' : 'stage')
+                    ? <Loader2 size={11} className="animate-spin" aria-hidden />
+                    : (checked ? <Minus size={13} aria-hidden /> : <Plus size={13} aria-hidden />)}
                   {hasSelection && <span className="tabular-nums">{selectedPaths.length}</span>}
                 </button>
               </span>
@@ -1647,7 +1676,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 disabled={!row.count || !!bulkAction || isBusy}
                 onClick={() => void handleUnstageAll()}
               >
-                <Minus size={13} aria-hidden />
+                {bulkAction === 'unstage' ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <Minus size={13} aria-hidden />}
               </button>
             </>
           )}
@@ -1892,23 +1921,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         </div>
         )}
 
-        {totalCount === 0 && committing ? (
-          // The rows leave as soon as the commit lands, but their frozen dust
-          // snapshot stays until the whole operation (push included) is done.
-          // Hold the empty state until then so it arrives with the crumble.
+        {totalCount === 0 ? (
           <div className="min-h-0 flex-1" />
-        ) : totalCount === 0 ? (
-          <EmptyState icon={Check} tone="success" title={t.cleanTree} hint={t.cleanTreeHint} className="clean-tree min-h-0 flex-1 justify-center px-4 py-2">
-            {log[0] && (
-              <p
-                className="mt-2.5 inline-flex max-w-[260px] items-center gap-1.5 rounded-pill border border-default-border bg-hover-overlay px-2.5 py-1 text-meta text-tertiary-text"
-                title={log[0].summary}
-              >
-                <GitCommitHorizontal size={11} className="shrink-0 opacity-75" aria-hidden />
-                <span className="truncate">{t.lastCommitLine(log[0].summary, relativeTime(aiLanguage, log[0].date))}</span>
-              </p>
-            )}
-          </EmptyState>
         ) : (
           <div
             ref={listRef}
@@ -1966,7 +1980,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
         <div
           ref={commitPanelRef}
-          className={`flex shrink-0 flex-col border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel overflow-hidden' : 'overflow-y-auto gap-1.5 p-2.5'}`}
+          className={`flex shrink-0 flex-col border-t border-default-border bg-obsidian-panel ${inWorkbench ? 'wb-commit-panel overflow-hidden' : 'overflow-y-auto gap-2 p-3'}`}
           style={
             workbench
               ? { height: displayHeight }
@@ -2032,9 +2046,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                   ? t.generatingWithAgent
                   : canConcludeMerge
                     ? t.summaryOptionalMerge
-                    : t.summaryRequired
+                    : t.summaryPlaceholder
               }
               aria-label={t.commitSummary}
+              aria-required={!canConcludeMerge}
               value={summary}
               onChange={(e) => setSummary(e.target.value.replace(/\r?\n/g, ' '))}
               onKeyDown={(e) => {
@@ -2043,8 +2058,13 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 if (e.key === 'Enter') e.preventDefault()
               }}
               rows={1}
-              className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+              className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium leading-[1.45] text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
             />
+            {!canConcludeMerge && summary.length === 0 && (
+              <span aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2.5 text-caption leading-none text-danger-red">
+                *
+              </span>
+            )}
             {summary.length > 0 && (
               <span
                 className={`pointer-events-none absolute top-3 right-3 text-caption tabular-nums ${summary.length > SUMMARY_SOFT_LIMIT ? 'text-attention-orange' : 'text-tertiary-text'}`}
@@ -2063,7 +2083,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
-                className="commit-description max-h-32 min-h-10 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 pt-2 pb-11 text-body text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
+                className="commit-description max-h-32 min-h-10 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 pt-3 pb-11 text-body leading-[1.55] text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
               />
               <div className="wb-commit-footer pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 px-2.5 pb-[7px]">
                 <button
@@ -2157,6 +2177,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           aria-valuenow={effectiveSidebarWidth}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an ARIA window splitter (separator with a value): focusable on purpose
           tabIndex={0}
+          title={t.resizeChangesPanel}
           onPointerDown={handleResizeStart}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {
@@ -2187,27 +2208,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             <ArrowLeft size={16} aria-hidden /> {t.files}
           </button>
         )}
-        {selectedFile && diffText && !(selectedFile.conflicted && conflictContent !== null) && (
-          <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
-            {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}
-            <span className="flex min-w-0 flex-1 items-baseline gap-2" title={selectedFile.path}>
-              <span className="max-w-full shrink-0 truncate text-body font-semibold text-primary-text">{splitPath(selectedFile.path).name}</span>
-              <span className="min-w-0 truncate text-meta text-tertiary-text">{splitPath(selectedFile.path).dir}</span>
-            </span>
-            {selectedStat && <LineStat stat={selectedStat} />}
-            <button
-              type="button"
-              onClick={() => void explainDiff(selectedFile.path, diffText)}
-              disabled={!aiConfigured || aiBusy}
-              title={aiConfigured ? ui.explainDiff : aiNotConfigured}
-              aria-label={aiConfigured ? ui.explainDiffAria(selectedFile.path) : aiNotConfigured}
-              className="btn-secondary h-6 shrink-0 gap-1 px-2 text-meta disabled:opacity-40"
-            >
-              <Sparkles size={12} aria-hidden />
-              {ui.explainDiff}
-            </button>
-          </div>
-        )}
         <div className="min-h-0 flex-1 overflow-auto">
           {selectedFile?.conflicted && conflictContent !== null ? (
             <ConflictResolver path={selectedFile.path} content={conflictContent} />
@@ -2220,10 +2220,37 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 </button>
               )}
             </EmptyState>
+          ) : selectedIsUntracked && currentRepoPath && selectedFile ? (
+            <FilePreviewer repoPath={currentRepoPath} filePath={selectedFile.path} />
           ) : (
             <DiffViewer
               diffText={diffText}
-              raw={selectedIsUntracked}
+              filePath={selectedFile?.path}
+              repoPath={currentRepoPath}
+              {...contents}
+              headerPrefix={selectedFile && diffText ? (
+                <>
+                  {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}
+                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={selectedFile.path}>
+                    <span className="max-w-full shrink-0 truncate font-mono text-[12px] font-semibold text-primary-text">{splitPath(selectedFile.path).name}</span>
+                    <span className="hidden min-w-0 truncate text-meta text-tertiary-text lg:inline">{splitPath(selectedFile.path).dir}</span>
+                  </span>
+                  {selectedStat && <LineStat stat={selectedStat} />}
+                </>
+              ) : undefined}
+              headerActions={selectedFile && diffText ? (
+                <button
+                  type="button"
+                  onClick={() => void explainDiff(selectedFile.path, diffText)}
+                  disabled={!aiConfigured || aiBusy}
+                  title={aiConfigured ? ui.explainDiff : aiNotConfigured}
+                  aria-label={aiConfigured ? ui.explainDiffAria(selectedFile.path) : aiNotConfigured}
+                  className="btn-secondary !h-6 shrink-0 gap-1 !px-2 text-meta disabled:opacity-40"
+                >
+                  <Sparkles size={12} aria-hidden />
+                  {ui.explainDiff}
+                </button>
+              ) : undefined}
               hunkMode={hunkMode}
               hunkActionsDisabled={isHunkBusy}
               onStageHunk={(index) => applySelectedHunk(index, 'stage')}
@@ -2345,6 +2372,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         onCopy={(text) => void handleCopyPath(text)}
         onShowInExplorer={(path) => void handleShowInExplorer(path)}
         onOpenDefault={(path) => void handleOpenDefault(path)}
+        onOpenSource={inWorkbench ? (path) => useWorkbenchLayoutStore.getState().setSelectedProjectFile(path) : undefined}
         onShowTimeline={(path) => useRepoStore.getState().openFileInsight(path)}
       />
     </div>

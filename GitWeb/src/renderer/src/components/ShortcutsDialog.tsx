@@ -7,11 +7,11 @@ import { useFocusTrap } from '../lib/useFocusTrap'
 export default function ShortcutsDialog({ close }: { close: () => void }): JSX.Element {
   const panel = useRef<HTMLDivElement>(null)
   useFocusTrap(panel, true, { onEscape: close })
-  const { topBar, common, changes } = useT()
+  const { topBar, common, changes, initial } = useT()
   const t = topBar.shortcuts
   const mod = /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'
   const groups = [
-    [t.navigation, [[mod + ' + K', topBar.commandPalette.trigger], ['↑ / ↓', changes.shortcutNavigate]]],
+    [t.navigation, [[mod + ' + K', topBar.commandPalette.trigger], [mod + ' + 1–9', initial.tabNumber], ['Ctrl + Tab / Ctrl + Shift + Tab', initial.cycleTabs], ['↑ / ↓', changes.shortcutNavigate]]],
     [t.changes, [
       [mod + ' + Enter', t.commit],
       [mod + ' + Shift + S', changes.shortcutStageAll],

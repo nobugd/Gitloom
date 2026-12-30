@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { computeGraphLayout } from '../src/renderer/src/lib/commitGraph'
+import { canUndoCommit, computeGraphLayout } from '../src/renderer/src/lib/commitGraph'
+import type { GraphCommit } from '../src/shared/git'
 
 const c = (hash: string, ...parents: string[]): { hash: string; parents: string[] } => ({ hash, parents })
 
@@ -43,5 +44,78 @@ describe('computeGraphLayout', () => {
       expect.objectContaining({ part: 'bottom', local: undefined })
     ])
     expect(p0.edges).toEqual([expect.objectContaining({ part: 'top', local: undefined })])
+  })
+})
+
+function graphCommit(overrides: Partial<GraphCommit> & Pick<GraphCommit, 'hash'>): GraphCommit {
+  return {
+    shortHash: overrides.hash.slice(0, 7),
+    summary: 'commit',
+    body: '',
+    authorName: 'Dev',
+    authorEmail: 'dev@example.com',
+    date: '2026-12-30T12:00:00Z',
+    parents: [],
+    refs: [],
+    ...overrides
+  }
+}
+
+describe('canUndoCommit', () => {
+  it('allows undoing only an unpushed HEAD commit when no operation is in progress', () => {
+    const head = graphCommit({
+      hash: 'cccc',
+      parents: ['bbbb'],
+      refs: [{ name: 'main', kind: 'local', current: true }],
+      unpublished: true
+    })
+    const olderLocal = graphCommit({
+      hash: 'bbbb',
+      parents: ['aaaa'],
+      unpublished: true
+    })
+    const pushed = graphCommit({
+      hash: 'aaaa',
+      refs: [{ name: 'origin/main', kind: 'remote' }],
+      unpublished: false
+    })
+    const log = [head, olderLocal, pushed]
+
+    expect(canUndoCommit(head, log, true, null)).toBe(true)
+    expect(canUndoCommit(olderLocal, log, true, null)).toBe(false)
+    expect(canUndoCommit(pushed, log, true, null)).toBe(false)
+    expect(canUndoCommit(head, log, true, 'rebase')).toBe(false)
+  })
+
+  it('refuses pushed HEAD and allows HEAD in a local-only repository without remotes', () => {
+    const pushedHead = graphCommit({
+      hash: 'aaaa',
+      refs: [
+        { name: 'main', kind: 'local', current: true },
+        { name: 'origin/main', kind: 'remote' }
+      ],
+      unpublished: false
+    })
+    expect(canUndoCommit(pushedHead, [pushedHead], true, null)).toBe(false)
+
+    const localOnlyHead = graphCommit({
+      hash: '1111',
+      refs: [{ name: 'main', kind: 'local', current: true }]
+    })
+    expect(canUndoCommit(localOnlyHead, [localOnlyHead], false, null)).toBe(true)
+  })
+
+  it('falls back to graph remote-ref walk when unpublished flag is absent', () => {
+    const head = graphCommit({
+      hash: '2222',
+      parents: ['1111'],
+      refs: [{ name: 'main', kind: 'local', current: true }]
+    })
+    const remoteTip = graphCommit({
+      hash: '1111',
+      refs: [{ name: 'origin/main', kind: 'remote' }]
+    })
+    expect(canUndoCommit(head, [head, remoteTip], true, null)).toBe(true)
+    expect(canUndoCommit(remoteTip, [head, remoteTip], true, null)).toBe(false)
   })
 })

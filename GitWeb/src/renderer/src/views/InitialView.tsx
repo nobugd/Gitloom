@@ -1,4 +1,8 @@
+import WorkspaceManagerDialog, { DeleteWorkspaceDialog } from '../components/WorkspaceManagerDialog'
+import { orderedGroupRepos } from '../lib/workspaces'
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import DarkSurfaceButton from '../components/DarkSurfaceButton'
+import ThemeToggleButton from '../components/ThemeToggleButton'
 import CreateRepositoryDialog from '../components/CreateRepositoryDialog'
 import {
   AlertCircle,
@@ -30,7 +34,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import Github from '../components/icons/Github'
-import { useRepoStore } from '../store/repoStore'
+import { createWorkspace, useRepoStore } from '../store/repoStore'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import GithubLoginModal from '../components/GithubLoginModal'
@@ -264,9 +268,9 @@ function InitialView(): JSX.Element {
   const clearRepoSelection = useRepoStore((s) => s.clearRepoSelection)
   const clearBatchResults = useRepoStore((s) => s.clearBatchResults)
   const repoGroups = useRepoStore((s) => s.repoGroups)
-  const createRepoGroup = useRepoStore((s) => s.createRepoGroup)
+  const openWorkspace = useRepoStore((s) => s.openWorkspace)
   const renameRepoGroup = useRepoStore((s) => s.renameRepoGroup)
-  const deleteRepoGroup = useRepoStore((s) => s.deleteRepoGroup)
+  const [manager, setManager] = useState<string | null>(null)
   const moveRepoToGroup = useRepoStore((s) => s.moveRepoToGroup)
   const toggleRepoGroupCollapsed = useRepoStore((s) => s.toggleRepoGroupCollapsed)
   const updateSelectedRepos = useRepoStore((s) => s.updateSelectedRepos)
@@ -446,24 +450,10 @@ function InitialView(): JSX.Element {
   // repos get updated, and the column vanishing mid-run would shift the layout.
   const showSelection = updatablePaths.length > 0 || isBatchUpdating || batchSummary !== null
 
-  const reposByGroup = new Map<string, RecentRepository[]>()
-  const ungrouped: RecentRepository[] = []
-  for (const repo of recentRepos) {
-    if (repo.groupId === null) ungrouped.push(repo)
-    else {
-      const bucket = reposByGroup.get(repo.groupId)
-      if (bucket) bucket.push(repo)
-      else reposByGroup.set(repo.groupId, [repo])
-    }
-  }
+  const ungrouped = recentRepos.filter((repo) => !repo.groupId)
 
   async function handleCreateGroup(): Promise<void> {
-    const before = new Set(useRepoStore.getState().repoGroups.map((g) => g.id))
-    await createRepoGroup(t.newFolder)
-    // The id is minted in main, so the only way to know which one to focus is
-    // to diff against the ids we had before the call.
-    const created = useRepoStore.getState().repoGroups.find((g) => !before.has(g.id))
-    setNewGroupId(created?.id ?? null)
+    setNewGroupId(await createWorkspace())
   }
 
   async function handleOpen(): Promise<void> {
@@ -867,6 +857,7 @@ function InitialView(): JSX.Element {
               )}
               <nav className="ml-auto flex shrink-0 items-center">
                 <FooterIcon icon={Inbox} label={messagesLabel} badge={pendingMessages} onClick={() => setView('messages')} />
+                <FooterThemes />
                 <FooterIcon icon={Settings2} label={t.settings} onClick={() => setView('settings')} />
                 <FooterIcon icon={Info} label={t.about} onClick={() => setView('about')} />
               </nav>
@@ -898,8 +889,8 @@ function InitialView(): JSX.Element {
               )}
             </div>
 
-            {recentRepos.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {recentRepos.length > 0 && <>
                 <button
                   type="button"
                   className="rounded-md p-2 text-secondary-text hover:bg-hover-overlay"
@@ -921,33 +912,36 @@ function InitialView(): JSX.Element {
                     className="field h-[30px] w-full py-0 pl-8 text-caption"
                   />
                 </label>
-                <div className="clone-segmented w-auto" role="radiogroup" aria-label={t.groupingAria}>
-                  <SegmentThumb activeKey={grouping} />
-                  {(['manual', 'auto'] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={grouping === value}
-                      title={value === 'auto' ? t.groupingAutoHint : undefined}
-                      onClick={() => {
-                        setGrouping(value)
-                        saveRepoGrouping(value)
-                      }}
-                      className="clone-segment px-2.5"
-                    >
-                      {value === 'manual' ? t.groupingManual : t.groupingAuto}
-                    </button>
-                  ))}
-                </div>
-                {grouping === 'manual' && (
+              </>}
+              <div className="clone-segmented w-auto" role="radiogroup" aria-label={t.groupingAria}>
+                <SegmentThumb activeKey={grouping} />
+                {(['manual', 'auto'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={grouping === value}
+                    title={value === 'auto' ? t.groupingAutoHint : undefined}
+                    onClick={() => {
+                      setGrouping(value)
+                      saveRepoGrouping(value)
+                    }}
+                    className="clone-segment px-2.5"
+                  >
+                    {value === 'manual' ? t.groupingManual : t.groupingAuto}
+                  </button>
+                ))}
+              </div>
+              {grouping === 'manual' && (
+                <>
+                  <button type="button" onClick={() => setManager('')} className="btn-secondary h-[30px] px-2.5 text-caption">{t.manageWorkspaces}</button>
                   <button type="button" onClick={() => void handleCreateGroup()} disabled={isBusy} className="btn-secondary h-[30px] gap-1.5 px-2.5 text-caption">
                     <FolderPlus size={13} aria-hidden />
                     {t.newFolder}
                   </button>
-                )}
-              </div>
-            )}
+                </>
+              )}
+            </div>
           </header>
 
           {/* Northline Hero KPI telemetry strip */}
@@ -1052,7 +1046,7 @@ function InitialView(): JSX.Element {
             </div>
           )}
 
-          {recentRepos.length === 0 ? (
+          {recentRepos.length === 0 && (grouping === 'auto' || repoGroups.length === 0) ? (
             <EmptyBench title={t.emptyTitle} body={t.emptyBody} />
           ) : needle ? (
             filtered.length === 0 ? (
@@ -1095,12 +1089,16 @@ function InitialView(): JSX.Element {
             </div>
           ) : (
             <div className="-mx-2 flex flex-col gap-1">
-              {repoGroups.map((group) => (
-                <RepoGroupSection
+              {repoGroups.map((group) => {
+                const members = orderedGroupRepos(group, recentRepos)
+                return <RepoGroupSection
                   key={group.id}
                   id={group.id}
                   name={group.name}
-                  count={reposByGroup.get(group.id)?.length ?? 0}
+                  count={members.length}
+                  color={group.color}
+                  onOpen={members.some((r) => !r.missing) ? () => void openWorkspace(group.id) : undefined}
+                  onConfigure={() => setManager(group.id)}
                   collapsed={group.collapsed}
                   startEditing={group.id === newGroupId}
                   onToggleCollapsed={() => void toggleRepoGroupCollapsed(group.id)}
@@ -1111,9 +1109,9 @@ function InitialView(): JSX.Element {
                   onDelete={() => setGroupToDelete(group)}
                   onDropRepo={(path) => void moveRepoToGroup(path, group.id)}
                 >
-                  <ul className="flex flex-col gap-0.5">{(reposByGroup.get(group.id) ?? []).map(renderRepoCard)}</ul>
+                  <ul className="flex flex-col gap-0.5">{members.map(renderRepoCard)}</ul>
                 </RepoGroupSection>
-              ))}
+              })}
 
               {/* Stays mounted while dragging even when empty, so a row can be
                   pulled back out of a folder. */}
@@ -1133,7 +1131,8 @@ function InitialView(): JSX.Element {
           )}
 
           {/* Narrow windows hide the rail's footer; its links live here instead. */}
-          <footer className="flex justify-center gap-1 pt-2 lg:hidden">
+          <footer className="flex flex-wrap items-center justify-center gap-1 pt-2 lg:hidden">
+            <FooterThemes />
             {messagesLink}
             <button
               type="button"
@@ -1175,19 +1174,8 @@ function InitialView(): JSX.Element {
         onCancel={() => setFoundRepoPaths(null)}
       />
 
-      <ConfirmDialog
-        open={groupToDelete !== null}
-        title={t.deleteFolderTitle(groupToDelete?.name ?? '')}
-        message={t.deleteFolderMessage}
-        confirmLabel={t.deleteFolderConfirm}
-        danger
-        onCancel={() => setGroupToDelete(null)}
-        onConfirm={() => {
-          const target = groupToDelete
-          setGroupToDelete(null)
-          if (target) void deleteRepoGroup(target.id)
-        }}
-      />
+      {manager !== null && <WorkspaceManagerDialog initialId={manager} close={() => setManager(null)} />}
+      {groupToDelete && <DeleteWorkspaceDialog group={groupToDelete} close={() => setGroupToDelete(null)} />}
       <ConfirmDialog
         open={pullTarget !== null}
         title={t.pullTitle(pullTarget?.name ?? '')}
@@ -1205,6 +1193,15 @@ function InitialView(): JSX.Element {
 }
 
 /** A quiet icon at the end of the account row; the name lives in its tooltip. */
+const footerIconClass = 'relative flex size-8 items-center justify-center rounded-md text-tertiary-text transition-colors duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/10'
+
+function FooterThemes(): JSX.Element {
+  return <>
+    <ThemeToggleButton className={footerIconClass} />
+    <DarkSurfaceButton className={footerIconClass} />
+  </>
+}
+
 function FooterIcon({
   icon: Icon,
   label,
@@ -1222,7 +1219,7 @@ function FooterIcon({
       onClick={onClick}
       title={badge > 0 ? `${label} (${badge})` : label}
       aria-label={badge > 0 ? `${label} (${badge})` : label}
-      className="relative flex size-8 items-center justify-center rounded-md text-tertiary-text transition-colors duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/10"
+      className={footerIconClass}
     >
       <Icon size={16} aria-hidden />
       {badge > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-obsidian-panel bg-command-blue" aria-hidden />}

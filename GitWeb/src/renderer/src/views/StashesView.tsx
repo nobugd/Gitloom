@@ -1,3 +1,4 @@
+import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -148,6 +149,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   const activeStash = stashes.find((s) => s.hash === selectedHash) ?? (stashes.length === 1 ? stashes[0] : null)
   const anyOpen = stashes.some((s) => openHashes.has(s.hash))
   const activeDiff = embedded ? selectedStashDiff : localDiff
+  const { contents } = useDiffFileContents(currentRepoPath, embedded ? null : localDiff?.path ?? null, 'stash', localDiff?.stashRef ?? null)
 
   async function ensurePatchLoaded(stash: StashEntry): Promise<CachedStashPatch | null> {
     const existing = patchCache[stash.hash]
@@ -516,7 +518,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
               </span>
             </header>
             <div className="min-h-0 flex-1 overflow-auto">
-              <DiffViewer diffText={localDiff.diff} />
+              <DiffViewer diffText={localDiff.diff} repoPath={currentRepoPath} filePath={localDiff.path} {...contents} />
             </div>
           </>
         ) : (

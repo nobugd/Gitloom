@@ -11,6 +11,9 @@ import type { RepoUpdateStatus as RepoUpdateStatusReply } from './generated/Repo
 import type { StatusEntry } from './generated/StatusEntry'
 
 // The IPC types come from the Rust backend: `cargo test` writes them.
+export type DiffFileSource = 'unstaged' | 'staged' | 'commit' | 'stash'
+export type { DiffFileContents } from './generated/DiffFileContents'
+export type { RepoBinaryFile } from './generated/RepoBinaryFile'
 export type { BlameCommit } from './generated/BlameCommit'
 export type { BlameLine } from './generated/BlameLine'
 export type { BranchDeleteCheck } from './generated/BranchDeleteCheck'
@@ -48,6 +51,7 @@ export type { RebaseStep } from './generated/RebaseStep'
 export type { RecentReposData } from './generated/RecentReposData'
 export type { RecentRepository } from './generated/RecentRepository'
 export type { RepoChurn } from './generated/RepoChurn'
+export type { RepoGroupPatch } from './generated/RepoGroupPatch'
 export type { RepoGroup } from './generated/RepoGroup'
 export type { RepoStatus } from './generated/RepoStatus'
 export type { RepoUpdateResult } from './generated/RepoUpdateResult'

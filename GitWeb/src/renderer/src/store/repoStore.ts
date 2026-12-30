@@ -20,6 +20,7 @@ import type {
   RecentReposData,
   RecentRepository,
   RepoGroup,
+  RepoGroupPatch,
   RepoStatus,
   RepoUpdateResult,
   RepoUpdateStatus,
@@ -40,6 +41,7 @@ import { getT } from '../lib/i18n'
 import { directPushBlock } from '../lib/branchProtection'
 import { readConflictedFile } from '../lib/conflicts'
 import { displayFolder, isInsidePath, joinPath, pathKey } from '../lib/path'
+import { nextWorkspaceColor, orderedGroupRepos, pickWorkspaceTargetRepo } from '../lib/workspaces'
 import { loadLockedFiles, saveLockedFiles } from '../lib/lockedFiles'
 import { extractHunkPatch, parseFileDiff } from '../../../shared/patch'
 
@@ -58,13 +60,14 @@ interface SelectedCommit {
 }
 
 interface RepoViewContext {
+  commit?: { summary: string; description: string }
   history?: {
     query: string
     useRegex: boolean
     matchCase: boolean
     authorFilter: string | null
     dateFilter: { kind: 'all' | '1d' | '7d' | '30d' | '90d'; cutoffMs: number | null }
-    requestedPage: number
+    requestedPage?: number
     logPath: string | null
     logBranch: string | null
     logScope: 'branch' | 'all'
@@ -79,6 +82,7 @@ interface RepoViewContext {
 }
 
 interface RepoState {
+  repoTabBadges: Record<string, Pick<RepoUpdateStatus, 'branch' | 'localChanges' | 'ahead' | 'behind'>>
   repoViewContext: Record<string, RepoViewContext>
   saveViewContext: (path: string, context: RepoViewContext) => void
   currentRepoPath: string | null
@@ -148,7 +152,11 @@ interface RepoState {
   setCommitDraft: (draft: { summary?: string; description?: string }) => void
 
   loadRecentRepos: () => Promise<void>
-  createRepoGroup: (name: string) => Promise<void>
+  openWorkspace: (groupId: string) => Promise<boolean>
+  reorderGroupRepo: (groupId: string, fromPath: string, toPath: string) => Promise<void>
+  updateRepoGroup: (id: string, patch: RepoGroupPatch) => Promise<void>
+  setRepoGroupRepos: (id: string, paths: string[]) => Promise<void>
+  createRepoGroup: (name: string, color?: string | null) => Promise<void>
   renameRepoGroup: (id: string, name: string) => Promise<void>
   deleteRepoGroup: (id: string) => Promise<void>
   moveRepoToGroup: (path: string, groupId: string | null) => Promise<void>
@@ -162,7 +170,7 @@ interface RepoState {
   refreshRecentRepoChecks: (options?: { fetch?: boolean; visible?: ReadonlySet<string> }) => Promise<void>
   addRecentRepositories: (paths: string[]) => Promise<void>
   removeRecentRepo: (path: string) => Promise<void>
-  openRepository: (path: string) => Promise<void>
+  openRepository: (path: string, workspaceId?: string) => Promise<void>
   createRepository: (path: string, options?: { initialCommit?: boolean; publish?: boolean }) => Promise<void>
   /** Set by "create and publish": the top bar opens the publish dialog once the repo is open. */
   publishPrompt: boolean
@@ -198,7 +206,7 @@ interface RepoState {
   /** Creates the repo on GitHub, sets origin and pushes; null (with `error` set) on failure. */
   publishRepository: (input: PublishRepositoryInput) => Promise<PublishRepositoryResult | null>
   /** With `expectedHash`, refuses unless HEAD is still that commit and unpublished. */
-  undoLastCommit: (expectedHash?: string, api?: Window['api']) => Promise<void>
+  undoLastCommit: (expectedHash?: string, api?: Window['api']) => Promise<boolean>
   amendCommit: (summary?: string, description?: string) => Promise<void>
   applyHunk: (path: string, hunkIndex: number, action: 'stage' | 'unstage' | 'discard') => Promise<void>
   fetchRecentRepo: (path: string) => Promise<void>
@@ -308,6 +316,22 @@ function applyRecentData(
   set({ recentRepos: data.repos, repoGroups: data.groups })
 }
 
+// 工作区 ID 由后端分配，创建后只选中新返回的分组。
+export async function createWorkspace(): Promise<string | null> {
+  const { repoGroups, createRepoGroup } = useRepoStore.getState()
+  await createRepoGroup(getT().initial.newFolder, nextWorkspaceColor(repoGroups))
+  const before = new Set(repoGroups.map((g) => g.id))
+  return useRepoStore.getState().repoGroups.find((g) => !before.has(g.id))?.id ?? null
+}
+
+async function changeGroup(set: (partial: Partial<RepoState>) => void, request: Promise<RecentReposData>) {
+  try {
+    applyRecentData(set, await request)
+  } catch (err) {
+    set({ error: describeError(err) })
+  }
+}
+
 function describeError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err)
   // git's "'x' is already used by worktree at 'p'" (checkout, delete…) says
@@ -377,6 +401,30 @@ let repoOpenGeneration = 0
 let statusRequestSeq = 0
 let statusAppliedSeq = 0
 let statusFlight: { path: string; generation: number; done: Promise<void> } | undefined
+/** Tracked edits the user unstaged by hand; auto-staging leaves them alone until they are staged or disappear. */
+const autoStageSkipped = new Map<string, Set<string>>()
+
+function autoStageSkipSet(repoPath: string): Set<string> {
+  let set = autoStageSkipped.get(repoPath)
+  if (!set) {
+    set = new Set()
+    autoStageSkipped.set(repoPath, set)
+  }
+  return set
+}
+
+function tabBadges(state: RepoState, path: string, status: RepoStatus) {
+  const { branch, ahead, behind, entries } = status
+  return { ...state.repoTabBadges, [path]: { branch, ahead, behind, localChanges: entries.length } }
+}
+
+// 切换前保存草稿，空草稿覆盖旧内容，避免已提交的消息再次出现。
+function rememberRepo(state: RepoState) {
+  const { currentRepoPath: path, status, commitSummary: summary, commitDescription: description } = state
+  if (!path) return {}
+  state.saveViewContext(path, { commit: summary || description ? { summary, description } : undefined })
+  return status ? { repoTabBadges: tabBadges(state, path, status) } : {}
+}
 
 function checkedRepo(state: RepoState, path: string, check: RepoUpdateStatus) {
   return {
@@ -403,14 +451,16 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   currentRepoPath: null,
   recentRepos: [],
   repoGroups: [],
+  repoTabBadges: {},
   repoViewContext: {},
   saveViewContext: (path, context) => set(({ repoViewContext }) => {
     // 按最近使用顺序保留 16 个仓库，避免缓存文件内容或完整提交列表。
     const next = { ...repoViewContext }
     delete next[path]
     next[path] = { ...repoViewContext[path], ...context }
-    const paths = Object.keys(next)
-    if (paths.length > 16) delete next[paths[0]]
+    // 历史视图可淘汰，未提交的草稿必须保留。
+    const cached = Object.keys(next).filter((key) => !next[key].commit)
+    if (cached.length > 16) delete next[cached[0]]
     return { repoViewContext: next }
   }),
   recentRepoCheckedAt: {},
@@ -533,48 +583,38 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  createRepoGroup: async (name: string) => {
-    try {
-      applyRecentData(set, await window.api.recentRepos.createGroup(name))
-    } catch (err) {
-      set({ error: describeError(err) })
-    }
+  openWorkspace: async (id) => {
+    const group = get().repoGroups.find((g) => g.id === id)
+    const target = group && pickWorkspaceTargetRepo(group, get().recentRepos)
+    if (!target) return false
+    await get().openRepository(target.path)
+    return true
   },
 
-  renameRepoGroup: async (id: string, name: string) => {
-    try {
-      applyRecentData(set, await window.api.recentRepos.renameGroup(id, name))
-    } catch (err) {
-      set({ error: describeError(err) })
-    }
+  reorderGroupRepo: async (id, fromPath, toPath) => {
+    const group = get().repoGroups.find((g) => g.id === id)
+    if (!group) return
+    const repoOrder = orderedGroupRepos(group, get().recentRepos).map((r) => r.path)
+    const from = repoOrder.indexOf(fromPath)
+    const to = repoOrder.indexOf(toPath)
+    if (from < 0 || to < 0 || from === to) return
+    repoOrder.splice(to, 0, ...repoOrder.splice(from, 1))
+    await get().updateRepoGroup(id, { repoOrder })
   },
 
-  deleteRepoGroup: async (id: string) => {
-    try {
-      applyRecentData(set, await window.api.recentRepos.deleteGroup(id))
-    } catch (err) {
-      set({ error: describeError(err) })
-    }
-  },
-
-  moveRepoToGroup: async (path: string, groupId: string | null) => {
-    try {
-      applyRecentData(set, await window.api.recentRepos.setRepoGroup(path, groupId))
-    } catch (err) {
-      set({ error: describeError(err) })
-    }
-  },
+  createRepoGroup: (name, color) => changeGroup(set, window.api.recentRepos.createGroup(name, color)),
+  updateRepoGroup: (id, patch) => changeGroup(set, window.api.recentRepos.updateGroup(id, patch)),
+  setRepoGroupRepos: (id, paths) => changeGroup(set, window.api.recentRepos.setGroupRepos(id, paths)),
+  renameRepoGroup: (id, name) => changeGroup(set, window.api.recentRepos.renameGroup(id, name)),
+  deleteRepoGroup: (id) => changeGroup(set, window.api.recentRepos.deleteGroup(id)),
+  moveRepoToGroup: (path, groupId) => changeGroup(set, window.api.recentRepos.setRepoGroup(path, groupId)),
 
   // Pure UI state, but persisted so a collapsed folder stays collapsed across
   // restarts — hence an IPC round-trip rather than local state.
   toggleRepoGroupCollapsed: async (id: string) => {
     const group = get().repoGroups.find((g) => g.id === id)
     if (!group) return
-    try {
-      applyRecentData(set, await window.api.recentRepos.setGroupCollapsed(id, !group.collapsed))
-    } catch (err) {
-      set({ error: describeError(err) })
-    }
+    await changeGroup(set, window.api.recentRepos.setGroupCollapsed(id, !group.collapsed))
   },
 
   addRecentRepositories: async (paths: string[]) => {
@@ -603,7 +643,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     })
   },
 
-  openRepository: async (chosen: string) => {
+  openRepository: async (chosen, workspaceId) => {
     const generation = ++repoOpenGeneration
     set({ isBusy: true, error: null })
     try {
@@ -611,14 +651,25 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const path = await window.api.git.repositoryRoot(chosen)
       if (!path) throw new Error(getT().stores.notARepo(chosen))
       if (generation !== repoOpenGeneration) return
+      autoStageSkipped.delete(path)
 
+      // 先验证 Git 根目录并加入工作区，再更新最近记录，让首次打开也记住目标标签。
+      if (workspaceId) {
+        const group = get().repoGroups.find((g) => g.id === workspaceId)
+        if (group && !group.repoOrder.some((p) => pathKey(p) === pathKey(path))) {
+          await window.api.recentRepos.setGroupRepos(workspaceId, [...group.repoOrder, path])
+          if (generation !== repoOpenGeneration) return
+        }
+      }
       const recentData = await window.api.recentRepos.add(path)
       await window.api.settings.setLastRepositoryPath(path)
       if (generation !== repoOpenGeneration) return
       // Another repo's status, branches and log would otherwise stay on screen
       // (and drive clicks, such as opening its first file) until this one loads.
       const switching = get().currentRepoPath !== path
-      const saved = get().repoViewContext[path]?.history
+      const { currentRepoPath, view } = get()
+      const previous = rememberRepo(get())
+      const { history: saved, commit } = get().repoViewContext[path] ?? {}
       set({
         ...(switching
           ? { status: null, branches: [], remoteBranches: [], log: [], stashes: [], forcePushPrompt: null, pushPreview: null, commitDiffText: '' }
@@ -626,7 +677,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         currentRepoPath: path,
         recentRepos: recentData.repos,
         repoGroups: recentData.groups,
-        view: 'changes',
+        ...previous,
+        view: currentRepoPath && (view === 'history' || view === 'stash') ? view : 'changes',
         lockedFiles: loadLockedFiles(path),
         selectedFile: null,
         diffText: '',
@@ -639,8 +691,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         historyFocus: null,
         fileInsight: null,
         rebasePlannerOpen: false,
-        commitSummary: '',
-        commitDescription: '',
+        commitSummary: commit?.summary ?? '',
+        commitDescription: commit?.description ?? '',
         switchBlocked: null,
         worktreeBlocked: null,
         branchStashHint: null
@@ -730,6 +782,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set((state) => ({
       recentRepos: result.recent.repos,
       repoGroups: result.recent.groups,
+      repoTabBadges: followKeys(state.repoTabBadges),
       repoViewContext: followKeys(state.repoViewContext),
       recentRepoCheckedAt: followKeys(state.recentRepoCheckedAt),
       recentRepoChecks: followKeys(state.recentRepoChecks),
@@ -753,8 +806,11 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   closeRepository: () => {
     repoOpenGeneration++
+    const closedPath = get().currentRepoPath
+    if (closedPath) autoStageSkipped.delete(closedPath)
     void window.api.settings.setLastRepositoryPath(null)
     set({
+      ...rememberRepo(get()),
       // An open still loading would leave the start screen disabled: its
       // finally only clears isBusy for the current generation.
       isBusy: false,
@@ -801,10 +857,49 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     statusFlight = flight
     flight.done = (async () => {
       try {
-        const status = await window.api.git.status(path)
+        let status = await window.api.git.status(path)
+        if (!current() || seq < statusAppliedSeq) return
+
+        // A tracked edit starts staged; a new (untracked) file stays out. The
+        // user can still unstage a file by hand: those paths stay unstaged until
+        // they are staged or leave the status list.
+        const skipped = autoStageSkipped.get(path)
+        if (skipped) {
+          const entriesByPath = new Map(status.entries.map((entry) => [entry.path, entry]))
+          for (const skippedPath of skipped) {
+            const entry = entriesByPath.get(skippedPath)
+            if (!entry || entry.index === '?' || entry.worktree === ' ') skipped.delete(skippedPath)
+          }
+          if (skipped.size === 0) autoStageSkipped.delete(path)
+        }
+        if (!status.operation && !status.mergeInProgress) {
+          const locked = new Set(get().lockedFiles)
+          const stageable = status.entries.filter(
+            (entry) =>
+              entry.index !== '?' &&
+              entry.worktree !== ' ' &&
+              !isConflicted(entry) &&
+              !locked.has(entry.path) &&
+              !(skipped?.has(entry.path) ?? false)
+          )
+          if (stageable.length > 0) {
+            try {
+              await window.api.git.stage(
+                stageable.map((entry) => entry.path),
+                path
+              )
+              if (!current()) return
+              status = await window.api.git.status(path)
+            } catch (err) {
+              if (current()) set({ error: describeError(err) })
+            }
+          }
+        }
         if (!current() || seq < statusAppliedSeq) return
         statusAppliedSeq = seq
-        if (!sameRepoStatus(get().status, status)) set({ status })
+        if (!sameRepoStatus(get().status, status) || !get().repoTabBadges[path]) {
+          set({ status, repoTabBadges: tabBadges(get(), path, status) })
+        }
       } catch (err) {
         if (!current() || seq < statusAppliedSeq) return
         set({ error: describeError(err) })
@@ -993,6 +1088,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (allowed.length === 0) return
     try {
       await window.api.git.stage(allowed, currentRepoPath)
+      const skipped = autoStageSkipped.get(currentRepoPath)
+      for (const p of allowed) skipped?.delete(p)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1004,6 +1101,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (!currentRepoPath) return
     try {
       await window.api.git.unstage(paths, currentRepoPath)
+      const skipped = autoStageSkipSet(currentRepoPath)
+      for (const p of paths) skipped.add(p)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1018,6 +1117,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // (untracked) file waits for the user to stage it. Locked files never stage.
       if (!entry || entry.index === '?' || get().lockedFiles.includes(path)) return false
       await window.api.git.stage([path], repoPath)
+      autoStageSkipped.get(repoPath)?.delete(path)
       await get().refreshStatus()
       return true
     } catch (err) {
@@ -1037,6 +1137,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (toUnstage.length > 0) {
       try {
         await window.api.git.unstage(toUnstage, currentRepoPath)
+        const skipped = autoStageSkipSet(currentRepoPath)
+        for (const p of toUnstage) skipped.add(p)
         await get().refreshStatus()
       } catch (err) {
         set({ error: describeError(err) })
@@ -1178,15 +1280,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   undoLastCommit: async (expectedHash?: string, api = window.api) => {
     const { currentRepoPath } = get()
-    if (!currentRepoPath) return
+    if (!currentRepoPath) return false
     set({ isBusy: true, error: null })
     try {
       if (expectedHash) await api.git.undoUnpublishedCommit(currentRepoPath, expectedHash)
       else await api.git.resetSoftHead(currentRepoPath)
-      set({ selectedFile: null, diffText: '' })
+      selectCommitSeq++
+      set({ selectedFile: null, diffText: '', selectedCommit: null, commitDiffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
+      return true
     } catch (err) {
       set({ error: describeError(err) })
+      return false
     } finally {
       set({ isBusy: false })
     }
@@ -1234,6 +1339,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const patch = extractHunkPatch(parsed, hunkIndex)
       if (!patch.trim()) throw new Error(getT().stores.invalidHunk)
       await window.api.git.applyPatch(currentRepoPath, patch, action !== 'discard', action !== 'stage')
+      // A hunk decision is deliberate: leave the remaining hunks of that file
+      // alone until the file is fully staged or discarded.
+      if (action !== 'discard') autoStageSkipSet(currentRepoPath).add(path)
       await get().refreshStatus()
       // Another file clicked, or another repo opened, meanwhile: keep that selection.
       if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath || get().selectedFile?.path !== path) return

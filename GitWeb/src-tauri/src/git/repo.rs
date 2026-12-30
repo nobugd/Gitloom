@@ -609,6 +609,87 @@ async fn read_checked(args: &[&str], cwd: &Path, label: &[&str]) -> AppResult<St
     Ok(check(read(args, cwd).await?, label)?.stdout)
 }
 
+const MAX_SIDE_BYTES: u64 = 2 * 1024 * 1024;
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+struct DiffFileContents {
+    old_content: Option<String>,
+    new_content: Option<String>,
+    old_label: String,
+    new_label: String,
+    binary: bool,
+    too_large: bool,
+}
+
+impl DiffFileContents {
+    fn content(&mut self, bytes: Vec<u8>) -> Option<String> {
+        let text = decode_text(bytes);
+        self.binary |= text.is_none();
+        text
+    }
+
+    async fn blob(&mut self, cwd: &Path, spec: &str) -> AppResult<Option<String>> {
+        // -z 允许文件名包含换行。先取大小和不可变对象 ID，避免检查后索引变动或加载超大对象。
+        let args = ["cat-file", "--batch-check", "-z"];
+        let result = check(read_with(&args, cwd, GitOptions::stdin(format!("{spec}\0"))).await?, &args)?;
+        let mut fields = result.stdout.split_whitespace();
+        let (Some(id), Some("blob"), Some(size)) = (fields.next(), fields.next(), fields.next()) else {
+            return Ok(None);
+        };
+        if fields.next().is_some() || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        if size.parse::<u64>().map_err(|_| "无法读取 Git 文件大小")? > MAX_SIDE_BYTES {
+            self.too_large = true;
+            return Ok(None);
+        }
+        let args = ["show", "--no-textconv", id, "--"];
+        Ok(self.content(read_checked(&args, cwd, &["show"]).await?.into_bytes()))
+    }
+}
+
+async fn diff_file_contents(cwd: &Path, path: &str, source: &str, reference: Option<String>) -> AppResult<DiffFileContents> {
+    // 对象名冒号后的路径按原样解释，不使用仅适用于 pathspec 的 :(literal) 前缀。
+    let index = format!(":0:{path}");
+    let (old, new, old_label, new_label) = match source {
+        "unstaged" => (index, None, "Index".into(), "Working Tree".into()),
+        "staged" => (format!("HEAD:{path}"), Some(index), "HEAD".into(), "Staged".into()),
+        "commit" | "stash" => {
+            let reference = reference.filter(|s| !s.is_empty()).ok_or("缺少提交或储藏引用")?;
+            let label = if source == "commit" {
+                assert_not_option(&reference, msg!("git.labels.commitRef"))?;
+                reference.chars().take(7).collect::<String>()
+            } else {
+                assert_not_option(&reference, msg!("git.labels.stashRef"))?;
+                reference.clone()
+            };
+            (format!("{reference}^:{path}"), Some(format!("{reference}:{path}")), format!("{label}^"), label)
+        }
+        _ => return Err(AppError::raw("不支持的差异来源")),
+    };
+    let mut diff = DiffFileContents { old_label, new_label, ..Default::default() };
+    diff.old_content = diff.blob(cwd, &old).await?;
+    diff.new_content = if let Some(spec) = new {
+        diff.blob(cwd, &spec).await?
+    } else {
+        let (root, name) = (paths::text(cwd), path.to_string());
+        match blocking(move || super::ops::preview_bytes(&root, &name, MAX_SIDE_BYTES)).await? {
+            None => None,
+            Some(file) => match file.bytes {
+                Some(bytes) => diff.content(bytes),
+                None => { diff.too_large = true; None }
+            }
+        }
+    };
+    if diff.binary || diff.too_large {
+        diff.old_content = None;
+        diff.new_content = None;
+    }
+    Ok(diff)
+}
+
 pub async fn get_diff(path: &str, cwd: &Path, staged: bool) -> AppResult<String> {
     let literal = literal_path(path);
     let args: Vec<&str> = if staged { vec!["diff", "--cached", "--no-ext-diff", "-U3", "--", &literal] } else { vec!["diff", "--no-ext-diff", "-U3", "--", &literal] };
@@ -1003,11 +1084,15 @@ async fn read_text_file(path: &Path) -> AppResult<TextFile> {
     }
     let mut buffer = Vec::with_capacity(size as usize);
     file.read_to_end(&mut buffer).await?;
-    // A NUL byte early on means binary: nothing to read line by line.
-    if buffer.iter().take(8192).any(|byte| *byte == 0) {
-        return Ok(TextFile::Skipped);
+    Ok(decode_text(buffer).map_or(TextFile::Skipped, TextFile::Text))
+}
+
+/// 敏感信息扫描和整文件差异使用相同的二进制判定，避免将二进制数据作为文本显示。
+fn decode_text(bytes: Vec<u8>) -> Option<String> {
+    if bytes.iter().take(8192).any(|byte| *byte == 0) {
+        return None;
     }
-    Ok(TextFile::Text(String::from_utf8_lossy(&buffer).into_owned()))
+    Some(String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }
 
 /// `index_env` points git at another index file, such as the private copy an
@@ -1111,6 +1196,9 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             let status_by_path: HashMap<String, StatusEntry> = status.entries.into_iter().map(|e| (e.path.clone(), e)).collect();
             json(discard_files(&paths, &cwd, &status_by_path).await?)?
         }
+        "git:diffFileContents" => json(diff_file_contents(
+            &cwd_arg(args, 0)?, &args.get::<String>(1)?, &args.get::<String>(2)?, args.get(3)?,
+        ).await?)?,
         "git:diff" => {
             let staged = args.get::<Option<bool>>(2)?.unwrap_or(false);
             json(get_diff(&args.get::<String>(0)?, &cwd_arg(args, 1)?, staged).await?)?
@@ -1681,6 +1769,51 @@ mod tests {
         let mut paths: Vec<String> = get_status(&dir.0).await.unwrap().entries.into_iter().map(|e| e.path).collect();
         paths.sort();
         assert_eq!(paths, s(&["tmp.txt"]));
+    }
+
+    #[tokio::test]
+    async fn full_diff_reads_index_worktree_commits_and_stash() {
+        let dir = repo("full-diff");
+        let cwd = &dir.0;
+        let path = "one [1].txt";
+        let diff = |source, reference| diff_file_contents(cwd, path, source, reference);
+        commit_file(cwd, path, "base", "root");
+        let hash = git(cwd, &["rev-parse", "HEAD"]);
+        let root = diff("commit", Some(hash.clone())).await.unwrap();
+        assert_eq!((root.old_content, root.new_content.as_deref()), (None, Some("base")));
+        assert_eq!(root.old_label, format!("{}^", &hash[..7]));
+        write(cwd, path, "index");
+        git(cwd, &["add", "--", path]);
+        write(cwd, path, "work");
+        let staged = diff("staged", None).await.unwrap();
+        assert_eq!((staged.old_content.as_deref(), staged.new_content.as_deref()), (Some("base"), Some("index")));
+        let work = diff("unstaged", None).await.unwrap();
+        assert_eq!((work.old_content.as_deref(), work.new_content.as_deref()), (Some("index"), Some("work")));
+        git(cwd, &["stash", "push"]);
+        let stash = diff("stash", Some("stash@{0}".into())).await.unwrap();
+        assert_eq!((stash.old_content.as_deref(), stash.new_content.as_deref()), (Some("base"), Some("work")));
+        assert!(diff("commit", Some("--help".into())).await.is_err());
+        std::fs::remove_file(dir.path(path)).unwrap();
+        assert!(diff("unstaged", None).await.unwrap().new_content.is_none());
+    }
+
+    #[tokio::test]
+    async fn full_diff_hides_binary_and_oversized_sides() {
+        let mut boundary = vec![b'a'; 8192];
+        boundary.push(0);
+        assert!(decode_text(boundary.clone()).is_some());
+        boundary[8191] = 0;
+        assert!(decode_text(boundary).is_none());
+        let dir = repo("diff-binary");
+        let cwd = &dir.0;
+        std::fs::write(dir.path("x"), b"\xff\0\xfe").unwrap();
+        git(cwd, &["add", "x"]);
+        let binary = diff_file_contents(cwd, "x", "staged", None).await.unwrap();
+        assert!(binary.binary && binary.old_content.is_none() && binary.new_content.is_none());
+        std::fs::File::create(dir.path("x")).unwrap().set_len(MAX_SIDE_BYTES + 1).unwrap();
+        git(cwd, &["add", "x"]);
+        let large = diff_file_contents(cwd, "x", "staged", None).await.unwrap();
+        assert!(large.too_large && large.new_content.is_none());
     }
 
     #[tokio::test]

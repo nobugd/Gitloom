@@ -479,6 +479,91 @@ pub fn read_repo_file(cwd: &str, relative_path: &str, max_bytes: Option<u64>) ->
     read_text(&target, max_bytes)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+struct RepoBinaryFile {
+    base64: String,
+    mime_type: String,
+    size: u64,
+    too_large: bool,
+}
+
+/// 文件头优先，超限文件不打开内容，仍可按扩展名提示文件类型。
+fn preview_mime(path: &str, bytes: &[u8]) -> &'static str {
+    let ext = Path::new(path).extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+    let kind = match bytes {
+        b if b.starts_with(b"\x89PNG\r\n\x1a\n") => "png",
+        [0xff, 0xd8, 0xff, ..] => "jpg",
+        b if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") => "gif",
+        b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => "webp",
+        b if b.starts_with(b"BM") => "bmp",
+        [0, 0, 1, 0, ..] => "ico",
+        b if matches!(b.get(4..12), Some(b"ftypavif" | b"ftypavis")) => "avif",
+        b if b.starts_with(b"II*\0") || b.starts_with(b"MM\0*") => "tiff",
+        b if b.starts_with(b"%PDF-") => "pdf",
+        _ => {
+            let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]);
+            let head = head.trim_start_matches('\u{feff}').trim_start();
+            if head.starts_with("<svg") || (head.starts_with("<?xml") && head.contains("<svg")) { "svg" } else { &ext }
+        }
+    };
+    match kind {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "avif" => "image/avif",
+        "tif" | "tiff" => "image/tiff",
+        "pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    }
+}
+
+pub(super) struct Preview {
+    pub size: u64,
+    pub bytes: Option<Vec<u8>>,
+}
+
+/// 预览与工作区差异共用安全路径和限长读取。额外读取一个字节，识别检查后增长的文件。
+pub(super) fn preview_bytes(cwd: &str, path: &str, limit: u64) -> AppResult<Option<Preview>> {
+    use std::io::Read;
+    let (target, _) = resolve_real_outside_git_dir(cwd, path, inside_git_dir_refusal)?;
+    let metadata = match fs::metadata(&target) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    if !metadata.is_file() {
+        return Err(AppError::raw("只能预览普通文件"));
+    }
+    if metadata.len() > limit {
+        return Ok(Some(Preview { size: metadata.len(), bytes: None }));
+    }
+    let file = fs::File::open(&target)?;
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    (&file).take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Ok(Some(Preview { size: file.metadata()?.len(), bytes: None }));
+    }
+    Ok(Some(Preview { size: bytes.len() as u64, bytes: Some(bytes) }))
+}
+
+fn read_repo_file_binary(cwd: &str, path: &str, max_bytes: Option<u64>) -> AppResult<RepoBinaryFile> {
+    use base64::Engine;
+    let limit = max_bytes.unwrap_or(25 * 1024 * 1024).min(50 * 1024 * 1024);
+    let Preview { size, bytes } = preview_bytes(cwd, path, limit)?.ok_or("要预览的文件不存在")?;
+    let content = bytes.as_deref().unwrap_or_default();
+    Ok(RepoBinaryFile {
+        base64: super::B64.encode(content),
+        mime_type: preview_mime(path, content).into(),
+        size,
+        too_large: bytes.is_none(),
+    })
+}
+
 pub fn write_repo_file(cwd: &str, relative_path: &str, content: &str) -> AppResult<()> {
     // Real path, so a symlinked file or folder in the repo cannot redirect the
     // write (a conflict resolution or an AI-proposed fix) outside of it.
@@ -1036,6 +1121,10 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             json(stash_action(Path::new(&cwd), &action, &reference, hash.as_deref()).await?)?
         }
 
+        "fs:readRepoFileBinary" => {
+            let (cwd, path, limit) = (string(0)?, string(1)?, args.get(2)?);
+            blocking(move || json(read_repo_file_binary(&cwd, &path, limit)?)).await?
+        }
         "fs:readRepoFile" => {
             let (cwd, path) = (string(0)?, string(1)?);
             let max_bytes: Option<u64> = args.get(2)?;
@@ -1140,6 +1229,28 @@ mod tests {
         return std::os::windows::fs::symlink_file(target, link).is_ok();
         #[cfg(unix)]
         return std::os::unix::fs::symlink(target, link).is_ok();
+    }
+
+    #[test]
+    fn binary_preview_checks_headers_and_limits_before_loading() {
+        let dir = repo("preview");
+        let cwd = text(&dir.0);
+        assert_eq!(preview_mime("x", b"\x89PNG\r\n\x1a\n"), "image/png");
+        assert_eq!(preview_mime("x", b"RIFF1234WEBP"), "image/webp");
+        assert_eq!(preview_mime("x", b"  <svg/>"), "image/svg+xml");
+        assert_eq!(preview_mime("x", b""), "application/octet-stream");
+        assert!(read_repo_file_binary(&cwd, ".git/config", None).is_err());
+        write_file(&dir, "x.JPG", "%PDF-");
+        let file = read_repo_file_binary(&cwd, "x.JPG", Some(5)).unwrap();
+        assert_eq!((file.base64.as_str(), file.mime_type.as_str()), ("JVBERi0=", "application/pdf"));
+        let large = fs::File::create(dir.path("x.JPG")).unwrap();
+        for (limit, mb) in [(None, 25), (Some(u64::MAX), 50)] {
+            large.set_len(mb * 1024 * 1024 + 1).unwrap();
+            let file = read_repo_file_binary(&cwd, "x.JPG", limit).unwrap();
+            assert!(file.too_large && file.base64.is_empty());
+            assert_eq!(file.mime_type, "image/jpeg");
+            assert_eq!(file.size, mb * 1024 * 1024 + 1);
+        }
     }
 
     fn plain_repo(label: &str) -> TempDir {
@@ -1583,6 +1694,7 @@ mod tests {
         fs::write(outside.path("secret.txt"), "secret").unwrap();
         link_dir(&text(&outside.0), &dir.path("leak"));
         assert_eq!(key(read_repo_file(&cwd, "leak/secret.txt", None).unwrap_err()), "paths.outsideRepo");
+        assert!(read_repo_file_binary(&cwd, "leak/secret.txt", None).is_err());
     }
 
     #[tokio::test]

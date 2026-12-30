@@ -134,6 +134,7 @@ interface Props {
   theme?: Theme
   tone: string | null
   body: string | null
+  material?: GitinMaterial
 }
 
 export default function BloubFace({
@@ -148,13 +149,15 @@ export default function BloubFace({
   preview,
   theme,
   tone,
-  body
+  body,
+  material: materialOverride
 }: Props): JSX.Element {
   const currentTheme = useBloubTheme()
   const variant = theme ?? currentTheme
   const { base, eyes: defaultEyes } = bloubPalette(shape, variant, body)
   const eyes = tone ?? defaultEyes
-  const material = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
+  const savedMaterial = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
+  const material = materialOverride ?? savedMaterial
   const paused = useMediaQuery('(prefers-reduced-motion: reduce)')
   const canvas = useRef<HTMLCanvasElement>(null)
   const player = useRef<MountedAvatar | null>(null)

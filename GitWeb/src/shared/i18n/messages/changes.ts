@@ -124,8 +124,6 @@ const ptBR = {
   shortcutToggle: 'Stage ou unstage',
   shortcutCommit: 'Criar commit',
   shortcutStageAll: 'Stage de todos',
-  cleanTree: 'Árvore de trabalho limpa',
-  cleanTreeHint: 'Não há alterações locais. Edite arquivos no repositório ou troque de branch para ver mudanças aqui.',
   changedFiles: 'Arquivos alterados',
   currentFileFilter: 'Mostrar apenas o arquivo em stage selecionado',
   clearFilter: 'Limpar filtro de arquivos',
@@ -146,8 +144,8 @@ const ptBR = {
   commitSummary: 'Resumo do commit',
   generatingWithAgent: 'Gerando com o agente…',
   summaryOptionalMerge: 'Resumo (opcional — mensagem padrão do merge)',
-  summaryRequired: 'Resumo (obrigatório para commit)',
-  descriptionPlaceholder: 'Descrição (opcional)',
+  summaryPlaceholder: 'Resumo',
+  descriptionPlaceholder: 'Descrição',
   commitDescription: 'Descrição do commit',
   resizeChangesPanel: 'Redimensionar painel de alterações',
   backToFileList: 'Voltar para a lista de arquivos',
@@ -182,7 +180,6 @@ const ptBR = {
   reviewTitle: 'Pronto para revisar',
   reviewHint: 'Escolha um arquivo para ver o diff, ou comece pelo primeiro da lista.',
   reviewFirst: 'Revisar o primeiro arquivo',
-  lastCommitLine: (summary: string, when: string) => `Último commit: ${summary} · ${when}`
 }
 
 type M = typeof ptBR
@@ -313,8 +310,6 @@ const en: M = {
   shortcutToggle: 'Stage or unstage',
   shortcutCommit: 'Create commit',
   shortcutStageAll: 'Stage all',
-  cleanTree: 'Working tree clean',
-  cleanTreeHint: 'There are no local changes. Edit files in the repository or switch branches to see changes here.',
   changedFiles: 'Changed files',
   currentFileFilter: 'Show only the selected staged file',
   clearFilter: 'Clear file filter',
@@ -335,8 +330,8 @@ const en: M = {
   commitSummary: 'Commit summary',
   generatingWithAgent: 'Generating with the agent…',
   summaryOptionalMerge: 'Summary (optional — default merge message)',
-  summaryRequired: 'Summary (required to commit)',
-  descriptionPlaceholder: 'Description (optional)',
+  summaryPlaceholder: 'Summary',
+  descriptionPlaceholder: 'Description',
   commitDescription: 'Commit description',
   resizeChangesPanel: 'Resize changes panel',
   backToFileList: 'Back to the file list',
@@ -371,7 +366,6 @@ const en: M = {
   reviewTitle: 'Ready to review',
   reviewHint: 'Pick a file to see its diff, or start with the first one in the list.',
   reviewFirst: 'Review the first file',
-  lastCommitLine: (summary, when) => `Last commit: ${summary} · ${when}`
 }
 
 const es: M = {
@@ -501,8 +495,6 @@ const es: M = {
   shortcutToggle: 'Stage o unstage',
   shortcutCommit: 'Crear commit',
   shortcutStageAll: 'Stage de todos',
-  cleanTree: 'Árbol de trabajo limpio',
-  cleanTreeHint: 'No hay cambios locales. Edita archivos del repositorio o cambia de rama para ver cambios aquí.',
   changedFiles: 'Archivos modificados',
   currentFileFilter: 'Mostrar solo el archivo en stage seleccionado',
   clearFilter: 'Limpiar filtro de archivos',
@@ -523,8 +515,8 @@ const es: M = {
   commitSummary: 'Resumen del commit',
   generatingWithAgent: 'Generando con el agente…',
   summaryOptionalMerge: 'Resumen (opcional — mensaje predeterminado del merge)',
-  summaryRequired: 'Resumen (obligatorio para el commit)',
-  descriptionPlaceholder: 'Descripción (opcional)',
+  summaryPlaceholder: 'Resumen',
+  descriptionPlaceholder: 'Descripción',
   commitDescription: 'Descripción del commit',
   resizeChangesPanel: 'Redimensionar panel de cambios',
   backToFileList: 'Volver a la lista de archivos',
@@ -559,7 +551,6 @@ const es: M = {
   reviewTitle: 'Listo para revisar',
   reviewHint: 'Elige un archivo para ver su diff, o empieza por el primero de la lista.',
   reviewFirst: 'Revisar el primer archivo',
-  lastCommitLine: (summary, when) => `Último commit: ${summary} · ${when}`
 }
 
 const zhCN: M = {
@@ -683,8 +674,6 @@ const zhCN: M = {
   shortcutToggle: '暂存或取消暂存',
   shortcutCommit: '创建提交',
   shortcutStageAll: '全部暂存',
-  cleanTree: '工作区干净',
-  cleanTreeHint: '没有本地更改。编辑仓库中的文件或切换分支后，可在这里查看更改。',
   changedFiles: '已更改的文件',
   currentFileFilter: '仅显示已暂存的选中文件',
   clearFilter: '清除文件筛选',
@@ -705,8 +694,8 @@ const zhCN: M = {
   commitSummary: '提交摘要',
   generatingWithAgent: 'Gitin 正在生成…',
   summaryOptionalMerge: '摘要（可选，留空使用默认合并信息）',
-  summaryRequired: '摘要（提交时必填）',
-  descriptionPlaceholder: '描述（可选）',
+  summaryPlaceholder: '摘要',
+  descriptionPlaceholder: '描述',
   commitDescription: '提交描述',
   resizeChangesPanel: '调整更改面板大小',
   backToFileList: '返回文件列表',
@@ -741,7 +730,6 @@ const zhCN: M = {
   reviewTitle: '可以开始检查更改了',
   reviewHint: '选择文件查看差异，或从列表中的第一个文件开始。',
   reviewFirst: '查看第一个文件',
-  lastCommitLine: (summary, when) => `最近一次提交：${summary} · ${when}`
 }
 
 export { ptBR, en, es, zhCN }

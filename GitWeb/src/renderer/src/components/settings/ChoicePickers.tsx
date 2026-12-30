@@ -1,11 +1,21 @@
 import type { ReactNode } from 'react'
 import { Check, Monitor } from 'lucide-react'
+import { selectDarkSurface } from '../DarkSurfaceButton'
 import { GitinFace } from '../Gitin'
 import { bloubShape } from '../BloubFace'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { switchThemeWithTransition } from '../../lib/theme'
 import { useT } from '../../lib/i18n'
-import { DEFAULT_APP_SETTINGS, GITIN_LOOKS, GITIN_MATERIALS, type ColorSchemePreference, type GitinLook } from '../../../../shared/settings'
+import {
+  DARK_SURFACES,
+  type DarkSurface,
+  DEFAULT_APP_SETTINGS,
+  GITIN_LOOKS,
+  GITIN_MATERIALS,
+  type ColorSchemePreference,
+  type GitinLook,
+  type GitinMaterialId
+} from '../../../../shared/settings'
 import { LOCALE_NATIVE_NAMES, SUPPORTED_LOCALES, type LanguagePreference } from '../../../../shared/i18n/locales'
 
 // The tile pickers shared by Settings and the welcome screen.
@@ -19,9 +29,9 @@ function TileCheck(): JSX.Element {
 }
 
 /** A miniature of the app in one theme: top bar, sidebar and the lane motif. */
-function ThemeMock({ variant }: { variant: 'dark' | 'light' }): JSX.Element {
+function ThemeMock({ variant, surface }: { variant: 'dark' | 'light'; surface?: DarkSurface }): JSX.Element {
   return (
-    <span className={`theme-mock is-${variant}`} aria-hidden>
+    <span data-preview-surface={surface} className={`theme-mock is-${variant}`} aria-hidden>
       <span className="tm-top">
         <i />
         <i />
@@ -48,6 +58,40 @@ function ThemeMock({ variant }: { variant: 'dark' | 'light' }): JSX.Element {
   )
 }
 
+// 主题与背景共用选中标记、标题和键盘可访问的单选卡片。
+function ThemeTile({ active, label, onSelect, children }: {
+  active: boolean
+  label: string
+  onSelect: (origin: HTMLButtonElement) => void
+  children: ReactNode
+}): JSX.Element {
+  return (
+    <button type="button" role="radio" aria-checked={active} className="choice-tile"
+      onClick={(e) => onSelect(e.currentTarget)}>
+      {children}
+      <span className="flex items-center justify-between gap-2 px-1 pt-2.5">
+        <span className="text-body font-medium text-primary-text">{label}</span>
+        <TileCheck />
+      </span>
+    </button>
+  )
+}
+
+export function DarkSurfacePicker(): JSX.Element {
+  const t = useT().settings.appearance
+  const active = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
+  return (
+    <div role="radiogroup" aria-label={t.darkSurface} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {DARK_SURFACES.map((surface) => (
+        <ThemeTile key={surface} active={active === surface} label={t.surfaces[surface]}
+          onSelect={(origin) => selectDarkSurface(surface, origin)}>
+          <ThemeMock variant="dark" surface={surface} />
+        </ThemeTile>
+      ))}
+    </div>
+  )
+}
+
 export function ThemePicker({
   value,
   onChange
@@ -55,6 +99,7 @@ export function ThemePicker({
   value: ColorSchemePreference
   onChange: (value: ColorSchemePreference) => void
 }): JSX.Element {
+  const darkSurface = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   const tAll = useT().settings
   const t = tAll.appearance
   const options: { value: ColorSchemePreference; label: string }[] = [
@@ -65,29 +110,19 @@ export function ThemePicker({
   return (
     <div role="radiogroup" aria-label={tAll.themeAria} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          onClick={(e) => switchThemeWithTransition(option.value, e.currentTarget, () => onChange(option.value))}
-          className="choice-tile"
-        >
+        <ThemeTile key={option.value} active={value === option.value} label={option.label}
+          onSelect={(origin) => switchThemeWithTransition(option.value, origin, () => onChange(option.value), darkSurface)}>
           {option.value === 'system' ? (
             <span className="theme-mock-split" aria-hidden>
-              <ThemeMock variant="dark" />
+              <ThemeMock variant="dark" surface={darkSurface} />
               <span className="theme-mock-half">
                 <ThemeMock variant="light" />
               </span>
             </span>
           ) : (
-            <ThemeMock variant={option.value} />
+            <ThemeMock variant={option.value} surface={option.value === 'dark' ? darkSurface : undefined} />
           )}
-          <span className="flex items-center justify-between gap-2 px-1 pt-2.5">
-            <span className="text-body font-medium text-primary-text">{option.label}</span>
-            <TileCheck />
-          </span>
-        </button>
+        </ThemeTile>
       ))}
     </div>
   )
@@ -139,11 +174,52 @@ export function LanguagePicker({
   )
 }
 
-/** 欢迎页和设置页共用造型选择器。经典造型保留深浅对照，Bloub 用紧凑的轮廓列表。 */
-export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChange: (value: GitinLook) => void }): JSX.Element {
+export function GitinMaterialPicker({
+  value,
+  onChange
+}: {
+  value: GitinMaterialId
+  onChange: (value: GitinMaterialId) => void
+}): JSX.Element {
   const t = useT().settings.gitin
-  const material = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
+  return (
+    <div role="radiogroup" aria-label={t.material} className="bloub-material-row">
+      <span className="text-caption font-medium text-secondary-text">{t.material}</span>
+      <div className="bloub-material-track">
+        {GITIN_MATERIALS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={option === value}
+            className="bloub-material-option"
+            onClick={() => onChange(option)}
+          >
+            {t[option]}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 欢迎页和设置页共用造型选择器。经典造型保留深浅对照，Bloub 用紧凑的轮廓列表。 */
+export function GitinLookPicker({
+  value,
+  onChange,
+  material: materialOverride,
+  onMaterialChange
+}: {
+  value: GitinLook
+  onChange: (value: GitinLook) => void
+  material?: GitinMaterialId
+  onMaterialChange?: (value: GitinMaterialId) => void
+}): JSX.Element {
+  const t = useT().settings.gitin
+  const savedMaterial = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
+  const material = materialOverride ?? savedMaterial
+  const handleMaterial = onMaterialChange ?? ((gitinMaterial: GitinMaterialId) => void updateSettings({ gitinMaterial }))
   return (
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label={t.lookAria} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -193,25 +269,7 @@ export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChang
           ))}
         </div>
       </div>
-      {bloubShape(value) && (
-        <div role="radiogroup" aria-label={t.material} className="bloub-material-row">
-          <span className="text-caption font-medium text-secondary-text">{t.material}</span>
-          <div className="bloub-material-track">
-            {GITIN_MATERIALS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={option === material}
-                className="bloub-material-option"
-                onClick={() => void updateSettings({ gitinMaterial: option })}
-              >
-                {t[option]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {bloubShape(value) && <GitinMaterialPicker value={material} onChange={handleMaterial} />}
     </div>
   )
 }

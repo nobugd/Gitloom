@@ -377,6 +377,17 @@ let repoOpenGeneration = 0
 let statusRequestSeq = 0
 let statusAppliedSeq = 0
 let statusFlight: { path: string; generation: number; done: Promise<void> } | undefined
+/** Tracked edits the user unstaged by hand; auto-staging leaves them alone until they are staged or disappear. */
+const autoStageSkipped = new Map<string, Set<string>>()
+
+function autoStageSkipSet(repoPath: string): Set<string> {
+  let set = autoStageSkipped.get(repoPath)
+  if (!set) {
+    set = new Set()
+    autoStageSkipped.set(repoPath, set)
+  }
+  return set
+}
 
 function checkedRepo(state: RepoState, path: string, check: RepoUpdateStatus) {
   return {
@@ -611,6 +622,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const path = await window.api.git.repositoryRoot(chosen)
       if (!path) throw new Error(getT().stores.notARepo(chosen))
       if (generation !== repoOpenGeneration) return
+      autoStageSkipped.delete(path)
 
       const recentData = await window.api.recentRepos.add(path)
       await window.api.settings.setLastRepositoryPath(path)
@@ -753,6 +765,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   closeRepository: () => {
     repoOpenGeneration++
+    const closedPath = get().currentRepoPath
+    if (closedPath) autoStageSkipped.delete(closedPath)
     void window.api.settings.setLastRepositoryPath(null)
     set({
       // An open still loading would leave the start screen disabled: its
@@ -801,7 +815,44 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     statusFlight = flight
     flight.done = (async () => {
       try {
-        const status = await window.api.git.status(path)
+        let status = await window.api.git.status(path)
+        if (!current() || seq < statusAppliedSeq) return
+
+        // A tracked edit starts staged; a new (untracked) file stays out. The
+        // user can still unstage a file by hand: those paths stay unstaged until
+        // they are staged or leave the status list.
+        const skipped = autoStageSkipped.get(path)
+        if (skipped) {
+          const entriesByPath = new Map(status.entries.map((entry) => [entry.path, entry]))
+          for (const skippedPath of skipped) {
+            const entry = entriesByPath.get(skippedPath)
+            if (!entry || entry.index === '?' || entry.worktree === ' ') skipped.delete(skippedPath)
+          }
+          if (skipped.size === 0) autoStageSkipped.delete(path)
+        }
+        if (!status.operation && !status.mergeInProgress) {
+          const locked = new Set(get().lockedFiles)
+          const stageable = status.entries.filter(
+            (entry) =>
+              entry.index !== '?' &&
+              entry.worktree !== ' ' &&
+              !isConflicted(entry) &&
+              !locked.has(entry.path) &&
+              !(skipped?.has(entry.path) ?? false)
+          )
+          if (stageable.length > 0) {
+            try {
+              await window.api.git.stage(
+                stageable.map((entry) => entry.path),
+                path
+              )
+              if (!current()) return
+              status = await window.api.git.status(path)
+            } catch (err) {
+              if (current()) set({ error: describeError(err) })
+            }
+          }
+        }
         if (!current() || seq < statusAppliedSeq) return
         statusAppliedSeq = seq
         if (!sameRepoStatus(get().status, status)) set({ status })
@@ -993,6 +1044,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (allowed.length === 0) return
     try {
       await window.api.git.stage(allowed, currentRepoPath)
+      const skipped = autoStageSkipped.get(currentRepoPath)
+      for (const p of allowed) skipped?.delete(p)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1004,6 +1057,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (!currentRepoPath) return
     try {
       await window.api.git.unstage(paths, currentRepoPath)
+      const skipped = autoStageSkipSet(currentRepoPath)
+      for (const p of paths) skipped.add(p)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1018,6 +1073,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // (untracked) file waits for the user to stage it. Locked files never stage.
       if (!entry || entry.index === '?' || get().lockedFiles.includes(path)) return false
       await window.api.git.stage([path], repoPath)
+      autoStageSkipped.get(repoPath)?.delete(path)
       await get().refreshStatus()
       return true
     } catch (err) {
@@ -1037,6 +1093,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (toUnstage.length > 0) {
       try {
         await window.api.git.unstage(toUnstage, currentRepoPath)
+        const skipped = autoStageSkipSet(currentRepoPath)
+        for (const p of toUnstage) skipped.add(p)
         await get().refreshStatus()
       } catch (err) {
         set({ error: describeError(err) })
@@ -1234,6 +1292,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const patch = extractHunkPatch(parsed, hunkIndex)
       if (!patch.trim()) throw new Error(getT().stores.invalidHunk)
       await window.api.git.applyPatch(currentRepoPath, patch, action !== 'discard', action !== 'stage')
+      // A hunk decision is deliberate: leave the remaining hunks of that file
+      // alone until the file is fully staged or discarded.
+      if (action !== 'discard') autoStageSkipSet(currentRepoPath).add(path)
       await get().refreshStatus()
       // Another file clicked, or another repo opened, meanwhile: keep that selection.
       if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath || get().selectedFile?.path !== path) return

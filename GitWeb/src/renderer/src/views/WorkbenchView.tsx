@@ -350,9 +350,9 @@ function WorkbenchView(): JSX.Element {
         onClick={() => updatePanes({ commitCollapsed: true })}
         title={t.toggleCommitPane}
         aria-label={t.toggleCommitPane}
-        className="shrink-0 rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+        className="btn-ghost size-6 shrink-0 px-0 text-tertiary-text"
       >
-        <PanelLeftClose size={15} aria-hidden />
+        <PanelLeftClose size={14} aria-hidden />
       </button>
     </div>
   )

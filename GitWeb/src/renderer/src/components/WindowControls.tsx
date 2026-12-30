@@ -1,8 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useLocale } from '../lib/i18n'
 import type { Locale } from '../../../shared/i18n/locales'
+
+/** Tauri drag regions start dragging on mousedown; double-click toggles maximize like native chrome. */
+export function handleTitleBarDoubleClick(event: MouseEvent<HTMLElement>): void {
+  if (!isTauri()) return
+  const target = event.target
+  if (!(target instanceof HTMLElement) || !target.hasAttribute('data-tauri-drag-region')) return
+  event.preventDefault()
+  void getCurrentWindow().toggleMaximize()
+}
 
 const LABELS: Record<Locale, { minimize: string; maximize: string; restore: string; close: string }> = {
   en: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
@@ -106,6 +115,7 @@ export function FramelessTitleBar({ title = 'Gitloom' }: { title?: string }): JS
   return (
     <div
       data-tauri-drag-region
+      onDoubleClick={handleTitleBarDoubleClick}
       className="flex h-[32px] shrink-0 items-center border-b border-default-border bg-obsidian-panel pl-3 select-none"
     >
       <span data-tauri-drag-region className="text-[11.5px] font-medium tracking-[-0.01em] text-secondary-text">

@@ -62,6 +62,7 @@ import { basename } from '../lib/path'
 import { ignoreSensitive, unstageSensitive } from '../lib/sensitive'
 import { isConflicted, type CaseCollision, type FileLineStat, type StatusEntry } from '../../../shared/git'
 import { useLocale, useT } from '../lib/i18n'
+import { WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
 
@@ -618,6 +619,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const [aiError, setAiError] = useState<string | null>(null)
   const [liveMessage, setLiveMessage] = useState('')
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH)
+  const expandedSidebarWidthRef = useRef<number | null>(null)
+  const lastSidebarDownRef = useRef<{ time: number; x: number } | null>(null)
   const effectiveSidebarWidth = workbench ? workbench.width : sidebarWidth
   const updateSidebarWidth = useCallback(
     (next: number) => {
@@ -628,6 +631,16 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     [workbench]
   )
   const inWorkbench = Boolean(workbench)
+  const toggleSidebarWidth = useCallback(() => {
+    const expandedWidth = inWorkbench ? WORKBENCH_BOUNDS.commitWidth.max : MAX_SIDEBAR_WIDTH
+    if (expandedSidebarWidthRef.current !== null && effectiveSidebarWidth === expandedWidth) {
+      updateSidebarWidth(expandedSidebarWidthRef.current)
+      expandedSidebarWidthRef.current = null
+      return
+    }
+    expandedSidebarWidthRef.current = effectiveSidebarWidth
+    updateSidebarWidth(expandedWidth)
+  }, [effectiveSidebarWidth, inWorkbench, updateSidebarWidth])
   const [commitPanelHeight, setCommitPanelHeight] = useState(() => {
     if (!workbench) return DEFAULT_COMMIT_PANEL_HEIGHT
     try {
@@ -677,6 +690,15 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
   const handleResizeStart = useCallback(
     (e: React.MouseEvent) => {
+      const now = performance.now()
+      const lastDown = lastSidebarDownRef.current
+      lastSidebarDownRef.current = { time: now, x: e.clientX }
+      if (lastDown && now - lastDown.time < 400 && Math.abs(e.clientX - lastDown.x) < 5) {
+        lastSidebarDownRef.current = null
+        e.preventDefault()
+        toggleSidebarWidth()
+        return
+      }
       e.preventDefault()
       draggingRef.current = true
       const startX = e.clientX
@@ -701,7 +723,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       document.addEventListener('pointerup', onMouseUp)
       document.addEventListener('pointercancel', onMouseUp)
     },
-    [effectiveSidebarWidth, updateSidebarWidth]
+    [effectiveSidebarWidth, toggleSidebarWidth, updateSidebarWidth]
   )
 
   const handleCommitPanelResizeStart = useCallback(
@@ -2141,6 +2163,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           aria-valuenow={effectiveSidebarWidth}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an ARIA window splitter (separator with a value): focusable on purpose
           tabIndex={0}
+          title={t.resizeChangesPanel}
           onPointerDown={handleResizeStart}
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {

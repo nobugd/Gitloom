@@ -68,7 +68,7 @@ import RepoPickerModal from './RepoPickerModal'
 import { openCommandPalette } from './CommandPaletteHost'
 import RollingNumber from './RollingNumber'
 import ThemeToggleButton from './ThemeToggleButton'
-import { WindowControls } from './WindowControls'
+import { WindowControls, handleTitleBarDoubleClick } from './WindowControls'
 import { LaneMark } from './RepoLane'
 import { isConflicted, isValidTagName } from '../../../shared/git'
 
@@ -1759,6 +1759,7 @@ function TopBar(): JSX.Element {
       <>
         <header
           data-tauri-drag-region
+          onDoubleClick={handleTitleBarDoubleClick}
           className="wb-top flex h-[40px] shrink-0 items-center gap-2 pl-1.5 select-none"
           aria-label={t.repoBranchSync}
         >
@@ -1969,6 +1970,7 @@ function TopBar(): JSX.Element {
     <>
       <header
         data-tauri-drag-region
+        onDoubleClick={handleTitleBarDoubleClick}
         className="flex h-[48px] items-center gap-2 overflow-hidden border-b border-default-border bg-obsidian-panel pl-2.5"
       >
         <div

@@ -13,6 +13,8 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
 }
 
 const status = vi.fn()
+const stage = vi.fn()
+const unstage = vi.fn()
 const graphLog = vi.fn()
 const commit = vi.fn()
 const push = vi.fn()
@@ -37,6 +39,8 @@ vi.stubGlobal('window', {
     git: {
       repositoryRoot: async (path: string) => path,
       status,
+      stage,
+      unstage,
       branches,
       remoteBranches: async () => [],
       graphLog,
@@ -79,7 +83,7 @@ function repoStatus(branch: string, upstream: string | null, paths: string[] = [
 }
 
 beforeEach(() => {
-  for (const fn of [status, graphLog, commit, push, init, initialCommit, branches, stashList, commitFiles, commitDiff, diff, applyPatch, remoteUrl]) fn.mockReset()
+  for (const fn of [status, stage, unstage, graphLog, commit, push, init, initialCommit, branches, stashList, commitFiles, commitDiff, diff, applyPatch, remoteUrl]) fn.mockReset()
   for (const fn of [listPullRequests, listPullRequestFiles, listPullRequestComments, getSession, deviceFlowStart, deviceFlowPoll]) fn.mockReset()
   status.mockResolvedValue(repoStatus('main', 'origin/main'))
   graphLog.mockResolvedValue([])
@@ -279,6 +283,73 @@ it('较早的状态轮询失败不能覆盖最新成功结果', async () => {
   pending.reject(new Error('旧请求失败'))
   await first
   expect(useRepoStore.getState().error).toBeNull()
+})
+
+describe('refreshStatus default staging', () => {
+  it('stages tracked edits but leaves untracked files unstaged', async () => {
+    const before: RepoStatus = {
+      ...repoStatus('main', null),
+      entries: [
+        { path: 'edit.ts', index: ' ', worktree: 'M' },
+        { path: 'new.ts', index: '?', worktree: '?' }
+      ]
+    }
+    const after: RepoStatus = {
+      ...repoStatus('main', null),
+      entries: [
+        { path: 'edit.ts', index: 'M', worktree: ' ' },
+        { path: 'new.ts', index: '?', worktree: '?' }
+      ]
+    }
+    status.mockResolvedValueOnce(before).mockResolvedValueOnce(after)
+    useRepoStore.setState({ currentRepoPath: '/repo-auto-stage', status: null, error: null })
+
+    await useRepoStore.getState().refreshStatus()
+
+    expect(stage).toHaveBeenCalledWith(['edit.ts'], '/repo-auto-stage')
+    expect(useRepoStore.getState().status?.entries).toEqual(after.entries)
+    expect(useRepoStore.getState().error).toBeNull()
+  })
+
+  it('stages a second edit after the file was already auto-staged (MM -> M )', async () => {
+    const reedited: RepoStatus = {
+      ...repoStatus('main', null),
+      entries: [{ path: 'edit.ts', index: 'M', worktree: 'M' }]
+    }
+    const restaged: RepoStatus = {
+      ...repoStatus('main', null),
+      entries: [{ path: 'edit.ts', index: 'M', worktree: ' ' }]
+    }
+    status.mockResolvedValueOnce(reedited).mockResolvedValueOnce(restaged)
+    useRepoStore.setState({ currentRepoPath: '/repo-auto-reedit', status: null, error: null })
+
+    await useRepoStore.getState().refreshStatus()
+
+    expect(stage).toHaveBeenCalledWith(['edit.ts'], '/repo-auto-reedit')
+    expect(status).toHaveBeenCalledTimes(2)
+    expect(useRepoStore.getState().status?.entries).toEqual(restaged.entries)
+    expect(useRepoStore.getState().error).toBeNull()
+  })
+
+  it('does not restage a file the user unstaged by hand', async () => {
+    const unstaged: RepoStatus = {
+      ...repoStatus('main', null),
+      entries: [{ path: 'manual.ts', index: ' ', worktree: 'M' }]
+    }
+    status.mockResolvedValue(unstaged)
+    useRepoStore.setState({
+      currentRepoPath: '/repo-auto-skip',
+      status: { ...repoStatus('main', null), entries: [{ path: 'manual.ts', index: 'M', worktree: ' ' }] },
+      error: null
+    })
+
+    await useRepoStore.getState().unstagePaths(['manual.ts'])
+    await useRepoStore.getState().refreshStatus()
+
+    expect(unstage).toHaveBeenCalledWith(['manual.ts'], '/repo-auto-skip')
+    expect(stage).not.toHaveBeenCalled()
+    expect(useRepoStore.getState().status?.entries).toEqual(unstaged.entries)
+  })
 })
 
 describe('applyHunk', () => {

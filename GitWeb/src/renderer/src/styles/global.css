@@ -2469,6 +2469,13 @@
       inset 0 0 0 1px rgb(255 255 255 / 0.5),
       inset 0 -3px 6px rgb(60 75 100 / 0.25);
   }
+  /* White stays a touch greyer than pearl so it does not wash out beside it. */
+  .gitin[data-look='white']::before {
+    background:
+      radial-gradient(58% 30% at 50% 15%, rgb(255 255 255 / 0.82) 0%, rgb(255 255 255 / 0.26) 58%, rgb(255 255 255 / 0) 64%),
+      radial-gradient(80% 55% at 50% 102%, color-mix(in oklab, var(--tone) 38%, #d5dae3), transparent 72%),
+      radial-gradient(circle at 50% 42%, #f2f4f8 0%, #dbe1ea 52%, #b5bfcf 88%, #95a0b4 100%);
+  }
   /* A body colour picked in the settings: the same gel, in that colour, over any look. */
   .gitin[data-body]::before {
     /* The reflection takes the body's colour, softer than on the white gel:
@@ -4735,8 +4742,10 @@
     background: var(--color-obsidian-panel);
     box-shadow: var(--shadow-raised);
     text-align: left;
+    cursor: pointer;
     transition:
       border-color 160ms var(--ease-out-expo),
+      background-color 160ms var(--ease-out-expo),
       box-shadow 160ms var(--ease-out-expo),
       transform 160ms var(--ease-out-expo);
   }
@@ -4761,10 +4770,15 @@
     background: var(--color-coal-raised);
   }
   .choice-tile:hover {
-    border-color: color-mix(in oklab, var(--color-primary-text) 22%, transparent);
+    border-color: color-mix(in oklab, var(--color-primary-text) 26%, transparent);
+    background: color-mix(in oklab, var(--color-primary-text) 4.5%, var(--color-obsidian-panel));
+    box-shadow:
+      0 10px 22px -12px rgb(0 0 0 / 0.55),
+      var(--shadow-raised);
+    transform: translateY(-1px);
   }
   .choice-tile:active {
-    transform: scale(0.985);
+    transform: translateY(0) scale(0.985);
   }
   .choice-tile[aria-checked='true'] {
     border-color: var(--color-command-blue);

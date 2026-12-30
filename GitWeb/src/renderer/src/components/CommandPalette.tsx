@@ -250,16 +250,19 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                   </Command.Group>
                 )}
 
-                <Command.Group heading={all.initial.workspaces} className="cmdk-group">
-                  {groups.map((group) => (
-                    <Command.Item key={group.id} value={all.initial.workspaces + ' ' + group.name + ' ' + group.id}
-                      disabled={!pickWorkspaceTargetRepo(group, recentRepos)}
-                      onSelect={() => run(() => leaveView(() => void openWorkspace(group.id)))} className="cmdk-item">
-                      <WorkspaceDot color={group.color} />
-                      <span className="truncate">{group.name}</span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
+                {groups.length > 0 && (
+                  <Command.Group heading={all.initial.workspaces} className="cmdk-group">
+                    {groups.map((group) => (
+                      <Command.Item key={group.id} value={all.initial.workspaces + ' ' + group.name + ' ' + group.id}
+                        disabled={!pickWorkspaceTargetRepo(group, recentRepos)}
+                        onSelect={() => run(() => leaveView(() => void openWorkspace(group.id)))} className="cmdk-item">
+                        <WorkspaceDot color={group.color} />
+                        <span className="truncate">{group.name}</span>
+                        <span className="ml-auto text-[11px] tabular-nums text-tertiary-text">{group.repoOrder.length}</span>
+                      </Command.Item>
+                    ))}
+                  </Command.Group>
+                )}
 
                 {recentRepos.length > 0 && (
                   <Command.Group heading={t.groupRepos} className="cmdk-group">

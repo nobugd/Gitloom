@@ -1,5 +1,6 @@
 import WorkspaceTabBar from './components/WorkspaceTabBar'
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, Archive, CheckCircle2, X } from 'lucide-react'
 import { useRepoStore, type ViewName } from './store/repoStore'
@@ -12,7 +13,7 @@ import { useInboxStore } from './store/inboxStore'
 import { useWorkbenchLayoutStore } from './store/workbenchLayoutStore'
 import { useResolvedTheme } from './lib/theme'
 import { prefersReducedMotion } from './lib/disintegrate'
-import { circleRevealFrames, SHEET_CLOSE_EASE, SHEET_EXPO, SHEET_SPRING } from './lib/sheetReveal'
+import { toggleSettings } from './lib/openAiSettings'
 import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/useMediaQuery'
 import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
@@ -78,72 +79,62 @@ function BranchStashBanner(): JSX.Element | null {
 }
 
 /**
- * Settings overlay that blooms out of the bottom-left Settings button and folds
- * back into it on close, matching Gitin's radial reveal/retract motion.
+ * Centered IDE-style Settings modal floating above the live workbench or start screen.
+ * Keeps z-40 so nested confirmations (z-50), Command Palette (z-70) and menus stack above it.
  */
 function SettingsSheet({ open }: { open: boolean }): JSX.Element | null {
-  const [closing, setClosing] = useState(false)
-  const [shownOpen, setShownOpen] = useState(open)
-  const sheetRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const title = useT().settings.title
+  const reduced = prefersReducedMotion()
 
-  if (shownOpen !== open) {
-    setShownOpen(open)
-    if (open) setClosing(false)
-    else if (!prefersReducedMotion()) setClosing(true)
-  }
-
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!open) return
-    const sheet = sheetRef.current
-    if (!sheet || prefersReducedMotion()) return
-    const trigger = document.querySelector<HTMLElement>('[data-settings-trigger="true"]')
-    const reveal = sheet.animate(circleRevealFrames(sheet, trigger), { duration: 540, easing: SHEET_SPRING })
-    const contentAnim = contentRef.current?.animate(
-      [{ opacity: 0, transform: 'translate(-12px, 10px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 340, delay: 100, easing: SHEET_EXPO, fill: 'backwards' }
-    )
-    return () => {
-      reveal.cancel()
-      contentAnim?.cancel()
+    function onKeyDown(e: KeyboardEvent): void {
+      if (e.defaultPrevented || e.isComposing || e.key !== 'Escape') return
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+      if (modals.length > 0 && modals[modals.length - 1] !== dialogRef.current) return
+      e.preventDefault()
+      toggleSettings()
     }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [open])
 
-  useLayoutEffect(() => {
-    if (!closing) return
-    const sheet = sheetRef.current
-    if (!sheet) {
-      setClosing(false)
-      return
-    }
-    const trigger = document.querySelector<HTMLElement>('[data-settings-trigger="true"]')
-    const [shut, full] = circleRevealFrames(sheet, trigger)
-    const contentAnim = contentRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 140,
-      easing: 'ease-out',
-      fill: 'forwards'
-    })
-    const fold = sheet.animate([full, shut], { duration: 420, easing: SHEET_CLOSE_EASE, fill: 'forwards' })
-    let live = true
-    fold.finished.then(
-      () => live && setClosing(false),
-      () => undefined
-    )
-    return () => {
-      live = false
-      contentAnim?.cancel()
-      fold.cancel()
-    }
-  }, [closing])
-
-  if (!open && !closing) return null
-
-  return (
-    <div ref={sheetRef} className="settings-sheet" inert={!open || undefined}>
-      <div ref={contentRef} className="settings-sheet-content">
-        <SettingsView />
-      </div>
-    </div>
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <m.div
+          key="settings-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.16, ease: 'easeOut' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) toggleSettings()
+          }}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-modal-scrim/65 p-4 backdrop-blur-[2px] sm:p-6"
+          role="presentation"
+        >
+          <m.div
+            key="settings-modal"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.98, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 6 }}
+            transition={{ duration: reduced ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="settings-modal flex h-[min(84vh,760px)] w-full max-w-[980px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-midnight-base shadow-floating"
+          >
+            <Suspense fallback={canvas}>
+              <SettingsView onClose={toggleSettings} />
+            </Suspense>
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>,
+    document.body
   )
 }
 
@@ -455,7 +446,6 @@ function AppContent(): JSX.Element {
   )
 
   if (!currentRepoPath) {
-    if (view === 'settings') return withChrome(<Suspense fallback={canvas}><SettingsView /></Suspense>)
     if (view === 'messages') {
       return withChrome(<Suspense fallback={canvas}><MessagesView /></Suspense>)
     }
@@ -465,6 +455,7 @@ function AppContent(): JSX.Element {
         <UpdateBadge />
         {/* Without a repository Gitin can still clone one or change the theme, but only with an AI that works. */}
         {aiConfigured && assistantEdge(panelOpen)}
+        <SettingsSheet open={view === 'settings'} />
       </div>
     )
   }
@@ -549,7 +540,7 @@ function AppContent(): JSX.Element {
                   </Suspense>
                 )}
               </div>
-              <Suspense fallback={null}><SettingsSheet open={settingsOpen} /></Suspense>
+              <SettingsSheet open={settingsOpen} />
             </main>
 
             {dockedChat && (

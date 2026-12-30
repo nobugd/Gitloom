@@ -300,36 +300,77 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
                 className="field mb-1.5 w-full py-1"
               />
             )}
-            {workspaceSections(groups, recentRepos, repoPath).map(({ group, members }) => {
-              const label = group?.name ?? messages.initial.noFolder
-              const matching = members.filter((repo) => (repo.name + ' ' + label).toLowerCase().includes(repoFilter.trim().toLowerCase()))
-              if (!matching.length) return null
-              return <div key={group?.id ?? ''}>
-                <div className="flex items-center gap-2 px-2 py-1 text-caption text-secondary-text">
-                  <WorkspaceDot color={group?.color} /><span className="truncate">{label}</span>
+            {(() => {
+              const query = repoFilter.trim().toLowerCase()
+              const sections = workspaceSections(groups, recentRepos, repoPath)
+                .map(({ group, members }) => {
+                  const label = group?.name ?? messages.initial.noFolder
+                  const matching = members.filter((repo) => (repo.name + ' ' + label).toLowerCase().includes(query))
+                  return { group, label, matching }
+                })
+                .filter(({ matching }) => matching.length > 0)
+              const nameCounts = new Map<string, number>()
+              for (const { matching } of sections) {
+                for (const repo of matching) {
+                  const key = repo.name.toLowerCase()
+                  nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+                }
+              }
+              return sections.map(({ group, label, matching }, index) => (
+                <div
+                  key={group?.id ?? ''}
+                  className={index > 0 ? 'mt-2 border-t border-default-border/70 pt-2' : 'pt-0.5'}
+                >
+                  <div className="flex select-none items-center gap-1.5 px-2 pb-1 text-[11px] font-semibold tracking-[0.02em] text-tertiary-text">
+                    <WorkspaceDot color={group?.color} />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <span className="shrink-0 font-normal tabular-nums opacity-70">{matching.length}</span>
+                  </div>
+                  <div className="ml-2.5 flex flex-col gap-0.5 border-l border-default-border/75 pl-2">
+                    {matching.map((repo) => {
+                      const isCurrent = samePath(repo.path, repoPath)
+                      const isDuplicate = (nameCounts.get(repo.name.toLowerCase()) ?? 0) > 1
+                      const parentName = isDuplicate ? basename(repo.path.replace(/[\\/]+[^\\/]+[\\/]?$/, '')) : ''
+                      return (
+                        <button
+                          key={repo.path}
+                          type="button"
+                          role="menuitem"
+                          className={`${MENU_ITEM} py-1.5 ${isCurrent ? 'bg-active-overlay' : ''}`}
+                          title={repo.missing ? t.folderMissing(repo.path) : repo.path}
+                          disabled={repo.missing}
+                          onClick={() => {
+                            setOpen(false)
+                            if (!isCurrent) leaveView(() => void openRepository(repo.path))
+                          }}
+                        >
+                          <FolderGit2
+                            size={13}
+                            className={`shrink-0 ${isCurrent ? 'text-command-blue' : 'text-tertiary-text'}`}
+                            aria-hidden
+                          />
+                          <span className={`truncate ${isCurrent ? 'font-medium text-primary-text' : 'text-primary-text/90'} ${repo.missing ? 'opacity-50' : ''}`}>
+                            {repo.name}
+                          </span>
+                          {parentName && (
+                            <span className="ml-auto max-w-[96px] truncate font-mono text-[10.5px] text-tertiary-text">
+                              {parentName}
+                            </span>
+                          )}
+                          {isCurrent && (
+                            <Check
+                              size={13}
+                              className={`${parentName ? 'shrink-0' : 'ml-auto shrink-0'} text-command-blue`}
+                              aria-label={t.currentMarker}
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-                {matching.map((repo) => {
-                  const isCurrent = samePath(repo.path, repoPath)
-                  return (
-                    <button
-                      key={repo.path}
-                      type="button"
-                      role="menuitem"
-                      className={MENU_ITEM}
-                      title={repo.missing ? t.folderMissing(repo.path) : repo.path}
-                      disabled={repo.missing}
-                      onClick={() => {
-                        setOpen(false)
-                        if (!isCurrent) leaveView(() => void openRepository(repo.path))
-                      }}
-                    >
-                      <span className={`truncate ${isCurrent ? 'font-semibold text-primary-text' : ''} ${repo.missing ? 'opacity-50' : ''}`}>{repo.name}</span>
-                      {isCurrent && <Check size={13} className="ml-auto shrink-0 text-primary-text" aria-label={t.currentMarker} />}
-                    </button>
-                  )
-                })}
-              </div>
-            })}
+              ))
+            })()}
           </div>,
           document.body
         )}

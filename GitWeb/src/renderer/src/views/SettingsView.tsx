@@ -23,7 +23,8 @@ import {
   SlidersHorizontal,
   Smile,
   TriangleAlert,
-  UploadCloud
+  UploadCloud,
+  X
 } from 'lucide-react'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 import { useRepoStore } from '../store/repoStore'
@@ -169,6 +170,51 @@ function AppearancePanel(): JSX.Element {
         <h2 className="settings-heading">{t.darkSurface}</h2>
         <DarkSurfacePicker />
         <p className="text-caption text-tertiary-text">{t.darkSurfaceHint}</p>
+        <div
+          aria-hidden
+          className="mt-1 overflow-hidden rounded-[10px] border border-[var(--wb-island-border)] p-1.5"
+          style={{ background: 'var(--wb-frame-bg)' }}
+        >
+          <div
+            className="overflow-hidden rounded-[7px] border border-[var(--wb-island-border)] font-mono text-[12px] leading-[1.68]"
+            style={{ background: 'var(--wb-island-bg)', color: 'var(--color-code-ink)' }}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--wb-island-border)] px-3 py-1 font-sans text-[11px] text-secondary-text">
+              <span className="font-mono text-primary-text">config.ts</span>
+              <span className="tabular-nums">
+                <span className="text-diff-add-ink">+1</span> <span className="text-danger-red">-1</span>
+              </span>
+            </div>
+            <div className="py-1">
+              <div className="flex px-2.5">
+                <span className="w-6 shrink-0 select-none pr-2 text-right tabular-nums text-diff-gutter-ink">1</span>
+                <span className="truncate">
+                  <span style={{ color: 'var(--syntax-keyword)' }}>export const</span>{' '}
+                  <span style={{ color: 'var(--syntax-type)' }}>MODES</span> = [
+                </span>
+              </div>
+              <div className="flex px-2.5" style={{ background: 'color-mix(in srgb, var(--color-danger-red) 7%, var(--wb-island-bg))' }}>
+                <span className="w-6 shrink-0 select-none pr-2 text-right tabular-nums text-diff-gutter-ink">2</span>
+                <span className="truncate">
+                  {'  { '}
+                  <span style={{ color: 'var(--syntax-attr)' }}>label</span>:{' '}
+                  <span style={{ color: 'var(--syntax-string)' }}>&apos;11STRING&apos;</span>
+                  {' },'}
+                </span>
+              </div>
+              <div className="flex px-2.5" style={{ background: 'color-mix(in srgb, var(--color-success-green) 6%, var(--wb-island-bg))' }}>
+                <span className="w-6 shrink-0 select-none pr-2 text-right tabular-nums text-diff-gutter-ink">2</span>
+                <span className="truncate">
+                  {'  { '}
+                  <span style={{ color: 'var(--syntax-attr)' }}>label</span>:{' '}
+                  <span style={{ color: 'var(--syntax-string)' }}>&apos;字符串&apos;</span>
+                  {' }, '}
+                  <span className="italic" style={{ color: 'var(--syntax-comment)' }}>{'// diff preview'}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="flex flex-col gap-2.5">
@@ -329,7 +375,7 @@ const TAB_GROUPS: SettingsNavGroup[] = [
 
 const TABS = TAB_GROUPS.flatMap((g) => g.tabs)
 
-function SettingsView(): JSX.Element {
+function SettingsView({ onClose }: { onClose?: () => void } = {}): JSX.Element {
   const loadSettings = useAppSettingsStore((s) => s.loadSettings)
   const setView = useRepoStore((s) => s.setView)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
@@ -340,7 +386,8 @@ function SettingsView(): JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null)
   const prevTabRef = useRef<SettingsTab>(tab)
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({})
-  const t = useT().settings
+  const messages = useT()
+  const t = messages.settings
 
   const groupLabels: Record<SettingsNavGroup['id'], string> = {
     workspace: t.tabs.groupWorkspace,
@@ -392,29 +439,129 @@ function SettingsView(): JSX.Element {
   const panelId = `${baseId}-panel`
   const ActiveIcon = TABS.find((item) => item.id === tab)?.icon ?? Settings2
 
-  return (
-    <div ref={scrollRef} className="settings-scroll h-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-6 py-6">
-        <h1 className="flex items-center gap-2 text-headline font-semibold tracking-[-0.015em] text-primary-text">
-          {!currentRepoPath && (
-            <button type="button" onClick={() => setView('changes')} className="btn-ghost -ml-2 px-2" title={t.backToStart} aria-label={t.backToStart}>
-              <ArrowLeft size={16} aria-hidden />
-            </button>
-          )}
-          <Settings2 size={18} className="text-secondary-text" aria-hidden /> {t.title}
-        </h1>
+  const heading = (
+    <h1 className="flex items-center gap-2 text-title font-semibold tracking-[-0.015em] text-primary-text">
+      {!currentRepoPath && !onClose && (
+        <button type="button" onClick={() => setView('changes')} className="btn-ghost -ml-2 px-2" title={t.backToStart} aria-label={t.backToStart}>
+          <ArrowLeft size={16} aria-hidden />
+        </button>
+      )}
+      <Settings2 size={16} className="text-secondary-text" aria-hidden /> {t.title}
+    </h1>
+  )
 
-        <div className={narrow ? 'flex flex-col gap-5' : 'grid grid-cols-[228px_minmax(0,1fr)] items-start gap-8'}>
+  const closeButton = onClose ? (
+    <button
+      type="button"
+      onClick={onClose}
+      title={messages.common.close}
+      aria-label={messages.common.close}
+      className="flex size-7 shrink-0 items-center justify-center rounded-md text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+    >
+      <X size={15} aria-hidden />
+    </button>
+  ) : null
+
+  const panelContent = (
+    <div
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby={tabId(tab)}
+      className={narrow ? 'flex min-w-0 flex-col gap-5' : 'flex min-w-0 flex-col gap-5 px-7 py-6'}
+    >
+      <header className="settings-panel-header flex items-start gap-3">
+        <span className="settings-icon is-blue mt-0.5">
+          <ActiveIcon size={15} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-primary-text">{tabText[tab].label}</h2>
+          <p className="mt-0.5 text-caption text-secondary-text">{tabText[tab].description}</p>
+        </div>
+        {!narrow && closeButton}
+      </header>
+
+      {tab === 'general' && <GeneralPanel />}
+      {tab === 'ai' && (
+        <section id={AI_SETTINGS_SECTION_ID}>
+          <AiSettingsForm />
+        </section>
+      )}
+      {tab === 'gitin' && <GitinPanel />}
+      {tab === 'appearance' && <AppearancePanel />}
+      {tab === 'security' && <SecurityPanel />}
+      {tab === 'identity' && <IdentityPanel />}
+      {tab === 'aiRules' && <AiRulesPanel />}
+      {tab === 'diagnostics' && <DiagnosticsPanel />}
+    </div>
+  )
+
+  if (narrow) {
+    return (
+      <div ref={scrollRef} className="settings-scroll h-full overflow-y-auto">
+        <div className="flex w-full flex-col gap-4 px-5 py-5">
+          <div className="flex items-center justify-between gap-2">
+            {heading}
+            {closeButton}
+          </div>
           <div
             role="tablist"
             tabIndex={-1}
             aria-label={t.tabs.label}
-            aria-orientation={narrow ? 'horizontal' : 'vertical'}
+            aria-orientation="horizontal"
             onKeyDown={handleTabKeyDown}
-            className={narrow ? 'flex gap-1 overflow-x-auto border-b border-default-border' : 'sticky top-0 flex flex-col gap-0.5'}
+            className="flex gap-1 overflow-x-auto border-b border-default-border"
           >
-            {narrow
-              ? TABS.map(({ id, icon: Icon }) => {
+            {TABS.map(({ id, icon: Icon }) => {
+              const selected = tab === id
+              return (
+                <button
+                  key={id}
+                  ref={(el) => {
+                    tabRefs.current[id] = el
+                  }}
+                  id={tabId(id)}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={panelId}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  aria-current={selected ? 'page' : undefined}
+                  className={`tab-indicator flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-caption transition-colors duration-100 ${
+                    selected ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
+                  }`}
+                >
+                  <Icon size={14} aria-hidden />
+                  {tabText[id].label}
+                </button>
+              )
+            })}
+          </div>
+          {panelContent}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="flex h-full w-[216px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-default-border/70 bg-obsidian-panel/45 px-3.5 py-5">
+        <div className="px-2">{heading}</div>
+        <div
+          role="tablist"
+          tabIndex={-1}
+          aria-label={t.tabs.label}
+          aria-orientation="vertical"
+          onKeyDown={handleTabKeyDown}
+          className="flex flex-col"
+        >
+          {TAB_GROUPS.map((group) => (
+            <div key={group.id} className="settings-nav-group flex flex-col gap-0.5">
+              <div className="settings-nav-eyebrow" aria-hidden>
+                {groupLabels[group.id]}
+              </div>
+              <div className="flex flex-col gap-0.5 pl-1.5">
+                {group.tabs.map(({ id, icon: Icon }) => {
                   const selected = tab === id
                   return (
                     <button
@@ -428,99 +575,49 @@ function SettingsView(): JSX.Element {
                       aria-selected={selected}
                       aria-controls={panelId}
                       tabIndex={selected ? 0 : -1}
+                      title={tabText[id].hint}
                       onClick={() => setTab(id)}
-                      aria-current={selected ? 'page' : undefined}
-                      className={`tab-indicator flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-caption transition-colors duration-100 ${
-                        selected ? 'font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'
-                      }`}
+                      className={`nl-nav-item relative h-[34px] gap-2.5 rounded-[7px] px-2.5 py-0 ${selected ? 'is-active !bg-transparent' : ''}`}
                     >
-                      <Icon size={14} aria-hidden />
-                      {tabText[id].label}
+                      {selected && (
+                        <m.span
+                          layoutId="settings-nav-active"
+                          transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.7 }}
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 rounded-[7px] bg-active-overlay shadow-[inset_0_0_0_1px_var(--color-default-border)]"
+                        />
+                      )}
+                      {selected && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute left-0 top-2 bottom-2 z-10 w-[2.5px] rounded-full bg-command-blue"
+                        />
+                      )}
+                      <Icon
+                        size={15}
+                        aria-hidden
+                        className={`relative z-10 shrink-0 transition-colors duration-150 ${
+                          selected ? 'text-command-blue' : 'text-tertiary-text'
+                        }`}
+                      />
+                      <span
+                        className={`relative z-10 truncate text-[13px] ${
+                          selected ? 'font-medium text-primary-text' : 'text-secondary-text'
+                        }`}
+                      >
+                        {tabText[id].label}
+                      </span>
                     </button>
                   )
-                })
-              : TAB_GROUPS.map((group) => (
-                  <div key={group.id} className="flex flex-col gap-0.5">
-                    <div className="settings-nav-eyebrow" aria-hidden>
-                      {groupLabels[group.id]}
-                    </div>
-                    {group.tabs.map(({ id, icon: Icon }) => {
-                      const selected = tab === id
-                      return (
-                        <button
-                          key={id}
-                          ref={(el) => {
-                            tabRefs.current[id] = el
-                          }}
-                          id={tabId(id)}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          aria-controls={panelId}
-                          tabIndex={selected ? 0 : -1}
-                          onClick={() => setTab(id)}
-                          className={`nl-nav-item relative h-auto gap-2.5 rounded-[8px] px-2.5 py-2 ${selected ? 'is-active !bg-transparent' : ''}`}
-                        >
-                          {selected && (
-                            <m.span
-                              layoutId="settings-nav-active"
-                              transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.7 }}
-                              aria-hidden
-                              className="pointer-events-none absolute inset-0 rounded-[8px] bg-active-overlay shadow-[inset_0_0_0_1px_var(--color-default-border)]"
-                            />
-                          )}
-                          <span
-                            className={`relative z-10 flex size-6 shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150 ${
-                              selected
-                                ? 'bg-command-blue-soft text-command-blue'
-                                : 'text-tertiary-text'
-                            }`}
-                          >
-                            <Icon size={14} aria-hidden />
-                          </span>
-                          <span className="relative z-10 flex min-w-0 flex-col leading-snug">
-                            <span className={`text-[12.5px] font-medium ${selected ? 'text-primary-text' : 'text-secondary-text'}`}>
-                              {tabText[id].label}
-                            </span>
-                            <span className="truncate text-[11px] text-tertiary-text">{tabText[id].hint}</span>
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                ))}
-          </div>
-
-          <div
-            id={panelId}
-            role="tabpanel"
-            aria-labelledby={tabId(tab)}
-            className="flex min-w-0 max-w-2xl flex-col gap-5"
-          >
-            <header className="settings-panel-header flex items-start gap-3">
-              <span className="settings-icon is-blue mt-0.5">
-                <ActiveIcon size={15} aria-hidden />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-primary-text">{tabText[tab].label}</h2>
-                <p className="mt-0.5 text-caption text-secondary-text">{tabText[tab].description}</p>
+                })}
               </div>
-            </header>
-
-            {tab === 'general' && <GeneralPanel />}
-            {tab === 'ai' && (
-              <section id={AI_SETTINGS_SECTION_ID}>
-                <AiSettingsForm />
-              </section>
-            )}
-            {tab === 'gitin' && <GitinPanel />}
-            {tab === 'appearance' && <AppearancePanel />}
-            {tab === 'security' && <SecurityPanel />}
-            {tab === 'identity' && <IdentityPanel />}
-            {tab === 'aiRules' && <AiRulesPanel />}
-            {tab === 'diagnostics' && <DiagnosticsPanel />}
-          </div>
+            </div>
+          ))}
         </div>
+      </aside>
+
+      <div ref={scrollRef} className="settings-scroll h-full min-w-0 flex-1 overflow-y-auto">
+        {panelContent}
       </div>
     </div>
   )

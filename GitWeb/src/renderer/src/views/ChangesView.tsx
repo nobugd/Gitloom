@@ -258,10 +258,11 @@ function UnstagedSectionHeader({
             type="button"
             onClick={onStageAll}
             disabled={count === 0 || busy}
-            className="section-action is-primary"
+            title={t.stageAll}
+            aria-label={t.stageAll}
+            className="wb-group-icon is-stage"
           >
-            {bulkAction === 'stage' && <Loader2 size={11} className="animate-spin" aria-hidden />}
-            {bulkAction === 'stage' ? t.staging : t.stageAll}
+            {bulkAction === 'stage' ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <Plus size={13} aria-hidden />}
           </button>
         </span>
       </div>
@@ -1641,7 +1642,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               <span className="ml-auto flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  className={hasSelection ? 'wb-group-pill' : 'wb-group-icon'}
+                  className={hasSelection ? 'wb-group-pill' : (checked ? 'wb-group-icon' : 'wb-group-icon is-stage')}
                   aria-label={stageActionLabel}
                   title={stageActionLabel}
                   disabled={!row.count || !!bulkAction || isBusy}
@@ -1650,7 +1651,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                     else void (hasSelection ? handleStageSubset(selectedPaths) : handleStageAll())
                   }}
                 >
-                  {checked ? <Minus size={13} aria-hidden /> : <Plus size={13} aria-hidden />}
+                  {bulkAction === (checked ? 'unstage' : 'stage')
+                    ? <Loader2 size={11} className="animate-spin" aria-hidden />
+                    : (checked ? <Minus size={13} aria-hidden /> : <Plus size={13} aria-hidden />)}
                   {hasSelection && <span className="tabular-nums">{selectedPaths.length}</span>}
                 </button>
               </span>
@@ -1668,7 +1671,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 disabled={!row.count || !!bulkAction || isBusy}
                 onClick={() => void handleUnstageAll()}
               >
-                <Minus size={13} aria-hidden />
+                {bulkAction === 'unstage' ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <Minus size={13} aria-hidden />}
               </button>
             </>
           )}

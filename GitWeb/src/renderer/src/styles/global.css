@@ -6240,24 +6240,48 @@
 .wb-group-toggle .count { font-size: 11px; font-weight: 400; color: var(--color-tertiary-text); }
 .wb-group-icon {
   display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px;
-  border-radius: 4px; color: var(--color-tertiary-text);
-  transition: background-color 120ms ease, color 120ms ease;
+  border-radius: 5px; color: var(--color-secondary-text);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms var(--ease-out-expo);
 }
-.wb-group-icon:hover:not(:disabled) { background: var(--color-hover-overlay); color: var(--color-primary-text); }
+.wb-group-row:hover .wb-group-icon:not(:disabled) {
+  color: var(--color-primary-text);
+  background: color-mix(in srgb, var(--color-primary-text) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-subtle-border);
+}
+.wb-group-icon:hover:not(:disabled) {
+  background: var(--color-hover-overlay);
+  color: var(--color-primary-text);
+  box-shadow: inset 0 0 0 1px var(--color-default-border);
+}
+.wb-group-icon.is-stage:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--color-command-blue);
+  background: var(--color-command-blue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-command-blue) 30%, transparent);
+}
+.wb-group-icon:active:not(:disabled) { transform: scale(0.96); }
 .wb-group-icon:disabled { opacity: .35; }
 .wb-group-pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0;
-  height: 20px; padding: 0 6px; border-radius: 99px;
+  height: 22px; padding: 0 6px 0 5px; border-radius: 5px;
   font-size: 11px; font-weight: 500; line-height: 1;
   color: var(--color-command-blue);
-  background: color-mix(in srgb, var(--color-command-blue) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-command-blue) 36%, transparent);
-  transition: background-color 120ms ease, border-color 120ms ease;
+  background: var(--color-command-blue-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-command-blue) 28%, transparent);
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms var(--ease-out-expo);
 }
 .wb-group-pill:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-command-blue) 22%, transparent);
-  border-color: color-mix(in srgb, var(--color-command-blue) 55%, transparent);
+  background: color-mix(in srgb, var(--color-command-blue) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-command-blue) 44%, transparent);
 }
+.wb-group-pill:active:not(:disabled) { transform: scale(0.96); }
 .wb-group-pill:disabled { opacity: .4; }
 .wb-group-pill > svg { display: block; flex-shrink: 0; }
 .wb-group-pill > span { line-height: 1; }

@@ -17,6 +17,7 @@ import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
 import AssistantEdge from './components/AssistantEdge'
 import TopBar, { WorkbenchIconRail } from './components/TopBar'
+import { FramelessTitleBar } from './components/WindowControls'
 import { isOverlayActive } from './lib/useFocusTrap'
 import WorkbenchView, { panelSkeleton as canvas } from './views/WorkbenchView'
 import UpdateBadge from './components/UpdateBadge'
@@ -400,10 +401,17 @@ function AppContent(): JSX.Element {
     }
   }, [inboxEnabled, refreshInbox])
 
-  if (welcomePending) return <Suspense fallback={canvas}><WelcomeView /></Suspense>
+  const withChrome = (content: JSX.Element): JSX.Element => (
+    <div className="flex h-screen flex-col overflow-hidden bg-midnight-base">
+      <FramelessTitleBar />
+      <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
+    </div>
+  )
+
+  if (welcomePending) return withChrome(<Suspense fallback={canvas}><WelcomeView /></Suspense>)
 
   if (view === 'about') {
-    return <Suspense fallback={canvas}><AboutView /></Suspense>
+    return withChrome(<Suspense fallback={canvas}><AboutView /></Suspense>)
   }
 
   // The chat's left edge resizes it, docked or out over the work.
@@ -441,16 +449,12 @@ function AppContent(): JSX.Element {
   )
 
   if (!currentRepoPath) {
-    if (view === 'settings') return <Suspense fallback={canvas}><SettingsView /></Suspense>
+    if (view === 'settings') return withChrome(<Suspense fallback={canvas}><SettingsView /></Suspense>)
     if (view === 'messages') {
-      return (
-        <div className="h-screen bg-midnight-base">
-          <Suspense fallback={canvas}><MessagesView /></Suspense>
-        </div>
-      )
+      return withChrome(<Suspense fallback={canvas}><MessagesView /></Suspense>)
     }
-    return (
-      <div className="relative h-screen overflow-hidden">
+    return withChrome(
+      <div className="relative h-full overflow-hidden">
         {restored && <InitialView />}
         <UpdateBadge />
         {/* Without a repository Gitin can still clone one or change the theme, but only with an AI that works. */}
@@ -463,13 +467,16 @@ function AppContent(): JSX.Element {
   const dockedChat = panelOpen && !floating && !compactShell
   const overlayChat = panelOpen && (floating || compactShell)
   const workbenchShell = !narrowShell && layoutMode === 'workbench'
+  const standardSidebarShell = !narrowShell && !workbenchShell
   const settingsOpen = view === 'settings'
   const requestedView = settingsOpen ? lastContentView : view
   const baseView = destination(project, requestedView) === 'native' ? requestedView : 'changes'
   const showWorkbench = workbenchShell && (baseView === 'changes' || baseView === 'history' || baseView === 'stash')
 
   return (
-    <div className={`nl-shell flex h-screen overflow-hidden ${narrowShell || workbenchShell ? 'flex-col' : 'flex-row'}`}>
+    <div className="nl-shell flex h-screen flex-col overflow-hidden">
+      {standardSidebarShell && <FramelessTitleBar />}
+      <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${standardSidebarShell ? 'flex-row' : 'flex-col'}`}>
       <TopBar />
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {workbenchShell && <WorkbenchIconRail />}
@@ -561,6 +568,7 @@ function AppContent(): JSX.Element {
       <Suspense fallback={null}>
         <AnimatePresence>{pushPreviewOpen && <PushReviewSheet />}</AnimatePresence>
       </Suspense>
+      </div>
     </div>
   )
 }

@@ -65,6 +65,7 @@ import RepoPickerModal from './RepoPickerModal'
 import { openCommandPalette } from './CommandPaletteHost'
 import RollingNumber from './RollingNumber'
 import ThemeToggleButton from './ThemeToggleButton'
+import { WindowControls } from './WindowControls'
 import { LaneMark } from './RepoLane'
 import { isConflicted } from '../../../shared/git'
 
@@ -1626,7 +1627,8 @@ function TopBar(): JSX.Element {
     return (
       <>
         <header
-          className="wb-top flex h-[42px] shrink-0 items-center gap-2 px-1.5 select-none"
+          data-tauri-drag-region
+          className="wb-top flex h-[40px] shrink-0 items-center gap-2 pl-1.5 select-none"
           aria-label={t.repoBranchSync}
         >
           <div className="wb-switchers flex h-[30px] min-w-0 items-stretch [&>button]:shrink-0">
@@ -1648,24 +1650,27 @@ function TopBar(): JSX.Element {
             <UpstreamSyncCard compact />
           </div>
 
-          <span className="min-w-2 flex-1" />
+          <span data-tauri-drag-region className="min-w-4 flex-1 self-stretch" />
 
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            title={`${t.commandPalette.trigger} (Ctrl+K)`}
-            aria-label={t.commandPalette.trigger}
-            className="inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-[6px] border border-default-border bg-coal-raised/70 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
-          >
-            <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-            <span className="hidden md:inline">{t.commandPalette.trigger}</span>
-            <kbd className="rounded bg-obsidian-panel px-1 py-px font-mono text-[10px] text-tertiary-text">
-              Ctrl K
-            </kbd>
-          </button>
+          <div className="flex shrink-0 items-center gap-2 pr-1">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              title={`${t.commandPalette.trigger} (Ctrl+K)`}
+              aria-label={t.commandPalette.trigger}
+              className="inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-[6px] border border-default-border bg-coal-raised/70 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
+            >
+              <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+              <span className="hidden md:inline">{t.commandPalette.trigger}</span>
+              <kbd className="rounded bg-obsidian-panel px-1 py-px font-mono text-[10px] text-tertiary-text">
+                Ctrl K
+              </kbd>
+            </button>
 
-          <ProjectAccount compact />
-          <UpdateIconButton iconBtn={iconBtn} />
+            <ProjectAccount compact />
+            <UpdateIconButton iconBtn={iconBtn} />
+          </div>
+          <WindowControls className="border-l border-default-border/70" />
         </header>
         <SwitchBlockedDialog />
         <WorktreeBlockedDialog />
@@ -1831,14 +1836,17 @@ function TopBar(): JSX.Element {
 
   return (
     <>
-      <header className="flex items-center gap-2 overflow-x-auto border-b border-default-border bg-obsidian-panel px-2.5 py-1.5">
+      <header
+        data-tauri-drag-region
+        className="flex h-[48px] items-center gap-2 overflow-hidden border-b border-default-border bg-obsidian-panel pl-2.5"
+      >
         <div
-          className="flex h-[38px] min-w-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)] [&>button]:shrink-0"
+          className="flex h-[36px] min-w-0 items-stretch overflow-hidden rounded-md border border-default-border bg-coal-raised shadow-[var(--shadow-raised)] [&>button]:shrink-0"
           aria-label={t.repoBranchSync}
         >
           <button
             type="button"
-            className="flex w-[38px] shrink-0 items-center justify-center text-secondary-text transition-[background-color,color] duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/15"
+            className="flex w-[36px] shrink-0 items-center justify-center text-secondary-text transition-[background-color,color] duration-100 hover:bg-hover-overlay hover:text-primary-text active:bg-primary-text/15"
             onClick={() => leaveView(closeRepository)}
             title={t.backToRecents}
             aria-label={t.backToRecents}
@@ -1853,9 +1861,12 @@ function TopBar(): JSX.Element {
           <SyncCard compact={narrow} />
           <UpstreamSyncCard compact={narrow} />
         </div>
-        <span className="min-w-1 flex-1" />
-        <ProjectAccount compact={narrow} />
-        <UpdateIconButton iconBtn={iconBtn} />
+        <span data-tauri-drag-region className="min-w-2 flex-1 self-stretch" />
+        <div className="flex shrink-0 items-center gap-1.5 pr-1">
+          <ProjectAccount compact={narrow} />
+          <UpdateIconButton iconBtn={iconBtn} />
+        </div>
+        <WindowControls className="border-l border-default-border/70" />
       </header>
 
       <nav

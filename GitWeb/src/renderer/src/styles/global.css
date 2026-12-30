@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@git-diff-view/react/styles/diff-view-pure.css';
 
 @font-face {
   font-family: 'Inter';
@@ -7332,4 +7333,171 @@
 ::highlight(app-find-active) {
   background-color: color-mix(in oklab, var(--color-warning-amber) 72%, transparent);
   color: #111318;
+}
+
+/* --- Diff viewer & multi-format preview (DESIGN.md 4-theme parity) --- */
+.diff-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--color-default-border);
+  background: var(--color-midnight-base);
+}
+
+.diff-segmented > button {
+  height: 22px;
+  padding: 0 8px !important;
+  border-radius: 4px !important;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-secondary-text);
+}
+
+.diff-segmented > button[aria-pressed='true'] {
+  background: var(--color-active-overlay) !important;
+  color: var(--color-primary-text) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-command-blue) 32%, transparent);
+}
+
+/* 复用应用的主题色，暗色/浅色和高对比度主题保持一致层次。 */
+[data-diff-viewer] [data-theme] .diff-style-root {
+  color: var(--color-primary-text);
+  font-family: var(--font-mono);
+  --diff-border--: var(--color-default-border);
+  --diff-plain-content--: var(--color-midnight-base);
+  --diff-plain-lineNumber--: var(--color-obsidian-panel);
+  --diff-plain-lineNumber-color--: var(--color-diff-gutter-ink);
+  --diff-expand-content--: var(--color-midnight-base);
+  --diff-expand-lineNumber--: var(--color-obsidian-panel);
+  --diff-expand-lineNumber-color--: var(--color-diff-gutter-ink);
+  --diff-hunk-content--: var(--color-command-blue-soft);
+  --diff-hunk-lineNumber--: var(--color-command-blue-soft);
+  --diff-hunk-content-color--: var(--color-diff-hunk-ink);
+  --diff-empty-content--: color-mix(in srgb, var(--color-coal-raised) 55%, var(--color-midnight-base));
+  --diff-add-content--: color-mix(in srgb, var(--color-success-green) 13%, var(--color-midnight-base));
+  --diff-add-lineNumber--: color-mix(in srgb, var(--color-success-green) 19%, var(--color-obsidian-panel));
+  --diff-del-content--: color-mix(in srgb, var(--color-danger-red) 14%, var(--color-midnight-base));
+  --diff-del-lineNumber--: color-mix(in srgb, var(--color-danger-red) 20%, var(--color-obsidian-panel));
+  --diff-add-content-highlight--: color-mix(in srgb, var(--color-success-green) 32%, transparent);
+  --diff-del-content-highlight--: color-mix(in srgb, var(--color-danger-red) 34%, transparent);
+}
+
+[data-diff-viewer] .diff-style-root .diff-tailwindcss-wrapper {
+  font-family: var(--font-mono);
+  line-height: 1.55;
+}
+
+[data-diff-viewer] .diff-style-root .diff-line-old-num,
+[data-diff-viewer] .diff-style-root .diff-line-new-num {
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+[data-diff-viewer] .diff-style-root .diff-line-add-char,
+[data-diff-viewer] .diff-style-root .diff-line-del-char {
+  border-radius: 2px;
+}
+
+[data-diff-viewer] .diff-no-word-highlight [data-theme] .diff-style-root {
+  --diff-add-content-highlight--: transparent;
+  --diff-del-content-highlight--: transparent;
+}
+
+/* Rich JetBrains-inspired syntax token palette mapped to Gitloom's 4 theme variants. */
+:root {
+  --syntax-keyword: #cf8e6d;
+  --syntax-string: #6aab73;
+  --syntax-number: #2aacb8;
+  --syntax-function: #56a8f5;
+  --syntax-type: #c77dbb;
+  --syntax-attr: #9876aa;
+  --syntax-meta: #b3ae60;
+  --syntax-tag: #d5b778;
+  --syntax-comment: #7a7e85;
+}
+
+:root[data-theme='light'] {
+  --syntax-keyword: #0033b3;
+  --syntax-string: #067d17;
+  --syntax-number: #1750eb;
+  --syntax-function: #00627a;
+  --syntax-type: #7a3e9d;
+  --syntax-attr: #871094;
+  --syntax-meta: #9e880d;
+  --syntax-tag: #0033b3;
+  --syntax-comment: #707880;
+}
+
+:root[data-theme='dark-hc'] {
+  --syntax-keyword: #ffab70;
+  --syntax-string: #7ee787;
+  --syntax-number: #79c0ff;
+  --syntax-function: #a5d6ff;
+  --syntax-type: #d2a8ff;
+  --syntax-attr: #ffa657;
+  --syntax-meta: #ffd166;
+  --syntax-tag: #7ee787;
+  --syntax-comment: #b8c0cc;
+}
+
+:root[data-theme='light-hc'] {
+  --syntax-keyword: #002080;
+  --syntax-string: #055d12;
+  --syntax-number: #0037b8;
+  --syntax-function: #004c63;
+  --syntax-type: #5a1f7d;
+  --syntax-attr: #6c0878;
+  --syntax-meta: #755f00;
+  --syntax-tag: #002080;
+  --syntax-comment: #40464d;
+}
+
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-operator, .hljs-template-tag) {
+  color: var(--syntax-keyword);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-variable) {
+  color: var(--syntax-string);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-number, .hljs-literal) {
+  color: var(--syntax-number);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-title, .hljs-title\.function_, .hljs-section, .hljs-selector-id) {
+  color: var(--syntax-function);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-type, .hljs-title\.class_, .hljs-built_in, .hljs-class, .hljs-selector-class) {
+  color: var(--syntax-type);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-symbol, .hljs-bullet, .hljs-variable\.language_) {
+  color: var(--syntax-attr);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-meta, .hljs-meta-keyword, .hljs-params) {
+  color: var(--syntax-meta);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-tag, .hljs-name) {
+  color: var(--syntax-tag);
+}
+:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-comment, .hljs-quote) {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.preview-markdown h1 {
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--color-default-border);
+  font-size: 1.55em;
+  margin-top: 1.25em;
+}
+.preview-markdown h2 {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--color-default-border);
+  font-size: 1.25em;
+  margin-top: 1.15em;
+}
+.preview-markdown table {
+  width: 100%;
+}
+.preview-markdown tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--color-coal-raised) 40%, transparent);
 }

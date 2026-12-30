@@ -1,4 +1,5 @@
-import { Children, isValidElement, useState, type ReactNode } from 'react'
+import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react'
+import { highlightInlineHast } from '../lib/syntaxHighlight'
 import { Check, ChevronDown, ChevronRight, Image as ImageIcon, Info, Loader2 } from 'lucide-react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -137,30 +138,43 @@ function splitFindingCards(text: string): { intro: string; cards: string[] } | n
   }
 }
 
+type ImageResolver = (src: string) => Promise<string | null>
+
+function LocalImage({ src, alt, resolve }: { src: string; alt?: string; resolve: ImageResolver }): JSX.Element {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    resolve(src).then((value) => {
+      if (active && value?.startsWith('blob:')) setUrl(value)
+    }).catch(() => { /* 缺失或越界的图片仅显示替代文字。 */ })
+    return () => { active = false }
+  }, [resolve, src])
+  return url ? <img src={url} alt={alt ?? ''} /> : <span>{alt}</span>
+}
+
 function markdownComponents(
   isInvestigationResult: boolean,
   enableDescriptionHelp: boolean,
   descriptionHeading: string,
-  images: boolean
+  images: boolean,
+  resolveLocalImage?: ImageResolver
 ): Components {
   return {
     // Loading an image tells its server about it: text the AI wrote (or was
     // talked into writing) could carry the repository's content out in the URL.
-    ...(images
-      ? {
-          img: ({ src, alt }) =>
-            typeof src === 'string' ? <PullRequestImage key={src} src={src} alt={alt} /> : <span>{alt}</span>
-        }
-      : {
-          img: ({ src, alt }) =>
-            typeof src === 'string' && isSafeHref(src) ? (
-              <a href={src} target="_blank" rel="noreferrer" className="break-words text-command-blue underline hover:opacity-80">
-                {alt || src}
-              </a>
-            ) : (
-              <span>{alt}</span>
-            )
-        }),
+    img: ({ src, alt }) => {
+      if (typeof src !== 'string') return <span>{alt}</span>
+      // 仅相对路径交给仓库解析器。远程图片继续由调用方原有的授权策略处理。
+      if (resolveLocalImage && src && !/^(?:[a-z][\w+.-]*:|[\\/])/i.test(src)) {
+        return <LocalImage key={src} src={src} alt={alt} resolve={resolveLocalImage} />
+      }
+      if (images) return <PullRequestImage key={src} src={src} alt={alt} />
+      return isSafeHref(src) ? (
+        <a href={src} target="_blank" rel="noreferrer" className="break-words text-command-blue underline hover:opacity-80">
+          {alt || src}
+        </a>
+      ) : <span>{alt}</span>
+    },
     p: ({ children }) => {
       const finding = isInvestigationResult && isFindingHeading(children)
       const description = enableDescriptionHelp && isDescriptionHeading(children, descriptionHeading)
@@ -202,10 +216,12 @@ function markdownComponents(
     h2: ({ children }) => <h2 className="mt-2 text-title font-semibold text-primary-text [&:first-child]:mt-0">{children}</h2>,
     h3: ({ children }) => <h3 className="mt-2 font-semibold text-primary-text [&:first-child]:mt-0">{children}</h3>,
     code: ({ className, children }) => {
-      const isBlock = /language-/.test(className ?? '')
-      if (isBlock) {
+      const language = /language-(\S+)/.exec(className ?? '')?.[1]
+      if (language) {
         return (
-          <code className={`block overflow-x-auto whitespace-pre font-mono text-caption ${className ?? ''}`}>{children}</code>
+          <code className={`hljs block overflow-x-auto whitespace-pre font-mono text-caption ${className}`}>
+            {highlightInlineHast(textOf(children), language)}
+          </code>
         )
       }
       return (
@@ -244,20 +260,22 @@ function MarkdownBlock({
   isInvestigationResult = false,
   enableDescriptionHelp = false,
   icons = false,
-  images = false
+  images = false,
+  resolveLocalImage
 }: {
   text: string
   isInvestigationResult?: boolean
   enableDescriptionHelp?: boolean
   icons?: boolean
   images?: boolean
+  resolveLocalImage?: ImageResolver
 }): JSX.Element {
   const ui = useAiUi()
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={icons ? [rehypeRaw, rehypeSanitize, rehypeGitinIcons] : [rehypeRaw, rehypeSanitize]}
-      components={markdownComponents(isInvestigationResult, enableDescriptionHelp, ui.bugDescriptionHeading, images)}
+      components={markdownComponents(isInvestigationResult, enableDescriptionHelp, ui.bugDescriptionHeading, images, resolveLocalImage)}
     >
       {text}
     </ReactMarkdown>
@@ -268,7 +286,12 @@ function MarkdownBlock({
  * icons: draw Gitin's icon codes and emojis (lib/gitinIcons) — only in its own replies, not in text others wrote.
  * images: load the images it points at — only for text already published on GitHub, never for the AI's.
  */
-function Markdown({ text, icons = false, images = false }: { text: string; icons?: boolean; images?: boolean }): JSX.Element {
+function Markdown({ text, icons = false, images = false, resolveLocalImage }: {
+  text: string
+  icons?: boolean
+  images?: boolean
+  resolveLocalImage?: ImageResolver
+}): JSX.Element {
   const ui = useAiUi()
   const isInvestigationResult = isInvestigationMarkdown(text)
   const findingCards = isInvestigationResult ? splitFindingCards(text) : null
@@ -285,11 +308,11 @@ function Markdown({ text, icons = false, images = false }: { text: string; icons
   if (findingCards) {
     return (
       <div>
-        {findingCards.intro && <MarkdownBlock text={findingCards.intro} icons={icons} />}
+        {findingCards.intro && <MarkdownBlock text={findingCards.intro} icons={icons} resolveLocalImage={resolveLocalImage} />}
         <div className="mt-4 flex flex-col gap-6">
           {findingCards.cards.map((card, index) => (
             <div key={index} className="rounded-md border border-default-border bg-coal-raised p-3">
-              <MarkdownBlock text={card} enableDescriptionHelp icons={icons} />
+              <MarkdownBlock text={card} enableDescriptionHelp icons={icons} resolveLocalImage={resolveLocalImage} />
             </div>
           ))}
         </div>
@@ -297,7 +320,7 @@ function Markdown({ text, icons = false, images = false }: { text: string; icons
     )
   }
 
-  return <MarkdownBlock text={text} isInvestigationResult={isInvestigationResult} icons={icons} images={images} />
+  return <MarkdownBlock text={text} isInvestigationResult={isInvestigationResult} icons={icons} images={images} resolveLocalImage={resolveLocalImage} />
 }
 
 export default Markdown

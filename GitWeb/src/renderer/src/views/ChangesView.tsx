@@ -1,3 +1,5 @@
+import FilePreviewer from '../components/preview/FilePreviewer'
+import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -558,6 +560,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const lockedSet = useMemo(() => new Set(lockedFiles), [lockedFiles])
   const selectedEntry = selectedFile ? status?.entries.find((item) => item.path === selectedFile.path) : undefined
   const selectedIsUntracked = selectedEntry?.index === '?' && selectedEntry.worktree === '?'
+  const { contents } = useDiffFileContents(
+    currentRepoPath, selectedIsUntracked || selectedFile?.conflicted ? null : selectedFile?.path ?? null,
+    selectedFile?.staged ? 'staged' : 'unstaged', null, diffText
+  )
   const hunkMode = useMemo<'stage' | 'unstage' | 'none'>(() => {
     if (!selectedFile || selectedFile.conflicted) return 'none'
     if (!selectedEntry || selectedIsUntracked) return 'none'
@@ -2197,27 +2203,6 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
             <ArrowLeft size={16} aria-hidden /> {t.files}
           </button>
         )}
-        {selectedFile && diffText && !(selectedFile.conflicted && conflictContent !== null) && (
-          <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
-            {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}
-            <span className="flex min-w-0 flex-1 items-baseline gap-2" title={selectedFile.path}>
-              <span className="max-w-full shrink-0 truncate text-body font-semibold text-primary-text">{splitPath(selectedFile.path).name}</span>
-              <span className="min-w-0 truncate text-meta text-tertiary-text">{splitPath(selectedFile.path).dir}</span>
-            </span>
-            {selectedStat && <LineStat stat={selectedStat} />}
-            <button
-              type="button"
-              onClick={() => void explainDiff(selectedFile.path, diffText)}
-              disabled={!aiConfigured || aiBusy}
-              title={aiConfigured ? ui.explainDiff : aiNotConfigured}
-              aria-label={aiConfigured ? ui.explainDiffAria(selectedFile.path) : aiNotConfigured}
-              className="btn-secondary h-6 shrink-0 gap-1 px-2 text-meta disabled:opacity-40"
-            >
-              <Sparkles size={12} aria-hidden />
-              {ui.explainDiff}
-            </button>
-          </div>
-        )}
         <div className="min-h-0 flex-1 overflow-auto">
           {selectedFile?.conflicted && conflictContent !== null ? (
             <ConflictResolver path={selectedFile.path} content={conflictContent} />
@@ -2230,10 +2215,37 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 </button>
               )}
             </EmptyState>
+          ) : selectedIsUntracked && currentRepoPath && selectedFile ? (
+            <FilePreviewer repoPath={currentRepoPath} filePath={selectedFile.path} />
           ) : (
             <DiffViewer
               diffText={diffText}
-              raw={selectedIsUntracked}
+              filePath={selectedFile?.path}
+              repoPath={currentRepoPath}
+              {...contents}
+              headerPrefix={selectedFile && diffText ? (
+                <>
+                  {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}
+                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={selectedFile.path}>
+                    <span className="max-w-full shrink-0 truncate font-mono text-[12px] font-semibold text-primary-text">{splitPath(selectedFile.path).name}</span>
+                    <span className="hidden min-w-0 truncate text-meta text-tertiary-text lg:inline">{splitPath(selectedFile.path).dir}</span>
+                  </span>
+                  {selectedStat && <LineStat stat={selectedStat} />}
+                </>
+              ) : undefined}
+              headerActions={selectedFile && diffText ? (
+                <button
+                  type="button"
+                  onClick={() => void explainDiff(selectedFile.path, diffText)}
+                  disabled={!aiConfigured || aiBusy}
+                  title={aiConfigured ? ui.explainDiff : aiNotConfigured}
+                  aria-label={aiConfigured ? ui.explainDiffAria(selectedFile.path) : aiNotConfigured}
+                  className="btn-secondary !h-6 shrink-0 gap-1 !px-2 text-meta disabled:opacity-40"
+                >
+                  <Sparkles size={12} aria-hidden />
+                  {ui.explainDiff}
+                </button>
+              ) : undefined}
               hunkMode={hunkMode}
               hunkActionsDisabled={isHunkBusy}
               onStageHunk={(index) => applySelectedHunk(index, 'stage')}

@@ -3,8 +3,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  FileCode2,
-  FileText,
   Folder,
   FolderOpen,
   Loader2,
@@ -21,43 +19,7 @@ import { isConflicted, type StatusEntry } from '../../../shared/git'
 import { useT } from '../lib/i18n'
 import { ancestorFolders } from './FileContextMenu'
 import { prefersReducedMotion } from '../lib/disintegrate'
-
-const CODE_EXTENSIONS = new Set([
-  'ts',
-  'tsx',
-  'js',
-  'jsx',
-  'mjs',
-  'cjs',
-  'vue',
-  'svelte',
-  'rs',
-  'go',
-  'py',
-  'java',
-  'kt',
-  'c',
-  'cpp',
-  'h',
-  'hpp',
-  'cs',
-  'css',
-  'scss',
-  'html',
-  'json',
-  'toml',
-  'yaml',
-  'yml',
-  'sh',
-  'ps1',
-  'sql'
-])
-
-function isCodeFile(name: string): boolean {
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return false
-  return CODE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
-}
+import { classifyFilePreview, previewIcons } from '../lib/filePreviewKind'
 
 function entryStatusCode(entry: StatusEntry): string {
   if (isConflicted(entry)) return '!'
@@ -236,7 +198,8 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
       const filePath = node.fullPath
       const code = statusMap.get(filePath)
       const active = selectedFile === filePath
-      const FileIcon = isCodeFile(node.name) ? FileCode2 : FileText
+      const kind = classifyFilePreview(node.name)
+      const FileIcon = previewIcons[kind]
 
       return (
         <li key={`file:${filePath}`}>
@@ -251,7 +214,7 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
           >
             <span aria-hidden />
             <span className="flex items-center justify-center text-tertiary-text">
-              <FileIcon size={14} strokeWidth={1.6} aria-hidden />
+              <FileIcon className={kind === 'pdf' ? 'text-danger-red/80' : undefined} size={14} strokeWidth={1.6} aria-hidden />
             </span>
             <span className={`truncate ${code ? statusInkClass(code) : ''}`}>{node.name}</span>
             {code ? (

@@ -390,6 +390,30 @@ index 3f2a1c4..9b7d2e1 100644
  应用独立保存仓库记录、设置和登录信息。当前版本未启用自动更新。`
 }
 
+// 补丁提供现有演示文件的两版内容，独立样例供项目浏览器与 Markdown 相对链接共用。
+const demoText: Record<string, string> = {
+  'src/app.ts': 'export const title = "Gitloom"\n',
+  'docs/preview.md': '# Gitloom\n\n![分支](../assets/branch.svg)\n\n![提交](../assets/graph.png)\n\n[PDF 示例](./preview.pdf)\n',
+  'assets/branch.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect width="300" height="120" rx="16" fill="#102141"/><path d="M30 85H270M100 85Q130 85 145 35H245" fill="none" stroke="#55e0b7" stroke-width="8"/><circle cx="245" cy="35" r="12" fill="#ffcb66"/></svg>',
+  'config/demo.yaml': 'project: Gitloom\npreview:\n  enabled: true\n  formats: [svg, png, pdf]\n',
+  'src/Main.java': 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Gitloom");\n    }\n}\n',
+  'src/demo.py': 'def greet(name: str) -> str:\n    return f"你好，{name}"\n\nprint(greet("Gitloom"))\n'
+}
+
+const demoBinary: Record<string, { mimeType: string; base64: string }> = {
+  'assets/graph.png': { mimeType: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAABlBMVEUQIUFV4LcYtLsgAAAAl0lEQVR4nO2XQQ6AIAwE4f+f9miigrglHQk7D+hOyoFtKcYYY4z5NfUEjicU6h04PlWhkZ9m0MxPMujkfzQQfecI6Evr5o/Oi7zbDIHQu72hzEgWUPc2lj8wjBYQ97aQgIQFhg3o/CUEpBFbCQT7ZDyfF4j9hngf4BsR3gn5VozfBfxlxN+G/HX8oJAdf1Eg4o0xxpg9OAB2vwX+2aUPEQAAAABJRU5ErkJggg==' },
+  'docs/preview.pdf': { mimeType: 'application/pdf', base64: 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzNjAgMjIwXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggNTMgPj4Kc3RyZWFtCkJUIC9GMSAyMiBUZiAzMiAxMDQgVGQgKEdpdGxvb20gLSBQREYgcHJldmlldykgVGogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMxMSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQxMwolJUVPRgo=' }
+}
+const samplePaths = [...Object.keys(demoText), ...Object.keys(demoBinary)]
+
+function demoContent(path: string, old = false, commit = false): string {
+  const patch = (commit ? DEMO_COMMIT_DIFFS : DEMO_DIFFS)[path] ?? DEMO_COMMIT_DIFFS[path]
+  if (!patch) return demoText[path] ?? ''
+  return patch.split('\n').slice(4)
+    .filter((line) => line.startsWith(' ') || line.startsWith(old ? '-' : '+'))
+    .map((line) => line.slice(1)).join('\n')
+}
+
 const DEMO_COMMIT_FILES: CommitFile[] = [
   { status: 'M', path: 'src/renderer/src/views/HistoryView.tsx' },
   { status: 'A', path: 'src/renderer/src/lib/commitGraph.ts' },
@@ -703,6 +727,20 @@ function installBrowserApiStub(): void {
       stage: async () => undefined,
       unstage: async () => undefined,
       discard: async () => undefined,
+      diffFileContents: async (_cwd, file, source, refName) => {
+        const path = file.replace(/\\/g, '/')
+        const binary = !!demoBinary[path]
+        const commit = source === 'commit'
+        const label = commit ? refName?.slice(0, 7) : refName
+        const [oldLabel, newLabel] = source === 'unstaged' ? ['Index', 'Working Tree']
+          : source === 'staged' ? ['HEAD', 'Staged'] : [label + '^', label ?? '']
+        const added = commit && DEMO_COMMIT_FILES.some((f) => f.path === path && f.status === 'A')
+        return {
+          oldContent: binary || added ? null : demoContent(path, true, commit),
+          newContent: binary ? null : demoContent(path, false, commit),
+          oldLabel, newLabel, binary, tooLarge: false
+        }
+      },
       diff: async (path) => DEMO_DIFFS[path.replace(/\\/g, '/')] ?? '',
       diffStagedAll: async () =>
         [DEMO_DIFFS['src/renderer/src/views/ChangesView.tsx']].join('\n'),
@@ -744,11 +782,12 @@ function installBrowserApiStub(): void {
               ...Array.from({ length: 60 }, (_, i) => `src/main/mod${i}.ts`),
               ...Array.from({ length: 22 }, (_, i) => `src/styles/s${i}.css`),
               ...Array.from({ length: 12 }, (_, i) => `docs/page${i}.md`),
+              ...samplePaths,
               'package.json',
               'tsconfig.json',
               ...Array.from({ length: 9 }, (_, i) => `assets/icon${i}.png`)
             ]
-          : ['README.md', 'src/app.ts'],
+          : ['README.md', ...samplePaths],
       readFileForAgent: async () => '// preview de browser: conteúdo indisponível\n',
       fetch: async () => undefined,
       fetchDryRun: async () => okGit(),
@@ -879,7 +918,21 @@ function installBrowserApiStub(): void {
       })
     },
     fs: {
-      readRepoFile: async () => '',
+      readRepoFile: async (_cwd, file, maxBytes) => {
+        const content = demoContent(file.replace(/\\/g, '/'))
+        if (maxBytes == null) return content
+        return new TextDecoder().decode(new TextEncoder().encode(content).slice(0, maxBytes))
+      },
+      readRepoFileBinary: async (_cwd, file, maxBytes = 25 * 1024 * 1024) => {
+        const path = file.replace(/\\/g, '/')
+        const { mimeType, base64 } = demoBinary[path] ?? {
+          mimeType: path.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream',
+          base64: btoa(String.fromCharCode(...new TextEncoder().encode(demoContent(path))))
+        }
+        const size = atob(base64).length
+        const tooLarge = size > Math.min(maxBytes, 50 * 1024 * 1024)
+        return { base64: tooLarge ? '' : base64, mimeType, size, tooLarge }
+      },
       writeRepoFile: async () => undefined,
       resolveRepoPath: async (_cwd, path) => `${DEMO_PATH}\\${path.replace(/\//g, '\\')}`,
       pathExists: async () => true

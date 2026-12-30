@@ -1,16 +1,14 @@
+import FilePreviewer from '../components/preview/FilePreviewer'
+import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Archive,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
-  FileClock,
   FileCode2,
   FileDiff,
-  FolderOpen,
   GitBranch,
   GitCommitHorizontal,
-  Loader2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
@@ -23,11 +21,9 @@ import { useT } from '../lib/i18n'
 import ChangesView from './ChangesView'
 import { HistoryView, StashesView } from './workbenchTabs'
 import DiffViewer from '../components/DiffViewer'
-import EmptyState from '../components/EmptyState'
 import ProjectExplorer from '../components/ProjectExplorer'
 import { BranchCard } from '../components/TopBar'
 
-const MAX_PREVIEW_BYTES = 256 * 1024
 // Keep the file list and commit editor usable even with the Git dock expanded.
 const MIN_UPPER_HEIGHT = 360
 const DOCK_GAP = 5
@@ -35,129 +31,6 @@ const DOCK_GAP = 5
 function fileBase(path: string): string {
   const idx = path.lastIndexOf('/')
   return idx < 0 ? path : path.slice(idx + 1)
-}
-
-function isLikelyBinary(text: string): boolean {
-  const sample = text.slice(0, 4096)
-  return sample.includes('\u0000')
-}
-
-interface PreviewState {
-  path: string
-  loading: boolean
-  content: string
-  binary: boolean
-  truncated: boolean
-  error: string | null
-}
-
-function ProjectFilePreview({ repoPath, filePath }: { repoPath: string; filePath: string }): JSX.Element {
-  const openFileInsight = useRepoStore((s) => s.openFileInsight)
-  const t = useT().topBar
-  const reqRef = useRef(0)
-  const [state, setState] = useState<PreviewState>({
-    path: filePath,
-    loading: true,
-    content: '',
-    binary: false,
-    truncated: false,
-    error: null
-  })
-
-  useEffect(() => {
-    const reqId = ++reqRef.current
-    let active = true
-    window.api.fs
-      .readRepoFile(repoPath, filePath, MAX_PREVIEW_BYTES)
-      .then((content) => {
-        if (!active || reqId !== reqRef.current) return
-        const binary = isLikelyBinary(content)
-        const truncated = new TextEncoder().encode(content).length >= MAX_PREVIEW_BYTES - 16
-        setState({
-          path: filePath,
-          loading: false,
-          content: binary ? '' : content,
-          binary,
-          truncated,
-          error: null
-        })
-      })
-      .catch((err) => {
-        if (!active || reqId !== reqRef.current) return
-        setState({
-          path: filePath,
-          loading: false,
-          content: '',
-          binary: false,
-          truncated: false,
-          error: err instanceof Error ? err.message : String(err)
-        })
-      })
-    return () => {
-      active = false
-    }
-  }, [repoPath, filePath])
-
-  const loading = state.loading || state.path !== filePath
-
-  return (
-    <>
-      <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
-        <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={filePath}>
-          {filePath}
-        </span>
-        {!loading && state.truncated && (
-          <span className="shrink-0 rounded-pill bg-warning-amber-soft px-2 py-px text-meta text-warning-amber">
-            {t.truncatedFileNote}
-          </span>
-        )}
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => openFileInsight(filePath)}
-            title={t.fileTimeline}
-            aria-label={t.fileTimeline}
-            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
-          >
-            <FileClock size={13} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.api.shell.showItemInFolder(repoPath, filePath)}
-            title={t.showInExplorer}
-            aria-label={t.showInExplorer}
-            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
-          >
-            <FolderOpen size={13} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.api.shell.openPath(repoPath, filePath)}
-            title={t.openFileDefault}
-            aria-label={t.openFileDefault}
-            className="rounded-sm p-1 text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
-          >
-            <ExternalLink size={13} aria-hidden />
-          </button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        {loading ? (
-          <div className="flex h-full items-center justify-center gap-2 text-caption text-tertiary-text">
-            <Loader2 size={14} className="animate-spin" aria-hidden />
-            {t.loadingFile}
-          </div>
-        ) : state.error ? (
-          <EmptyState icon={FileCode2} tone="danger" title={fileBase(filePath)} hint={state.error} className="h-full justify-center" />
-        ) : state.binary ? (
-          <EmptyState icon={FileCode2} title={fileBase(filePath)} hint={t.binaryFilePreview} className="h-full justify-center" />
-        ) : (
-          <DiffViewer diffText={state.content} raw />
-        )}
-      </div>
-    </>
-  )
 }
 
 // 骨架只占用待加载面板的空间，减少动态效果时保持静止。
@@ -335,6 +208,12 @@ function WorkbenchView(): JSX.Element {
   const showCommitDiff = activeDiffSource === 'commit' && selectedCommit !== null
   const showProjectFile = activeDiffSource === 'file' && selectedProjectFile !== null && currentRepoPath !== null
   const showStashDiff = activeDiffSource === 'stash' && selectedStashDiff !== null
+  const { contents } = useDiffFileContents(
+    currentRepoPath,
+    showStashDiff ? selectedStashDiff.path : showCommitDiff ? selectedCommit.selectedPath ?? null : null,
+    showStashDiff ? 'stash' : 'commit',
+    showStashDiff ? selectedStashDiff.stashRef : selectedCommit?.hash ?? null
+  )
 
   const leftHeader = (actions?: ReactNode): JSX.Element => (
     <div className="wb-pane-header flex h-10 shrink-0 items-center justify-between gap-1 border-b border-default-border px-3 select-none">
@@ -476,45 +355,53 @@ function WorkbenchView(): JSX.Element {
     ) : undefined
 
   const overrideDiffNode = showStashDiff ? (
-    <>
-      <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
-        <span className="rounded-pill bg-command-blue-soft px-2 py-px font-mono text-meta font-medium text-command-blue">
-          {selectedStashDiff.stashRef}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={selectedStashDiff.path}>
-          {selectedStashDiff.path}
-        </span>
-        <span className="hidden max-w-[320px] truncate text-meta text-tertiary-text xl:inline" title={selectedStashDiff.title}>
-          {selectedStashDiff.title}
-        </span>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <DiffViewer diffText={selectedStashDiff.diff} />
-      </div>
-    </>
-  ) : showProjectFile ? (
-    <ProjectFilePreview repoPath={currentRepoPath} filePath={selectedProjectFile} />
-  ) : showCommitDiff ? (
-    <>
-      {selectedCommit?.selectedPath && (
-        <div className="diff-file-head flex shrink-0 items-center gap-2 border-b border-default-border px-3 py-1.5">
-          <span className="rounded-pill bg-warning-amber-soft px-2 py-px font-mono text-meta font-medium text-warning-amber">
-            {selectedCommitInfo?.shortHash ?? selectedCommit.hash.slice(0, 7)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={selectedCommit.selectedPath}>
-            {selectedCommit.selectedPath}
-          </span>
-          {selectedCommitInfo?.summary && (
-            <span className="hidden max-w-[320px] truncate text-meta text-tertiary-text xl:inline" title={selectedCommitInfo.summary}>
-              {selectedCommitInfo.summary}
+    <div className="min-h-0 flex-1 overflow-auto">
+      <DiffViewer
+        diffText={selectedStashDiff.diff}
+        repoPath={currentRepoPath}
+        filePath={selectedStashDiff.path}
+        {...contents}
+        headerPrefix={
+          <>
+            <span className="shrink-0 rounded-pill bg-command-blue-soft px-2 py-px font-mono text-meta font-medium text-command-blue">
+              {selectedStashDiff.stashRef}
             </span>
-          )}
-        </div>
-      )}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <DiffViewer diffText={commitDiffText} />
-      </div>
-    </>
+            <span className="min-w-0 truncate font-mono text-[12px] font-medium text-primary-text" title={selectedStashDiff.path}>
+              {selectedStashDiff.path}
+            </span>
+            <span className="hidden max-w-[260px] truncate text-meta text-tertiary-text 2xl:inline" title={selectedStashDiff.title}>
+              {selectedStashDiff.title}
+            </span>
+          </>
+        }
+      />
+    </div>
+  ) : showProjectFile ? (
+    <FilePreviewer repoPath={currentRepoPath} filePath={selectedProjectFile} />
+  ) : showCommitDiff ? (
+    <div className="min-h-0 flex-1 overflow-auto">
+      <DiffViewer
+        diffText={commitDiffText}
+        repoPath={currentRepoPath}
+        filePath={selectedCommit?.selectedPath ?? undefined}
+        {...contents}
+        headerPrefix={selectedCommit?.selectedPath ? (
+          <>
+            <span className="shrink-0 rounded-pill bg-warning-amber-soft px-2 py-px font-mono text-meta font-medium text-warning-amber">
+              {selectedCommitInfo?.shortHash ?? selectedCommit.hash.slice(0, 7)}
+            </span>
+            <span className="min-w-0 truncate font-mono text-[12px] font-medium text-primary-text" title={selectedCommit.selectedPath}>
+              {selectedCommit.selectedPath}
+            </span>
+            {selectedCommitInfo?.summary && (
+              <span className="hidden max-w-[260px] truncate text-meta text-tertiary-text 2xl:inline" title={selectedCommitInfo.summary}>
+                {selectedCommitInfo.summary}
+              </span>
+            )}
+          </>
+        ) : undefined}
+      />
+    </div>
   ) : undefined
 
   return (

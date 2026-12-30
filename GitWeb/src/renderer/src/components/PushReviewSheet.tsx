@@ -542,7 +542,7 @@ function PushReviewSheet(): JSX.Element | null {
                                       <Loader2 size={12} className="animate-spin" aria-hidden /> {t.loadingFiles}
                                     </p>
                                   ) : (
-                                    <DiffViewer diffText={expandedFile.diff} />
+                                    <DiffViewer filePath={expandedFile.path} diffText={expandedFile.diff} />
                                   )}
                                 </div>
                               )}

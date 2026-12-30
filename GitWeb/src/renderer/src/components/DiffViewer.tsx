@@ -1,19 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
-import { FileDiff, Plus, Search } from 'lucide-react'
-import { annotateDiff, type AnnotatedDiffLine } from '../../../shared/patch'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { DiffModeEnum, DiffView, SplitSide } from '@git-diff-view/react'
+import { ArrowDown, ArrowUp, Columns2, FileDiff, FoldVertical, GitCommitHorizontal, Loader2, Rows3, Search, Space, UnfoldVertical, WholeWord, WrapText } from 'lucide-react'
+import { buildDiff } from '../lib/diffModel'
+import { useDiffPreferences } from '../lib/diffPreferences'
+import { classifyFilePreview } from '../lib/filePreviewKind'
 import { useT } from '../lib/i18n'
+import { applyPageHighlights, clearPageHighlights } from '../lib/pageFind'
+import { findDiffMatches } from '../lib/wordDiff'
+import { diffHighlighter } from '../lib/syntaxHighlight'
 import { isOverlayActive } from '../lib/useFocusTrap'
-import { computePairedWordDiffs, findDiffMatches, type DiffMatch, type WordSegment } from '../lib/wordDiff'
 import EmptyState from './EmptyState'
 import FloatingFindBar from './FloatingFindBar'
+import CodePreview, { toolbar } from './preview/CodePreview'
+import { ImagePreview, PdfPreview } from './preview/FilePreviewer'
 
 interface DiffViewerProps {
   diffText: string
-  /** The text of a file, not a diff: a line starting with "-" is just that line. */
   raw?: boolean
+  filePath?: string
+  repoPath?: string | null
+  oldContent?: string | null
+  newContent?: string | null
+  oldLabel?: string
+  newLabel?: string
+  binary?: boolean
+  headerPrefix?: ReactNode
+  headerActions?: ReactNode
   hunkMode?: 'stage' | 'unstage' | 'none'
-  /** Blocks hunk actions while a previous apply is still in flight. */
   hunkActionsDisabled?: boolean
   onStageHunk?: (hunkIndex: number) => void
   onUnstageHunk?: (hunkIndex: number) => void
@@ -21,274 +34,156 @@ interface DiffViewerProps {
   onCommentLine?: (line: number) => void
 }
 
-type LineKind = AnnotatedDiffLine['kind']
-
-/**
- * Git's file preamble restates what the header above the diff already shows;
- * only the lines that say something new (mode changes, renames, "Binary files
- * differ") are kept.
- */
-const NOISE_META = /^(diff --git |index [0-9a-f]+\.\.|--- |\+\+\+ )/
-
-function isNoise(line: AnnotatedDiffLine): boolean {
-  return line.kind === 'meta' && NOISE_META.test(line.text)
-}
-
-/** "@@ -12,6 +12,8 @@ function foo()" → the range, and the enclosing context git found. */
-function splitHunkHeader(text: string): { range: string; context: string } {
-  const match = /^(@@ [^@]+ @@)(.*)$/.exec(text)
-  return match ? { range: match[1], context: match[2].trim() } : { range: text, context: '' }
-}
-
-function HunkHeaderText({ text }: { text: string }): JSX.Element {
-  const { range, context } = splitHunkHeader(text)
-  return (
-    <span className="flex min-w-0 items-baseline gap-3">
-      <span className="shrink-0 text-diff-hunk-ink">{range}</span>
-      {context && <span className="truncate text-secondary-text">{context}</span>}
-    </span>
-  )
-}
-
-const VIRTUALIZE_THRESHOLD = 500
-const ROW_HEIGHT = 20.15
-
-const LINE_STYLES: Record<LineKind, string> = {
-  add: 'bg-success-green-soft text-diff-add-ink',
-  remove: 'bg-danger-red-soft text-danger-red',
-  hunk: 'bg-command-blue-soft/60 text-diff-hunk-ink',
-  meta: 'text-diff-meta-ink',
-  context: 'text-secondary-text'
-}
-
-// Line-number gutter: tinted one step deeper than the line it belongs to, so
-// additions and deletions read as a continuous band down the left edge.
-const GUTTER_STYLES: Record<LineKind, string> = {
-  add: 'bg-success-green-soft text-diff-add-ink',
-  remove: 'bg-danger-red-soft text-danger-red',
-  hunk: 'text-diff-hunk-ink',
-  meta: 'text-diff-gutter-ink',
-  context: 'text-diff-gutter-ink'
-}
-
-// 匹配可能横跨多个词元。两个有序列表只向前移动，避免每个词都扫描整行匹配。
-function highlight(line: AnnotatedDiffLine, words?: WordSegment[], matches?: DiffMatch[], active?: DiffMatch): ReactNode {
-  if (!words && !matches) return line.text || ' '
-  const tint = line.kind === 'add' ? 'bg-success-green/25' : 'bg-danger-red/25'
-  let offset = 0
-  let cursor = 0
-  function render(text: string): ReactNode {
-    const start = offset
-    offset += text.length
-    if (!matches || cursor === matches.length) return text
-    const parts: ReactNode[] = []
-    let pos = start
-    while (cursor < matches.length && matches[cursor].start < offset) {
-      const hit = matches[cursor]
-      if (hit.start > pos) parts.push(line.text.slice(pos, hit.start))
-      pos = Math.min(hit.end, offset)
-      parts.push(
-        <span key={hit.start} data-active-match={hit === active || undefined}
-          className={hit === active ? 'bg-warning-amber/40 ring-1 ring-warning-amber' : 'bg-warning-amber/25'}>
-          {line.text.slice(Math.max(start, hit.start), pos)}
-        </span>
-      )
-      if (hit.end > offset) break
-      cursor++
-    }
-    if (pos < offset) parts.push(line.text.slice(pos, offset))
-    return parts
-  }
-  if (!words) return render(line.text)
-  return [render(line.text[0]), ...words.map((word, index) => (
-    <span key={index} className={word.changed ? tint + ' rounded-[2px]' : undefined}>{render(word.text)}</span>
-  ))]
-}
-
-function DiffLine({
-  line,
-  children,
-  onComment
-}: {
-  line: AnnotatedDiffLine
-  children: ReactNode
-  onComment?: (line: number) => void
-}): JSX.Element {
-  const t = useT().ui
-  const commentable = onComment && line.newLine != null && line.kind !== 'remove' && line.kind !== 'hunk' && line.kind !== 'meta'
-  if (line.kind === 'hunk') {
-    return (
-      <div className="diff-hunk-row flex min-w-0 items-center">
-        <span className="w-24 shrink-0 select-none" aria-hidden />
-        <div className="min-w-0 flex-1 px-4 py-1">
-          {children}
-        </div>
+export default function DiffViewer(props: DiffViewerProps): JSX.Element {
+  const { diffText, filePath, repoPath, raw } = props
+  const { ui, topBar } = useT()
+  const binary = props.binary || (!raw && filePath && /^(Binary files .* differ|GIT binary patch)\r?$/m.test(diffText))
+  if (binary && filePath && repoPath) {
+    const kind = classifyFilePreview(filePath)
+    const Preview = kind === 'image' ? ImagePreview : kind === 'pdf' ? PdfPreview : null
+    if (Preview) return (
+      <div className="flex h-full min-h-0 flex-col bg-midnight-base">
+        <Suspense fallback={
+          <div className="flex h-full items-center justify-center gap-2 text-caption text-tertiary-text">
+            <Loader2 size={14} className="animate-spin" aria-hidden />
+            {topBar.loadingFile}
+          </div>
+        }>
+          <Preview
+            key={repoPath + '\0' + filePath}
+            repoPath={repoPath}
+            filePath={filePath}
+            headerLeft={
+              <div className="flex min-w-0 items-center gap-2">
+                {props.headerPrefix}
+                <span className="shrink-0 rounded-pill bg-command-blue-soft px-2 py-px text-meta text-command-blue">
+                  {ui.diffTools.binary}
+                </span>
+              </div>
+            }
+            headerRight={props.headerActions}
+          />
+        </Suspense>
       </div>
     )
   }
-  return (
-    <div className={`group flex min-w-0 items-stretch ${LINE_STYLES[line.kind]}`}>
-      <span
-        className={`flex w-24 shrink-0 select-none border-r border-default-border tabular-nums ${GUTTER_STYLES[line.kind]}`}
-        aria-hidden
-      >
-        {/* 48px per column fits five-digit line numbers at 13px mono. The
-            +/- marker already leads line.text, so the gutter adds none. */}
-        <span className="w-12 pr-2 text-right">{line.oldLine ?? ''}</span>
-        <span className="w-12 pr-2 text-right">{line.newLine ?? ''}</span>
-      </span>
-      {commentable && (
-        <button
-          type="button"
-          onClick={() => onComment(line.newLine!)}
-          className="w-6 shrink-0 text-center text-meta text-tertiary-text opacity-0 hover:text-command-blue group-hover:opacity-100 focus-visible:opacity-100"
-          aria-label={t.commentLine(line.newLine!)}
-          title={t.commentLine(line.newLine!)}
-        >
-          <Plus size={11} aria-hidden />
-        </button>
-      )}
-      <div className="min-w-0 flex-1 px-4">{children}</div>
-    </div>
-  )
+  if (raw && filePath) {
+    return <CodePreview content={diffText} filePath={filePath} headerLeft={props.headerPrefix} headerRight={props.headerActions} />
+  }
+  if (raw || binary) return <pre className="h-full select-text overflow-auto p-4 font-mono text-[13px] leading-[1.55] text-secondary-text">{diffText || topBar.binaryFilePreview}</pre>
+  if (!diffText && props.oldContent == null && props.newContent == null) {
+    return <EmptyState icon={FileDiff} title={ui.selectFileForDiff} hint={ui.selectFileForDiffHint} className="h-full justify-center p-6" />
+  }
+  return <DiffBody key={[repoPath, filePath, props.hunkMode].join('\0')} {...props} />
 }
 
-function HunkToolbar({
-  hunkIndex,
-  header,
-  hunkMode,
-  disabled,
-  onStageHunk,
-  onUnstageHunk,
-  onDiscardHunk
-}: {
-  hunkIndex: number
-  header: ReactNode
-  hunkMode: 'stage' | 'unstage'
-  disabled?: boolean
-  onStageHunk?: (hunkIndex: number) => void
-  onUnstageHunk?: (hunkIndex: number) => void
-  onDiscardHunk?: (hunkIndex: number) => void
-}): JSX.Element {
-  const t = useT().ui
-  const action =
-    'diff-hunk-action inline-flex h-6 items-center rounded-pill px-2.5 font-sans text-caption font-medium transition-[background-color,transform,color] duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50'
-  return (
-    <div className="diff-hunk-row flex min-w-0 items-center gap-2 pr-2">
-      <span className="w-24 shrink-0 select-none" aria-hidden />
-      <div className="min-w-0 flex-1 px-4 py-1">
-        {header}
-      </div>
-      <span className="flex shrink-0 items-center gap-1">
-        {hunkMode === 'stage' ? (
-          <>
-            <button type="button" disabled={disabled} onClick={() => onDiscardHunk?.(hunkIndex)} className={`${action} is-danger`}>
-              {t.discardHunk}
-            </button>
-            <button type="button" disabled={disabled} onClick={() => onStageHunk?.(hunkIndex)} className={`${action} is-primary`}>
-              {t.stageHunk}
-            </button>
-          </>
-        ) : (
-          <button type="button" disabled={disabled} onClick={() => onUnstageHunk?.(hunkIndex)} className={`${action} is-primary`}>
-            {t.unstageHunk}
-          </button>
-        )}
-      </span>
-    </div>
-  )
+function readTheme(): 'light' | 'dark' {
+  return document.documentElement.dataset.theme?.startsWith('light') ? 'light' : 'dark'
 }
 
-// A flat row list so hunk mode and plain mode share one renderer — and therefore
-// one virtualizer. Toolbars are rows like any other line.
-function VirtualizedDiff({
-  active,
-  rows,
-  renderRow,
-  className
-}: {
-  active?: DiffMatch
-  rows: AnnotatedDiffLine[]
-  renderRow: (row: AnnotatedDiffLine, index: number) => JSX.Element
-  className: string
-}): JSX.Element {
-  const parentRef = useRef<HTMLDivElement>(null)
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 20
+// 逐行匹配后再映射回文本节点，让一次搜索可以跨越多个语法高亮标签，并排除行号和按钮。
+function collectDiffMatches(root: HTMLElement, query: string, sensitive: boolean): Range[] {
+  const rows = Array.from(root.querySelectorAll('.diff-line-content-raw, .diff-line-syntax-raw, pre'),
+    (element) => ({ element, kind: 'context', text: element.textContent ?? '' }))
+  return findDiffMatches(rows, query, sensitive).map(({ rowIndex, start, end }) => {
+    const walker = document.createTreeWalker(rows[rowIndex].element, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    let offset = 0
+    let node: Node | null
+    while ((node = walker.nextNode())) {
+      const next = offset + (node.nodeValue?.length ?? 0)
+      if (start >= offset && start < next) range.setStart(node, start - offset)
+      if (end <= next) {
+        range.setEnd(node, end - offset)
+        break
+      }
+      offset = next
+    }
+    return range
   })
-
-  useEffect(() => {
-    if (active) virtualizer.scrollToIndex(active.rowIndex, { align: 'center' })
-  }, [active, virtualizer])
-
-  return (
-    <div ref={parentRef} className={className}>
-      <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
-        {virtualizer.getVirtualItems().map((virtualRow) => (
-          <div
-            key={virtualRow.key}
-            data-index={virtualRow.index}
-            ref={virtualizer.measureElement}
-            style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${virtualRow.start}px)` }}
-          >
-            {renderRow(rows[virtualRow.index], virtualRow.index)}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
 }
 
-function DiffViewer({
-  diffText,
-  raw = false,
-  hunkMode = 'none',
-  hunkActionsDisabled = false,
-  onStageHunk,
-  onUnstageHunk,
-  onDiscardHunk,
-  onCommentLine
+function DiffBody({
+  diffText, filePath, oldContent, newContent, oldLabel, newLabel, headerPrefix, headerActions, hunkMode = 'none',
+  hunkActionsDisabled, onStageHunk, onUnstageHunk, onDiscardHunk, onCommentLine
 }: DiffViewerProps): JSX.Element {
-  const [confirmDiscard, setConfirmDiscard] = useState<number | null>(null)
+  const { ui, common, topBar } = useT()
+  const t = ui.diffTools
+  const { viewMode, fullContext, highlightWords, ignoreWhitespace, wrapLines } = useDiffPreferences()
+  const set = useDiffPreferences.setState
+  const split = viewMode === 'split'
+  const full = oldContent != null || newContent != null
+  const [theme, setTheme] = useState(readTheme)
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(readTheme()))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const sections = useMemo(() => buildDiff(diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace),
+    [diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace])
+  const targets = useMemo(() => sections.flatMap((section, index) =>
+    section.targets.map((target) => ({ ...target, index }))), [sections])
+  const [position, setPosition] = useState(0)
+  const [confirm, setConfirm] = useState(false)
+  const [shown, setShown] = useState(sections)
+  // 切换补丁或更改比较选项后，旧的丢弃确认不能作用于新文件。
+  if (shown !== sections) {
+    setShown(sections)
+    setPosition(0)
+    setConfirm(false)
+  }
+  const target = targets[position]
+  const hunk = target?.hunk ?? -1
   const viewer = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState<string | null>(null)
   const [caseSensitive, setCaseSensitive] = useState(false)
   const [current, setCurrent] = useState(0)
-  const messages = useT()
-  const t = messages.ui
+  const [matches, setMatches] = useState<Range[]>([])
 
-  // The viewer keeps its place in the tree when another file is selected, so the
-  // confirmation bar has to be dropped with the diff it belonged to — otherwise
-  // confirming it would discard a hunk of the file the user just left.
-  const [diffShown, setDiffShown] = useState(diffText)
-  if (diffShown !== diffText) {
-    setDiffShown(diffText)
-    setCurrent(0)
-    setConfirmDiscard(null)
+  useEffect(() => {
+    if (!target) {
+      body.current?.scrollTo(0, 0)
+      return
+    }
+    // 并排视图分列渲染，统一视图使用两个独立行号属性。等待子组件提交布局再定位。
+    const frame = requestAnimationFrame(() => {
+      const { index, side, line } = target
+      const selector = split ? `.diff-line-${side}-num [data-line-num="${line}"]` : `[data-line-${side}-num="${line}"]`
+      body.current?.children[index]?.querySelector(selector)?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [target, split])
+
+  function move(step: number): void {
+    setConfirm(false)
+    setPosition((position + step + targets.length) % targets.length)
   }
 
-  // 直接用注解行作为虚拟列表和搜索的共同坐标，区块标题原位渲染为工具栏。
-  const rows = useMemo<AnnotatedDiffLine[]>(() => raw
-    ? diffText.split('\n').map((text) => ({ text: text.replace(/\r$/, ''), kind: 'context' }))
-    : annotateDiff(diffText).filter((line) => !isNoise(line)), [diffText, raw])
-  const hunkRows = hunkMode !== 'none' && rows.some((row) => row.kind === 'hunk' && row.hunkIndex != null)
-  const words = useMemo(() => raw ? undefined : computePairedWordDiffs(rows), [raw, rows])
-  const { matches, byRow } = useMemo(() => {
-    const matches = findDiffMatches(rows, query ?? '', caseSensitive)
-    const byRow = new Map<number, DiffMatch[]>()
-    for (const hit of matches) {
-      const group = byRow.get(hit.rowIndex)
-      if (group) group.push(hit)
-      else byRow.set(hit.rowIndex, [hit])
+  useEffect(() => {
+    const root = body.current
+    if (!query || !root) {
+      setMatches([])
+      return
     }
-    return { matches, byRow }
-  }, [rows, query, caseSensitive])
-  const active = matches[current]
-  const virtual = rows.length > VIRTUALIZE_THRESHOLD
+    // 展开折叠行或切换布局会替换文本节点，旧 Range 随之失效。
+    const refresh = () => {
+      const ranges = collectDiffMatches(root, query, caseSensitive)
+      setMatches(ranges)
+      setCurrent((i) => i < ranges.length ? i : 0)
+    }
+    refresh()
+    const observer = new MutationObserver(refresh)
+    observer.observe(root, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [query, caseSensitive])
+  useEffect(() => {
+    if (!matches.length) return
+    applyPageHighlights(matches, current)
+    return clearPageHighlights
+  }, [matches, current])
 
   const openSearch = useCallback(() => {
     setQuery((value) => value ?? '')
@@ -338,105 +233,184 @@ function DiffViewer({
     return () => window.removeEventListener('keydown', onFind, true)
   }, [openSearch])
 
-  useEffect(() => {
-    if (active && !virtual) viewer.current?.querySelector('[data-active-match]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [active, virtual])
+  const handleAddWidgetClick = useCallback(
+    (lineNumber: number, side: SplitSide) => {
+      if (side === SplitSide.new) onCommentLine?.(lineNumber)
+    },
+    [onCommentLine]
+  )
 
-  if (!diffText) {
-    return (
-      <EmptyState icon={FileDiff} title={t.selectFileForDiff} hint={t.selectFileForDiffHint} className="h-full justify-center p-6" />
-    )
-  }
-
-  const containerClass = hunkRows
-    ? 'h-full overflow-auto font-mono text-[13px] leading-[1.55]'
-    : 'h-full overflow-auto whitespace-pre font-mono text-[13px] leading-[1.55]'
-
-  const renderRow = (row: AnnotatedDiffLine, index: number): JSX.Element => {
-    const hits = byRow.get(index)
-    const content = row.kind === 'hunk' && !hits
-      ? <HunkHeaderText text={row.text} />
-      : highlight(row, words?.get(index), hits, active)
-    if (hunkRows && row.kind === 'hunk' && row.hunkIndex != null) {
-      const { hunkIndex } = row
-      return (
-        <div key={`toolbar-${hunkIndex}`}>
-          <HunkToolbar
-            hunkIndex={hunkIndex}
-            header={content}
-            hunkMode={hunkMode === 'unstage' ? 'unstage' : 'stage'}
-            disabled={hunkActionsDisabled}
-            onStageHunk={onStageHunk}
-            onUnstageHunk={onUnstageHunk}
-            onDiscardHunk={setConfirmDiscard}
-          />
-          {confirmDiscard === row.hunkIndex && (
-            <div className="flex items-center gap-3 bg-danger-red-soft py-1.5 pr-3 pl-[112px] font-sans text-caption text-danger-red">
-              {t.discardHunkConfirm}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => {
-                  onDiscardHunk?.(hunkIndex)
-                  setConfirmDiscard(null)
-                }}
-              >
-                {t.discard}
-              </button>
-              <button type="button" className="text-secondary-text underline" onClick={() => setConfirmDiscard(null)}>
-                {messages.common.cancel}
-              </button>
-            </div>
-          )}
-        </div>
-      )
-    }
-    return (
-      <div key={`line-${index}`} className={hunkRows ? 'whitespace-pre' : undefined}>
-        <DiffLine line={row} onComment={onCommentLine}>{content}</DiffLine>
-      </div>
-    )
-  }
+  const showHunkBar = hunkMode !== 'none' && sections.length === 1 && hunk >= 0
 
   return (
-    <div ref={viewer} role="group" data-diff-viewer tabIndex={-1} className="relative flex h-full min-h-0 flex-col outline-none">
-      {!searching && (
-        <button
-          type="button"
-          className="diff-find-trigger"
-          title={`${t.findInDiff} (Ctrl+F)`}
-          aria-label={t.findInDiff}
-          onClick={openSearch}
-        >
-          <Search size={13} aria-hidden />
-        </button>
+    <div ref={viewer} role="group" data-diff-viewer tabIndex={-1} className="relative flex h-full min-h-0 min-w-0 flex-col bg-midnight-base outline-none">
+      <div className={`diff-file-head ${toolbar} diff-jb-toolbar`}>
+        {headerPrefix && (
+          <>
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">{headerPrefix}</div>
+            <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+          </>
+        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button type="button" title={t.previous} aria-label={t.previous} disabled={!target} onClick={() => move(-1)}>
+            <ArrowUp size={13} aria-hidden />
+          </button>
+          <span className="min-w-[34px] text-center font-mono text-meta tabular-nums text-secondary-text">
+            {target ? `${position + 1}/${targets.length}` : '0/0'}
+          </span>
+          <button type="button" title={t.next} aria-label={t.next} disabled={!target} onClick={() => move(1)}>
+            <ArrowDown size={13} aria-hidden />
+          </button>
+        </div>
+
+        <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+
+        <div className="diff-segmented" role="group" aria-label={t.split}>
+          <button type="button" aria-pressed={split} onClick={() => set({ viewMode: 'split' })}>
+            <Columns2 size={12} aria-hidden />
+            <span>{t.split}</span>
+          </button>
+          <button type="button" aria-pressed={!split} onClick={() => set({ viewMode: 'unified' })}>
+            <Rows3 size={12} aria-hidden />
+            <span>{t.unified}</span>
+          </button>
+        </div>
+
+        <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          {full && (
+            <button type="button" title={fullContext ? t.collapse : t.full} aria-label={fullContext ? t.collapse : t.full} aria-pressed={fullContext}
+              onClick={() => set({ fullContext: !fullContext })}>
+              {fullContext ? <FoldVertical size={13} aria-hidden /> : <UnfoldVertical size={13} aria-hidden />}
+            </button>
+          )}
+          <button type="button" title={t.ignore} aria-label={t.ignore} aria-pressed={ignoreWhitespace} onClick={() => set({ ignoreWhitespace: !ignoreWhitespace })}>
+            <Space size={13} aria-hidden />
+          </button>
+          <button type="button" title={t.words} aria-label={t.words} aria-pressed={highlightWords} onClick={() => set({ highlightWords: !highlightWords })}>
+            <WholeWord size={13} aria-hidden />
+          </button>
+          <button type="button" title={topBar.previewTools.wrap} aria-label={topBar.previewTools.wrap} aria-pressed={wrapLines} onClick={() => set({ wrapLines: !wrapLines })}>
+            <WrapText size={13} aria-hidden />
+          </button>
+          <button type="button" title={ui.findInDiff + ' (Ctrl+F)'} aria-label={ui.findInDiff} aria-pressed={searching} onClick={openSearch}>
+            <Search size={13} aria-hidden />
+          </button>
+        </div>
+
+        {!headerPrefix && <span className="min-w-2 flex-1" />}
+
+        {showHunkBar && !confirm && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+            <span className="font-mono text-meta tabular-nums text-tertiary-text">
+              {t.hunk} {hunk + 1}/{sections[0].hunks.length}
+            </span>
+            {hunkMode === 'stage' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={hunkActionsDisabled}
+                  className="diff-hunk-action is-danger !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
+                  onClick={() => setConfirm(true)}
+                >
+                  {ui.discardHunk}
+                </button>
+                <button
+                  type="button"
+                  disabled={hunkActionsDisabled}
+                  className="diff-hunk-action is-primary !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
+                  onClick={() => onStageHunk?.(hunk)}
+                >
+                  {ui.stageHunk}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={hunkActionsDisabled}
+                className="diff-hunk-action is-primary !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
+                onClick={() => onUnstageHunk?.(hunk)}
+              >
+                {ui.unstageHunk}
+              </button>
+            )}
+          </div>
+        )}
+
+        {headerActions && (
+          <>
+            <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
+            <div className="flex shrink-0 items-center gap-1">{headerActions}</div>
+          </>
+        )}
+      </div>
+
+      {showHunkBar && confirm && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-danger-red/25 bg-danger-red-soft px-3 py-1.5 text-caption text-danger-red">
+          <span>{ui.discardHunkConfirm}</span>
+          <button
+            type="button"
+            disabled={hunkActionsDisabled}
+            className="font-medium underline hover:opacity-80 disabled:opacity-50"
+            onClick={() => { setConfirm(false); onDiscardHunk?.(hunk) }}
+          >
+            {ui.discard}
+          </button>
+          <button type="button" className="text-secondary-text underline hover:text-primary-text" onClick={() => setConfirm(false)}>
+            {common.cancel}
+          </button>
+        </div>
       )}
-      <FloatingFindBar
-        open={searching}
-        query={query ?? ''}
-        onQueryChange={(value) => {
-          setQuery(value)
-          setCurrent(0)
-        }}
-        caseSensitive={caseSensitive}
-        onToggleCaseSensitive={() => {
-          setCaseSensitive((v) => !v)
-          setCurrent(0)
-        }}
-        activeIndex={active ? current : 0}
-        matchCount={matches.length}
-        placeholder={t.findInDiff}
-        onPrev={() => jump(-1)}
-        onNext={() => jump(1)}
-        onClose={closeSearch}
-        inputRef={input}
-        className="absolute top-2.5 right-3.5 z-20"
-      />
-      {virtual
-        ? <VirtualizedDiff rows={rows} active={active} renderRow={renderRow} className={containerClass} />
-        : <div className={containerClass}>{rows.map(renderRow)}</div>}
+
+      {split && (oldLabel || newLabel) && (
+        <div className="grid shrink-0 grid-cols-2 divide-x divide-default-border border-b border-default-border bg-obsidian-panel/60 text-meta text-secondary-text">
+          <div className="flex min-w-0 items-center gap-1.5 px-3 py-0.5">
+            {oldLabel && (
+              <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-secondary-text">
+                <GitCommitHorizontal size={11} className="text-tertiary-text" aria-hidden />
+                {oldLabel}
+              </span>
+            )}
+            {!headerPrefix && filePath && <span className="truncate font-mono text-[11px] text-tertiary-text" title={filePath}>{filePath}</span>}
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5 px-3 py-0.5">
+            {newLabel && (
+              <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-primary-text">
+                <GitCommitHorizontal size={11} className="text-command-blue" aria-hidden />
+                {newLabel}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <FloatingFindBar open={searching} query={query ?? ''} inputRef={input}
+        onQueryChange={(value) => { setQuery(value); setCurrent(0) }}
+        caseSensitive={caseSensitive} onToggleCaseSensitive={() => { setCaseSensitive(!caseSensitive); setCurrent(0) }}
+        activeIndex={current} matchCount={matches.length} placeholder={ui.findInDiff}
+        onPrev={() => jump(-1)} onNext={() => jump(1)} onClose={closeSearch} className="absolute top-10 right-3 z-20" />
+
+      <div ref={body} className={`diff-jb-body min-h-0 flex-1 select-text overflow-auto ${highlightWords ? '' : 'diff-no-word-highlight'}`}>
+        {sections.map(({ name, file, diff }, i) => (
+          <section key={i} className={sections.length > 1 ? 'border-b border-default-border' : undefined}>
+            {sections.length > 1 && (
+              <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-default-border bg-obsidian-panel/95 px-3 py-1.5 font-mono text-caption font-medium text-primary-text backdrop-blur-xs">
+                <FileDiff size={13} className="shrink-0 text-command-blue" aria-hidden />
+                <span className="truncate" title={name}>{name}</span>
+              </h3>
+            )}
+            {file.unifiedLineLength ? (
+              <DiffView diffFile={file} registerHighlighter={diffHighlighter} diffViewHighlight
+                diffViewMode={split ? DiffModeEnum.Split : DiffModeEnum.Unified}
+                diffViewWrap={wrapLines} diffViewTheme={theme} diffViewFontSize={13}
+                diffViewAddWidget={Boolean(onCommentLine)}
+                onAddWidgetClick={onCommentLine ? handleAddWidgetClick : undefined} />
+            ) : <pre className="p-4 font-mono text-[13px] leading-[1.55] text-secondary-text">{diff}</pre>}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
-
-export default DiffViewer

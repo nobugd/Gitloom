@@ -1694,6 +1694,7 @@ function PullRequestDetail(): JSX.Element | null {
           )}
           {selectedFile?.patch ? (
             <DiffViewer
+              filePath={selectedFile.filename}
               diffText={selectedFile.patch}
               onCommentLine={(line) => setLineComment({ line, path: selectedFile.filename })}
             />

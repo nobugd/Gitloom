@@ -14,6 +14,9 @@ import type {
   CommitRef,
   CommitSummary,
   CommitSummaryWithStats,
+  DiffFileContents,
+  DiffFileSource,
+  RepoBinaryFile,
   FileBlame,
   FileHistoryLocation,
   FileTimelineEntry,
@@ -167,6 +170,8 @@ const createApi = (invoke: Invoke) => ({
     stage: (paths: string[], cwd: string): Promise<void> => invoke('git:stage', paths, cwd),
     unstage: (paths: string[], cwd: string): Promise<void> => invoke('git:unstage', paths, cwd),
     discard: (paths: string[], cwd: string): Promise<void> => invoke('git:discard', paths, cwd),
+    diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null): Promise<DiffFileContents> =>
+      invoke('git:diffFileContents', cwd, path, source, refName),
     diff: (path: string, cwd: string, staged: boolean): Promise<string> =>
       invoke('git:diff', path, cwd, staged),
     diffStagedAll: (cwd: string): Promise<string> => invoke('git:diffStagedAll', cwd),
@@ -305,6 +310,9 @@ const createApi = (invoke: Invoke) => ({
       invoke('git:undoUnpublishedCommit', cwd, expectedHash)
   },
   fs: {
+    /** 超过限制时只返回大小和类型，不返回截断的二进制内容。 */
+    readRepoFileBinary: (cwd: string, path: string, maxBytes?: number): Promise<RepoBinaryFile> =>
+      invoke('fs:readRepoFileBinary', cwd, path, maxBytes),
     /** `maxBytes`: only the head of the file, for a preview. */
     readRepoFile: (cwd: string, path: string, maxBytes?: number): Promise<string> =>
       invoke('fs:readRepoFile', cwd, path, maxBytes),

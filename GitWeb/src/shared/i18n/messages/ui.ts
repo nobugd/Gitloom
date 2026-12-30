@@ -1,5 +1,17 @@
 // Shared components: dialogs, menus, lists and the diff viewer.
 const ptBR = {
+  diffTools: {
+    previous: 'Diferença anterior',
+    next: 'Próxima diferença',
+    split: 'Lado a lado',
+    unified: 'Unificado',
+    full: 'Arquivo completo',
+    collapse: 'Recolher trechos inalterados',
+    ignore: 'Ignorar espaços',
+    words: 'Destacar palavras',
+    hunk: 'Trecho',
+    binary: 'Diferença binária · Prévia da cópia de trabalho'
+  },
   folderName: 'Nome da pasta',
   renameFolder: 'Renomear pasta',
   renameFolderAria: (name: string) => `Renomear a pasta ${name}`,
@@ -90,6 +102,18 @@ const ptBR = {
 type M = typeof ptBR
 
 const en: M = {
+  diffTools: {
+    previous: 'Previous difference',
+    next: 'Next difference',
+    split: 'Split',
+    unified: 'Unified',
+    full: 'Full file',
+    collapse: 'Collapse unchanged',
+    ignore: 'Ignore whitespace',
+    words: 'Highlight words',
+    hunk: 'Hunk',
+    binary: 'Binary diff · Working tree preview'
+  },
   folderName: 'Folder name',
   renameFolder: 'Rename folder',
   renameFolderAria: (name) => `Rename the folder ${name}`,
@@ -178,6 +202,18 @@ const en: M = {
 }
 
 const es: M = {
+  diffTools: {
+    previous: 'Diferencia anterior',
+    next: 'Siguiente diferencia',
+    split: 'En paralelo',
+    unified: 'Unificado',
+    full: 'Archivo completo',
+    collapse: 'Plegar sin cambios',
+    ignore: 'Ignorar espacios',
+    words: 'Resaltar palabras',
+    hunk: 'Bloque',
+    binary: 'Diferencia binaria · Vista de la copia de trabajo'
+  },
   folderName: 'Nombre de la carpeta',
   renameFolder: 'Renombrar carpeta',
   renameFolderAria: (name) => `Renombrar la carpeta ${name}`,
@@ -266,6 +302,18 @@ const es: M = {
 }
 
 const zhCN: M = {
+  diffTools: {
+    previous: '上一处差异',
+    next: '下一处差异',
+    split: '并排',
+    unified: '统一',
+    full: '完整文件',
+    collapse: '折叠未变更',
+    ignore: '忽略空白',
+    words: '高亮单词',
+    hunk: '区块',
+    binary: '二进制差异 · 预览工作区中的文件'
+  },
   folderName: '文件夹名称',
   renameFolder: '重命名文件夹',
   renameFolderAria: (name) => `重命名文件夹 ${name}`,

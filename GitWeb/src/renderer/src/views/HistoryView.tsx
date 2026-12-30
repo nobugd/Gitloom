@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDiffFileContents } from '../lib/useDiffFileContents'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -530,6 +531,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
 
   const restoreHash = useRef(saved?.hash)
   const hash = selectedCommit?.hash ?? null
+  const { contents } = useDiffFileContents(currentRepoPath, workbench ? null : selectedCommit?.selectedPath ?? null, 'commit', hash)
   useEffect(() => {
     // 显式跳转优先，只恢复当前日志仍包含的提交，避免清空选择后再次自动打开。
     if (hash || historyFocus) restoreHash.current = null
@@ -595,7 +597,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const detailInfoRef = useRef<HTMLDivElement>(null)
   // On a new selection, give the commit info enough height to show in full
   // when the pane allows it; manual divider drags stand until the next click.
-  useLayoutEffect(() => {
+  const fitCommitInfo = useEffectEvent(() => {
     if (!workbench || !selectedCommitInfo) return
     const container = detailPaneRef.current
     const info = detailInfoRef.current
@@ -608,7 +610,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       Math.max(25, Math.floor(((container.clientHeight - info.scrollHeight - separatorHeight) / container.clientHeight) * 100))
     )
     if (desired !== detailFilesPercent) setDetailFilesPercent(desired)
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fit once per selected commit, not on every percent change
+  })
+  useLayoutEffect(() => {
+    if (selectedCommitInfo?.hash) fitCommitInfo()
   }, [selectedCommitInfo?.hash])
   const handleDetailFilesResizeStart = useCallback(
     (e: React.PointerEvent) => {
@@ -1278,7 +1282,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         )}
 
         <div className="min-w-0 flex-1 overflow-auto">
-          <DiffViewer diffText={commitDiffText} />
+          <DiffViewer diffText={commitDiffText} repoPath={currentRepoPath} filePath={selectedCommit?.selectedPath ?? undefined} {...contents} />
         </div>
       </div>
     </div>

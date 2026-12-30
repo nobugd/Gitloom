@@ -516,6 +516,19 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     else void switchBranch(branch.name)
   }
 
+  function checkoutRemoteRow(remote: string): void {
+    const slash = remote.indexOf('/')
+    const short = slash >= 0 ? remote.slice(slash + 1) : remote
+    const local = branches.find((b) => b.name === remote || (remote.startsWith('origin/') && b.name === short))
+    if (local) {
+      checkoutLocalBranch(local)
+      return
+    }
+    setOpen(false)
+    setRowMenu(null)
+    void checkoutRemoteBranch(remote)
+  }
+
   function requestMerge(name: string): void {
     setOpen(false)
     setRowMenu(null)
@@ -825,10 +838,9 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
             title={rail ? t.branchInspectHint(remote) : t.checkoutRemoteTitle(remote.slice(remote.indexOf('/') + 1), remote)}
             onClick={() => {
               if (rail) return void setLogBranch(remote)
-              setOpen(false)
-              void checkoutRemoteBranch(remote)
+              checkoutRemoteRow(remote)
             }}
-            onDoubleClick={rail ? () => void checkoutRemoteBranch(remote) : undefined}
+            onDoubleClick={rail ? () => checkoutRemoteRow(remote) : undefined}
             onContextMenu={rail ? (e) => openRemoteContextMenu(e, remote) : undefined}
             className={`nl-tree-row w-full text-left text-[12.5px] disabled:opacity-40 ${
               inspected ? 'is-inspected font-medium text-primary-text' : 'text-secondary-text hover:text-primary-text'

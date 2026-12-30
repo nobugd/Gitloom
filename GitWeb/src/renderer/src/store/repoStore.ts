@@ -5,7 +5,6 @@ import {
   isConflicted,
   isHistoryRewrittenMessage,
   parseWorktreeConflict,
-  remoteBranchesToOffer,
   sameRepoStatus,
   stashBranchName
 } from '../../../shared/git'
@@ -923,7 +922,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         window.api.git.remoteBranches(path).catch(() => [] as string[])
       ])
       if (stale()) return
-      set({ branches, remoteBranches: remoteBranchesToOffer(remote, branches.map((b) => b.name)) })
+      set({ branches, remoteBranches: remote })
     } catch (err) {
       if (stale()) return
       set({ error: describeError(err) })

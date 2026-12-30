@@ -1,52 +1,152 @@
-title: Gitloom | 轻量的桌面 Git 客户端
-description: Gitloom 把更改、差异和分支历史放进同一个工作台。像在 IDEA 里一样一键提交，锁定暂时不想提交的文件。免费开源，支持 Windows 和 Linux。
+title: Gitloom | 轻量的桌面 Git 工作台
+description: Gitloom 把文件更改、逐块差异、分支图谱与本地文件锁定织进同一个轻量工作台。基于 Rust 与 Tauri 2 构建，4.9 MB 轻量安装包，免费开源，支持 Windows 与 Linux。
 skip: 跳到正文
 languages: 切换语言
-nav: { workbench: 工作台, demo: 提交体验, download: 下载, faq: 常见问题 }
+nav:
+  workbench: 工作台
+  features: 核心优势
+  demo: 互动体验
+  download: 下载
+  faq: 常见问题
 package: Windows 安装包
-headline: 只提交你选中的改动
-lead: Gitloom 是一款轻量的桌面 Git 客户端。
-benefit: 像在 IDEA 里一样一键提交，把调试配置锁在本地。
+headline_top: 把更改、差异与分支
+headline_accent: 织进一个轻量工作台
+lead: 像在 IntelliJ IDEA 里一样高效提交，把本地调试配置稳稳锁在工作区。
+benefit: 基于 Rust 与 Tauri 2 构建，无需捆绑 Chromium，打开仓库即刻上手。
 download: 免费下载
 windows: 下载 Windows 版
 linux: 下载 Linux 版
-try: 试试提交
-expand: 打开原图
+try: 在线体验防误提交
+expand: 点击放大查看原图
+close: 关闭预览
+trust:
+  - 4.9 MB 轻量原生
+  - Rust + Tauri 2
+  - Windows · Linux
+  - GPL-2.0 开源 · 无需登录
 views:
-  - { id: workbench, label: 工作台, alt: 左侧选文件，右侧看差异，底部查分支历史。 }
-  - { id: context, label: 文件锁定, alt: 右键点击文件，选择「锁定文件（禁止提交）」。 }
-  - { id: branch, label: 代码差异, alt: 在差异区逐段检查，可以单独暂存某一块代码。 }
-  - { id: light, label: 浅色主题, alt: 切换浅色主题，保留当前的文件、差异和分支图。 }
+  - id: workbench
+    src: /media/idea-workbench.webp
+    label: 一体工作台
+    alt: 左侧管理更改与锁定文件，右侧审阅差异，底部追踪完整分支图谱。
+  - id: context
+    src: /media/idea-context.webp
+    label: 文件锁定
+    alt: 右键即可将本地调试配置加入「已锁定（禁止提交）」，防误触也防全部暂存带入。
+  - id: branch
+    src: /media/idea-branch.webp
+    label: 逐块差异
+    alt: 词级高亮逐段核对代码变更，支持单独暂存或丢弃指定代码块。
+  - id: assistant
+    src: /media/assistant.png
+    label: AI 审批流
+    alt: 内置可选的 Gitin 助手，解释差异、生成提交信息，并在写操作前展示明确审批卡。
+  - id: light
+    src: /media/idea-light.webp
+    label: 浅色主题
+    alt: 丝滑切换深浅主题，完整保留当前文件焦点、差异位置与分支视图。
+features:
+  kicker: 为什么选择 Gitloom
+  title: 为高频提交的开发者减负，而不是添乱。
+  subtitle: 保留专业 IDE 的信息密度与掌控感，去掉 Electron 客户端的笨重包袱。
+  bento_workbench:
+    tag: 三窗格一体工作台
+    title: 更改、差异、分支图同屏联动
+    body: 不用在多个标签页间来回跳转。点选文件即看词级差异，底部实时对照本地与远程分支脉络；也支持随时一键切换回简洁标准布局。
+    chips:
+      - Ctrl+K 命令面板
+      - Ctrl+F 悬浮查找
+      - 双布局切换
+  bento_lightweight:
+    tag: 极速轻量内核
+    title: 4.9 MB，告别百兆套壳
+    body: 采用 Rust 与 Tauri 2 直接调用系统 WebView，省去捆绑整套 Chromium 的体积与内存开销。
+    metric_gitloom: Gitloom (Rust + Tauri 2)
+    metric_electron: 常见 Electron Git 客户端
+    metric_electron_size: ~180 MB
+  bento_ai:
+    tag: 可控 AI 助手 · Gitin
+    title: 先审批，再动手；完全可选
+    body: 自动生成提交信息、解释复杂 Diff 或辅助分支操作。所有写入动作先给出清晰预览卡等你确认，支持 Ollama 本地模型或自带 API Key，不配置也能畅用全部 Git 功能。
+    approval_title: 创建并切换分支 feature/auth-lock
+    approval_meta: 起点 main · 待你确认
+    approval_ok: 批准执行
+    approval_cancel: 暂不
+    providers:
+      - Ollama 本地
+      - LM Studio
+      - OpenAI / Claude
+      - 可完全关闭
+  bento_safety:
+    tag: 提交前的三道安全护栏
+    title: 把误操作拦在推送出去之前
+    body: 围绕真实研发痛点设计的本地防线，不污染团队仓库配置。
+    guards:
+      - name: 推送前预览清单
+        badge: Push Review
+        desc: 点击推送先弹出待发提交明细，确认无误再真正发往远程。
+      - name: 仓库级提交身份
+        badge: Per-Repo Identity
+        desc: 区分全局身份与单仓库独立姓名/邮箱，公司项目与个人开源不再串号。
+      - name: 敏感文件自动扫描
+        badge: Secret Guard
+        desc: 提交前自动识别 .env、私钥与 Token，发现风险即刻拦截提醒。
 workflow:
-  title: 本地配置，不用每次都取消勾选。
-  select: 改了登录逻辑，也改了本机调试地址？锁定配置文件，再点「全部暂存」，只有代码和测试会被选中。
-  lock: 在工作台核对差异、写好摘要，点「提交」或按 Ctrl + Enter。如果锁定的文件已经暂存，Gitloom 会拦住提交，提示你先取消暂存。
-  show: 查看工作台里的锁定入口
+  kicker: 互动体验
+  title: 本地调试配置，锁一次就再也不会误提交。
+  select: 改了登录逻辑，又顺手把接口地址指到了本机？点一下右侧锁图标锁定配置文件，再点「全部暂存」，只有业务代码和测试会被纳入提交。
+  lock: 点击文件名可直接预览改动差异；按 Ctrl + Enter 模拟提交。即便文件先被暂存后再上锁，Gitloom 也会在提交瞬间自动拦截。
+  show: 在工作台截图中查看锁定菜单
   files: 文件更改
+  staged_label: 已选
+  locked_label: 已锁定
   lockAction: 切换文件锁定
   all: 全部暂存
-  reset: 重新体验
+  reset: 重置演示
   message: 提交摘要
-  commit: 提交
-  note: 试试全部暂存。这里是模拟仓库，不会改动你的文件。
-  done: '已模拟提交 {count} 个文件，{left} 个文件留在工作区。'
-  blocked: 已锁定的文件仍在暂存区，取消勾选后才能提交。
-  nojs: 开启 JavaScript 后可体验模拟提交。
+  commit: 模拟提交
+  diff_label: 差异预览
+  note: 试试点「全部暂存」，或解锁 config.local.ts 观察拦截逻辑。此处为本页模拟，不会改动你的任何文件。
+  done: '模拟提交 {hash} 完成：已提交 {count} 个文件，{left} 个本地文件安全留在工作区。'
+  blocked: 已拦截：锁定文件仍在暂存区，请先取消勾选或解除锁定。
+  nojs: 开启 JavaScript 后可在本页体验模拟提交。
+  diffs:
+    LoginForm.tsx:
+      - '-  if (!token) return redirect("/login")'
+      - '+  if (!token) return restoreFocus("/login")'
+      - '+  focusPrimaryAction()'
+    login.test.ts:
+      - '-  expect(location.pathname).toBe("/login")'
+      - '+  expect(document.activeElement).toBe(submitBtn)'
+      - '+  expect(focusRestored).toBe(true)'
+    config.local.ts:
+      - '-  export const API_BASE = "https://api.prod.internal"'
+      - '+  export const API_BASE = "http://127.0.0.1:8787"'
+      - '+  export const DEBUG_BYPASS_AUTH = true'
 install:
-  title: 轻装上阵。
-  body: Gitloom 使用 Rust、Tauri 2 和系统自带的网页渲染引擎，安装包无需再带一份 Chromium。装好 Git，打开本地仓库就能开始。
-  guide: 查看安装指南
-  releases: 所有发行版本
+  kicker: 立即开始
+  title: 轻装上阵，开源免费。
+  body: 安装好 Git，下载对应平台安装包，打开任意本地仓库即可开始使用。无强制登录、无订阅门槛、无遥测追踪。
+  recommended: 推荐当前系统
+  guide: 查看完整安装指南
+  releases: 浏览全部发行版本
+  checksum: 所有安装包均由 GitHub Actions 自动构建并发布于 GitHub Releases。
 faq:
-  - q: 需要安装 IntelliJ IDEA 吗？
-    a: 不需要。Gitloom 是独立的 Git 客户端。打开工作台就能在一个窗口里看文件、差异和提交历史，也可以切回标准布局。
-  - q: 文件锁定会影响同事或命令行吗？
-    a: 锁定按仓库保存在本机，不会改写 .gitignore，也不会限制命令行和其他客户端。你仍然可以查看差异，准备好后随时解除锁定。
-  - q: 提交会自动推送到远程吗？
-    a: 工作台的「提交」只创建本地提交。「提交并推送」会打开推送预览。Ctrl + Enter 遵循设置里的提交偏好。
-  - q: 必须登录账号或配置 AI 吗？
-    a: 本地查看、暂存和提交都不需要账号或 AI。访问私有远程仓库时需要对应凭据。Gitin 助手可选，想用时再配置。
+  kicker: 常见问题
+  title: 开始之前，你可能关心这些。
+  items:
+    - q: 需要安装 IntelliJ IDEA 吗？
+      a: 完全不需要。Gitloom 是独立的轻量桌面客户端，只是在交互上借鉴了 IDEA 广受好评的一体化 Git 工作台布局，同时提供简洁的标准模式可随时切换。
+    - q: 「锁定文件」会影响同事、.gitignore 或命令行吗？
+      a: 不会。锁定状态仅按仓库保存在你的本机，不修改 .gitignore，也不会影响 Git 命令行或其他客户端。锁定期间仍可正常查看 Diff，随时一键解锁。
+    - q: 点击「提交」会自动推送到远程仓库吗？
+      a: 不会。「提交」仅在本地生成 Commit；「提交并推送」或点击推送按钮时会先展示推送预览清单，确认待推提交后再执行推送。
+    - q: 必须登录 GitHub 账号或配置 AI 密钥吗？
+      a: 都不需要。本地查看更改、差异对比、暂存、提交与分支管理 100% 离线可用。访问私有远端按需配置凭据；Gitin AI 助手完全可选，也支持 Ollama 等纯本地模型。
+    - q: Gitloom 支持哪些系统？为什么安装包这么小？
+      a: 目前提供 Windows 10/11（.exe）与 Linux（.deb / .AppImage）。因为采用 Rust + Tauri 2 架构并复用系统自带 WebView，无需像 Electron 应用那样打包上百 MB 的 Chromium 内核。
 fork: 独立衍生自
 readme: README.zh-CN.md
 docs: 使用文档
 issues: 问题反馈
+back_top: 回到顶部

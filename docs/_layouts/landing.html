@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ t.title | escape }}</title>
   <meta name="description" content="{{ t.description | escape }}">
-  <meta name="theme-color" content="#07090d">
+  <meta name="theme-color" content="#060910">
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   {% for l in site.languages %}
   <link rel="alternate" hreflang="{{ l.code }}" href="{{ l.path | absolute_url }}">
@@ -26,131 +26,404 @@
 </head>
 <body>
 <a class="skip" href="#main">{{ t.skip }}</a>
+
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
   <symbol id="unlock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0M12 15v2"/></symbol>
   <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 3v12m12-7c0 7-8 3-11 8"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3 14.3 9.7 21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3Z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 5 3.2 8.2 7 9.5 3.8-1.3 7-4.5 7-9.5V6Z"/><path d="m9.2 12.2 2 2 3.8-4"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
-<header class="wrap">
-  <a class="brand" href="#main"><img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="125" height="24" alt="Gitloom"></a>
-  <nav>
-    <a href="#client">{{ t.nav.workbench }}</a>
-    <a href="#demo">{{ t.nav.demo }}</a>
-    <a href="#install">{{ t.nav.download }}</a>
-    <a href="#faq">{{ t.nav.faq }}</a>
-  </nav>
-  <div class="tools">
-    <details id="language">
-      <summary aria-label="{{ t.languages }}">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-6 5-6 14 0 19 6-5 6-14 0-19Z"/></svg>
-        {% for l in site.languages %}{% if l.code == page.lang %}<span>{{ l.name }}</span>{% endif %}{% endfor %}
-        <svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
-      </summary>
-      <div>
-        {% for l in site.languages %}
-        <a lang="{{ l.code }}" href="{{ l.path | relative_url }}"{% if l.code == page.lang %} aria-current="page"{% endif %}>{{ l.name }}</a>
-        {% endfor %}
-      </div>
-    </details>
-    <a class="github" href="{{ site.repo }}"><img src="{{ '/assets/github.svg' | relative_url }}" width="18" height="18" alt="">GitHub<svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
-  </div>
-</header>
-<main id="main">
-  <section class="hero">
-    <div class="pitch wrap">
-      <a class="release" href="{{ site.repo }}/releases/tag/{{ site.release.tag }}" id="version"><i></i><b>{{ site.release.tag }}</b>{{ t.package }} <span>{{ site.release.size }}</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
-      <h1>{{ t.headline }}<span>.</span></h1>
-      <p>{{ t.lead }}<br>{{ t.benefit }}</p>
-      <div class="actions">
-        <a class="button primary" href="#install" id="cta" data-windows="{{ t.windows }}" data-linux="{{ t.linux }}"><svg aria-hidden="true"><use href="#down"/></svg><span>{{ t.download }}</span></a>
-        <a class="button" href="#demo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>{{ t.try }}</a>
-      </div>
-    </div>
-    <figure id="client" class="wrap">
-      <a class="screen" href="{{ '/media/idea-workbench.webp' | relative_url }}" title="{{ t.expand }}">
-        <img src="{{ '/media/idea-workbench.webp' | relative_url }}" alt="{{ t.views[0].alt }}" width="2400" height="1500" fetchpriority="high">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
-      </a>
-      <figcaption>
-        <div class="switches" role="group" aria-label="{{ t.nav.workbench }}">
-          {% for view in t.views %}
-          <a href="{{ '/media/idea-' | relative_url }}{{ view.id }}.webp" data-alt="{{ view.alt | escape }}" {% if forloop.first %}aria-current="true"{% endif %}>{{ view.label }}</a>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#main">
+      <img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="118" height="23" alt="Gitloom">
+    </a>
+    <nav aria-label="Primary">
+      <a href="#client" data-nav="client">{{ t.nav.workbench }}</a>
+      <a href="#features" data-nav="features">{{ t.nav.features }}</a>
+      <a href="#demo" data-nav="demo">{{ t.nav.demo }}</a>
+      <a href="#install" data-nav="install">{{ t.nav.download }}</a>
+      <a href="#faq" data-nav="faq">{{ t.nav.faq }}</a>
+    </nav>
+    <div class="tools">
+      <details id="language">
+        <summary aria-label="{{ t.languages }}">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-6 5-6 14 0 19 6-5 6-14 0-19Z"/></svg>
+          {% for l in site.languages %}{% if l.code == page.lang %}<span>{{ l.name }}</span>{% endif %}{% endfor %}
+          <svg class="chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
+        </summary>
+        <div>
+          {% for l in site.languages %}
+          <a lang="{{ l.code }}" href="{{ l.path | relative_url }}"{% if l.code == page.lang %} aria-current="page"{% endif %}>{{ l.name }}</a>
           {% endfor %}
         </div>
-        <span aria-live="polite">{{ t.views[0].alt }}</span>
+      </details>
+      <a class="github" href="{{ site.repo }}" target="_blank" rel="noreferrer">
+        <img src="{{ '/assets/github.svg' | relative_url }}" width="17" height="17" alt="">
+        <span>GitHub</span>
+        <svg class="out" aria-hidden="true"><use href="#arrow"/></svg>
+      </a>
+      <a class="nav-cta" href="#install" id="nav-cta">{{ t.nav.download }}</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <canvas id="loom-canvas" class="loom-canvas" aria-hidden="true"></canvas>
+    <div class="hero-grid" aria-hidden="true"></div>
+
+    <div class="pitch wrap">
+      <a class="release" href="{{ site.repo }}/releases/tag/{{ site.release.tag }}" id="version" target="_blank" rel="noreferrer">
+        <i aria-hidden="true"></i>
+        <b>{{ site.release.tag }}</b>
+        <span>{{ t.package }}</span>
+        <em class="rel-size">{{ site.release.size }}</em>
+        <svg aria-hidden="true"><use href="#arrow"/></svg>
+      </a>
+
+      <h1 class="hero-title">
+        <span class="title-line">{{ t.headline_top }}</span>
+        <span class="title-line accent-text">{{ t.headline_accent }}</span>
+      </h1>
+
+      <p class="hero-lead">{{ t.lead }}<br>{{ t.benefit }}</p>
+
+      <div class="actions">
+        <a class="button primary" href="#install" id="cta" data-windows="{{ t.windows }}" data-linux="{{ t.linux }}">
+          <svg aria-hidden="true"><use href="#down"/></svg>
+          <span>{{ t.download }}</span>
+        </a>
+        <a class="button ghost" href="#demo">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>
+          <span>{{ t.try }}</span>
+        </a>
+      </div>
+
+      <ul class="trust-strip" aria-label="Highlights">
+        {% for item in t.trust %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <figure id="client" class="wrap showcase">
+      <div class="stage-3d" id="stage-3d">
+        <a class="screen-frame" href="{{ t.views[0].src | relative_url }}" title="{{ t.expand }}" id="screen-link">
+          <span class="screen-glare" aria-hidden="true"></span>
+          <img
+            src="{{ t.views[0].src | relative_url }}"
+            alt="{{ t.views[0].alt }}"
+            width="2400"
+            height="1500"
+            fetchpriority="high"
+            id="screen-img"
+          >
+          <span class="zoom-pill" aria-hidden="true">
+            <svg><use href="#expand"/></svg>
+            <span>{{ t.expand }}</span>
+          </span>
+        </a>
+      </div>
+
+      <figcaption class="showcase-bar">
+        <div class="switches" role="tablist" aria-label="{{ t.nav.workbench }}">
+          {% for view in t.views %}
+          <a
+            href="{{ view.src | relative_url }}"
+            role="tab"
+            data-view="{{ view.id }}"
+            data-alt="{{ view.alt | escape }}"
+            aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+            {% if forloop.first %}aria-current="true"{% endif %}
+          >{{ view.label }}</a>
+          {% endfor %}
+        </div>
+        <p class="view-caption" aria-live="polite" id="view-caption">{{ t.views[0].alt }}</p>
       </figcaption>
     </figure>
   </section>
 
-  <section class="wrap split" id="demo">
+  <section class="wrap section-block" id="features">
+    <div class="section-head">
+      <div class="kicker"><svg aria-hidden="true"><use href="#spark"/></svg>{{ t.features.kicker }}</div>
+      <h2>{{ t.features.title }}</h2>
+      <p>{{ t.features.subtitle }}</p>
+    </div>
+
+    <div class="bento-grid">
+      <article class="bento-card bento-wide">
+        <div class="bento-copy">
+          <span class="bento-tag">{{ t.features.bento_workbench.tag }}</span>
+          <h3>{{ t.features.bento_workbench.title }}</h3>
+          <p>{{ t.features.bento_workbench.body }}</p>
+          <div class="chip-row">
+            {% for chip in t.features.bento_workbench.chips %}
+            <span class="meta-chip">{{ chip }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="mini-ide" aria-hidden="true">
+          <div class="mini-ide-bar"><i></i><i></i><i></i><span>Gitloom · dev</span></div>
+          <div class="mini-ide-body">
+            <div class="mini-pane mini-changes">
+              <span class="mp-row is-on"><b>M</b> LoginForm.tsx</span>
+              <span class="mp-row"><b>M</b> login.test.ts</span>
+              <span class="mp-row is-lock"><b>L</b> config.local.ts</span>
+            </div>
+            <div class="mini-pane mini-diff">
+              <span class="md-del">- redirect("/login")</span>
+              <span class="md-add">+ restoreFocus("/login")</span>
+              <span class="md-add">+ focusPrimaryAction()</span>
+            </div>
+          </div>
+          <div class="mini-graph">
+            <svg viewBox="0 0 320 44" preserveAspectRatio="none">
+              <path class="mg-line mg-main" d="M 14 14 L 306 14"/>
+              <path class="mg-line mg-feat" d="M 78 14 C 102 14, 108 32, 134 32 L 222 32 C 246 32, 252 14, 276 14"/>
+              <circle class="mg-dot mg-dot-main" cx="42" cy="14" r="3.5"/>
+              <circle class="mg-dot mg-dot-main" cx="78" cy="14" r="3.5"/>
+              <circle class="mg-dot mg-dot-feat" cx="152" cy="32" r="3.5"/>
+              <circle class="mg-dot mg-dot-feat" cx="204" cy="32" r="3.5"/>
+              <circle class="mg-dot mg-dot-head" cx="276" cy="14" r="4.5"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+
+      <article class="bento-card bento-compact">
+        <div class="bento-copy">
+          <span class="bento-tag">{{ t.features.bento_lightweight.tag }}</span>
+          <h3>{{ t.features.bento_lightweight.title }}</h3>
+          <p>{{ t.features.bento_lightweight.body }}</p>
+        </div>
+        <div class="size-compare" data-reveal>
+          <div class="size-row">
+            <div class="size-meta">
+              <span>{{ t.features.bento_lightweight.metric_gitloom }}</span>
+              <strong class="text-mint" id="bento-size">{{ site.release.size }}</strong>
+            </div>
+            <div class="size-track"><div class="size-bar is-gitloom" style="--pct: 5%"></div></div>
+          </div>
+          <div class="size-row">
+            <div class="size-meta">
+              <span>{{ t.features.bento_lightweight.metric_electron }}</span>
+              <strong>{{ t.features.bento_lightweight.metric_electron_size }}</strong>
+            </div>
+            <div class="size-track"><div class="size-bar is-electron" style="--pct: 100%"></div></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="bento-card bento-compact">
+        <div class="bento-copy">
+          <span class="bento-tag">{{ t.features.bento_ai.tag }}</span>
+          <h3>{{ t.features.bento_ai.title }}</h3>
+          <p>{{ t.features.bento_ai.body }}</p>
+        </div>
+        <div class="mini-approval" aria-hidden="true">
+          <div class="ma-head">
+            <span class="ma-orb"></span>
+            <div>
+              <strong>{{ t.features.bento_ai.approval_title }}</strong>
+              <small>{{ t.features.bento_ai.approval_meta }}</small>
+            </div>
+          </div>
+          <div class="ma-actions">
+            <span class="ma-btn is-ok"><svg><use href="#check"/></svg>{{ t.features.bento_ai.approval_ok }}</span>
+            <span class="ma-btn">{{ t.features.bento_ai.approval_cancel }}</span>
+          </div>
+          <div class="chip-row">
+            {% for p in t.features.bento_ai.providers %}
+            <span class="meta-chip">{{ p }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </article>
+
+      <article class="bento-card bento-wide">
+        <div class="bento-copy">
+          <span class="bento-tag">{{ t.features.bento_safety.tag }}</span>
+          <h3>{{ t.features.bento_safety.title }}</h3>
+          <p>{{ t.features.bento_safety.body }}</p>
+        </div>
+        <div class="guard-list">
+          {% for g in t.features.bento_safety.guards %}
+          <div class="guard-item">
+            <span class="guard-icon" aria-hidden="true"><svg><use href="#shield"/></svg></span>
+            <div class="guard-text">
+              <div class="guard-title">
+                <strong>{{ g.name }}</strong>
+                <code>{{ g.badge }}</code>
+              </div>
+              <p>{{ g.desc }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap split section-block" id="demo">
     <div class="copy">
-      <div class="kicker"><svg aria-hidden="true"><use href="#branch"/></svg>{{ t.nav.demo }}</div>
+      <div class="kicker"><svg aria-hidden="true"><use href="#lock"/></svg>{{ t.workflow.kicker }}</div>
       <h2>{{ t.workflow.title }}</h2>
       <p>{{ t.workflow.select }}</p>
       <p>{{ t.workflow.lock }}</p>
       <a class="inline" href="#client" id="see-lock">{{ t.workflow.show }} <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
+
     <form class="demo" aria-label="{{ t.try }}" data-done="{{ t.workflow.done | escape }}">
-      <div class="demo-head"><strong>{{ t.workflow.files }}</strong><code><svg aria-hidden="true"><use href="#branch"/></svg>main</code></div>
+      <div class="demo-chrome">
+        <div class="demo-head">
+          <strong>{{ t.workflow.files }}</strong>
+          <div class="demo-pills">
+            <span class="demo-pill"><span id="demo-staged-count">1</span> {{ t.workflow.staged_label }}</span>
+            <span class="demo-pill is-lock"><span id="demo-locked-count">1</span> {{ t.workflow.locked_label }}</span>
+            <code class="demo-branch"><svg aria-hidden="true"><use href="#branch"/></svg>dev</code>
+          </div>
+        </div>
+      </div>
+
       <div class="files">
         {% for file in site.demo_files %}
-        <div class="file">
-          <label><input type="checkbox" {% if forloop.first %}checked{% endif %} {% if forloop.last %}disabled{% endif %}>
+        <div class="file{% if forloop.first %} is-selected{% endif %}" data-file="{{ file.name }}">
+          <input type="checkbox" id="df-{{ forloop.index }}" {% if forloop.first %}checked{% endif %} {% if forloop.last %}disabled{% endif %} aria-label="{{ file.name }}">
+          <button type="button" class="file-select" data-select="{{ file.name }}">
             <code>{{ file.name }}</code>
-          </label>
-          <small><span>+{{ file.add }}</span> −{{ file.remove }}</small>
-          <button type="button" aria-pressed="{% if forloop.last %}true{% else %}false{% endif %}" aria-label="{{ t.workflow.lockAction }} {{ file.name }}" title="{{ t.workflow.lockAction }}">
-            <svg aria-hidden="true"><use href="#lock"/></svg><svg aria-hidden="true"><use href="#unlock"/></svg>
+            <small><span>+{{ file.add }}</span> −{{ file.remove }}</small>
+          </button>
+          <button
+            type="button"
+            class="lock-btn"
+            aria-pressed="{% if forloop.last %}true{% else %}false{% endif %}"
+            aria-label="{{ t.workflow.lockAction }} {{ file.name }}"
+            title="{{ t.workflow.lockAction }}"
+          >
+            <svg aria-hidden="true"><use href="#lock"/></svg>
+            <svg aria-hidden="true"><use href="#unlock"/></svg>
           </button>
         </div>
         {% endfor %}
       </div>
-      <div class="bulk"><button type="button" id="stage">{{ t.workflow.all }}</button><button type="reset">{{ t.workflow.reset }}</button></div>
+
+      <div class="demo-diff" aria-label="{{ t.workflow.diff_label }}">
+        <div class="demo-diff-head">
+          <span id="demo-diff-name">{{ site.demo_files[0].name }}</span>
+          <small>{{ t.workflow.diff_label }}</small>
+        </div>
+        <div class="demo-diff-lines" id="demo-diff-lines">
+          {% assign first_name = site.demo_files[0].name %}
+          {% for line in t.workflow.diffs[first_name] %}
+          {% assign first_char = line | slice: 0 %}
+          <code class="{% if first_char == '+' %}is-add{% else %}is-del{% endif %}">{{ line }}</code>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="bulk">
+        <button type="button" id="stage">{{ t.workflow.all }}</button>
+        <button type="reset">{{ t.workflow.reset }}</button>
+      </div>
+
       <div class="commit">
         <input aria-label="{{ t.workflow.message }}" required type="text" value="fix: restore focus after sign-in" maxlength="72">
         <button type="submit">{{ t.workflow.commit }} <kbd>Ctrl ↵</kbd></button>
       </div>
+
       <output aria-live="polite" data-blocked="{{ t.workflow.blocked | escape }}" data-default="{{ t.workflow.note | escape }}">{{ t.workflow.note }}</output>
       <noscript>{{ t.workflow.nojs }}</noscript>
+
+      <script type="application/json" id="demo-diffs-data">
+        {
+          {% for file in site.demo_files %}
+          "{{ file.name }}": [
+            {% for line in t.workflow.diffs[file.name] %}
+            {{ line | jsonify }}{% unless forloop.last %},{% endunless %}
+            {% endfor %}
+          ]{% unless forloop.last %},{% endunless %}
+          {% endfor %}
+        }
+      </script>
     </form>
   </section>
 
-  <section id="install">
+  <section class="install-band" id="install">
     <div class="wrap split">
       <div class="copy">
-        <div class="kicker"><svg aria-hidden="true"><use href="#down"/></svg>{{ t.nav.download }}</div>
+        <div class="kicker"><svg aria-hidden="true"><use href="#down"/></svg>{{ t.install.kicker }}</div>
         <h2>{{ t.install.title }}</h2>
         <p>{{ t.install.body }}</p>
-        <a class="inline" href="{{ site.repo }}/blob/main/INSTALL.md">{{ t.install.guide }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <p class="install-note">{{ t.install.checksum }}</p>
+        <div class="install-links">
+          <a class="inline" href="{{ site.repo }}/blob/main/INSTALL.md" target="_blank" rel="noreferrer">{{ t.install.guide }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="inline" href="{{ site.repo }}/releases" target="_blank" rel="noreferrer">{{ t.install.releases }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
       </div>
-      <div class="downloads">
+
+      <div class="downloads" data-recommended="{{ t.install.recommended | escape }}">
         {% for d in site.packages %}
-        <a href="{{ latest }}" data-asset="{{ d.suffix }}">
-          <span>{{ d.platform }}<small>{{ d.format }}</small></span>
-          <code></code><svg aria-hidden="true"><use href="#down"/></svg>
+        <a class="dl-card" href="{{ latest }}" data-asset="{{ d.suffix }}" data-os="{% if forloop.first %}windows{% else %}linux{% endif %}">
+          <div class="dl-info">
+            <div class="dl-title">
+              <strong>{{ d.platform }}</strong>
+              <span class="dl-badge" hidden>{{ t.install.recommended }}</span>
+            </div>
+            <small>{{ d.format }}</small>
+          </div>
+          <code class="dl-size">{% if forloop.first %}{{ site.release.size }}{% endif %}</code>
+          <span class="dl-icon" aria-hidden="true"><svg><use href="#down"/></svg></span>
         </a>
         {% endfor %}
-        <a class="inline" href="{{ site.repo }}/releases">{{ t.install.releases }} <svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
     </div>
   </section>
-  <section class="wrap split" id="faq">
-    <h2>{{ t.nav.faq }}</h2>
-    <div>
-      {% for item in t.faq %}
-      <details><summary>{{ item.q }}</summary><p>{{ item.a }}</p></details>
+
+  <section class="wrap split faq-section" id="faq">
+    <div class="copy faq-head">
+      <div class="kicker"><svg aria-hidden="true"><use href="#branch"/></svg>{{ t.faq.kicker }}</div>
+      <h2>{{ t.faq.title }}</h2>
+    </div>
+    <div class="faq-list">
+      {% for item in t.faq.items %}
+      <details>
+        <summary>{{ item.q }}</summary>
+        <p>{{ item.a }}</p>
+      </details>
       {% endfor %}
     </div>
   </section>
 </main>
-<footer class="wrap">
-  <a href="#main"><img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="108" height="21" alt="Gitloom"></a>
-  <span>{{ t.fork }} <a href="https://github.com/CariSoftwareBR/OpenGitDesktop">OpenGitDesktop</a></span>
-  <a href="{{ site.repo }}/blob/main/{{ t.readme }}">{{ t.docs }}</a>
-  <a href="{{ site.repo }}/issues">{{ t.issues }}</a>
-  <a href="{{ site.repo }}/blob/main/LICENSE">GPL-2.0</a>
+
+<dialog class="lightbox" id="lightbox" aria-label="{{ t.expand }}">
+  <div class="lightbox-inner">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="{{ t.close }}">
+      <svg aria-hidden="true"><use href="#close"/></svg>
+    </button>
+    <img src="{{ t.views[0].src | relative_url }}" alt="{{ t.views[0].alt }}" id="lightbox-img">
+    <p id="lightbox-caption">{{ t.views[0].alt }}</p>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <a class="footer-brand" href="#top"><img src="{{ '/assets/brand/logo-dark.svg' | relative_url }}" width="106" height="20" alt="Gitloom"></a>
+    <span class="footer-fork">{{ t.fork }} <a href="https://github.com/CariSoftwareBR/OpenGitDesktop" target="_blank" rel="noreferrer">OpenGitDesktop</a></span>
+    <div class="footer-links">
+      <a href="{{ site.repo }}/blob/main/{{ t.readme }}" target="_blank" rel="noreferrer">{{ t.docs }}</a>
+      <a href="{{ site.repo }}/issues" target="_blank" rel="noreferrer">{{ t.issues }}</a>
+      <a href="{{ site.repo }}/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-2.0</a>
+      <a href="#top">{{ t.back_top }}</a>
+    </div>
+  </div>
 </footer>
 </body>
 </html>

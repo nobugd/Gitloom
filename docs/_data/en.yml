@@ -1,52 +1,152 @@
-title: Gitloom | A lightweight desktop Git client
-description: Review diffs, stage changes and commit in one IDEA-style workspace. Keep local files out of commits. Free and open source for Windows and Linux.
+title: Gitloom | A lightweight desktop Git workbench
+description: Review diffs, stage hunks, lock local debug files, and trace branch history in one IDEA-style Git workbench. Built with Rust and Tauri 2 (4.9 MB). Free and open source for Windows and Linux.
 skip: Skip to content
 languages: Choose language
-nav: { workbench: Workbench, demo: Try a commit, download: Download, faq: FAQ }
+nav:
+  workbench: Workbench
+  features: Highlights
+  demo: Interactive demo
+  download: Download
+  faq: FAQ
 package: Windows installer
-headline: Commit only what you mean to
-lead: Gitloom is a lightweight desktop Git client.
-benefit: Commit in one click like in IDEA. Keep your debug settings local.
+headline_top: Changes, diffs & branches.
+headline_accent: Woven into one fast workbench.
+lead: Commit with IDEA-grade speed and lock local debug configs safely out of every commit.
+benefit: Built with Rust and Tauri 2—no bundled Chromium, instant startup, free and open source.
 download: Download free
 windows: Download for Windows
 linux: Download for Linux
-try: Try a commit
-expand: Open full screenshot
+try: Try file locking
+expand: Click to view full screenshot
+close: Close preview
+trust:
+  - 4.9 MB native build
+  - Rust + Tauri 2
+  - Windows · Linux
+  - GPL-2.0 · No sign-in required
 views:
-  - { id: workbench, label: Workbench, alt: "Pick files on the left, review diffs on the right and trace branches below." }
-  - { id: context, label: File lock, alt: Right-click a file in the changes list to lock it. }
-  - { id: branch, label: Diff, alt: Review changes line by line and stage individual hunks. }
-  - { id: light, label: Light mode, alt: Switch themes without losing your place in the workbench. }
+  - id: workbench
+    src: /media/idea-workbench.webp
+    label: Workbench
+    alt: Pick files on the left, review word-level diffs on the right, and trace full branch history below.
+  - id: context
+    src: /media/idea-context.webp
+    label: File lock
+    alt: Right-click any local config to lock it out of commits—skipped by Stage all and guarded on Commit.
+  - id: branch
+    src: /media/idea-branch.webp
+    label: Hunk diff
+    alt: Inspect changes line by line and stage or discard individual hunks with surgical control.
+  - id: assistant
+    src: /media/assistant.png
+    label: AI approval
+    alt: Optional Gitin assistant explains diffs, drafts messages, and asks explicit approval before any write action.
+  - id: light
+    src: /media/idea-light.webp
+    label: Light mode
+    alt: Switch cleanly between dark and light themes without losing your file, diff, or branch context.
+features:
+  kicker: Why Gitloom
+  title: Built for developers who commit all day.
+  subtitle: Keep the information density and control of a pro IDE without dragging along a 200 MB Electron runtime.
+  bento_workbench:
+    tag: IDEA-Style 3-Pane Workbench
+    title: Changes, diffs, and graph—zero tab juggling
+    body: Click any file for instant word-level diffs while watching local and remote branches below. Prefer a calmer view? Toggle back to the standard layout anytime.
+    chips:
+      - Ctrl+K Command Palette
+      - Ctrl+F Quick Find
+      - Dual Layout
+  bento_lightweight:
+    tag: Featherweight Native Core
+    title: 4.9 MB—not another Chromium bundle
+    body: Powered by Rust and Tauri 2 using your OS WebView, keeping disk footprint and memory usage razor-lean.
+    metric_gitloom: Gitloom (Rust + Tauri 2)
+    metric_electron: Typical Electron Git GUI
+    metric_electron_size: ~180 MB
+  bento_ai:
+    tag: Approval-First AI · Gitin
+    title: Always asks before acting. 100% optional.
+    body: Draft commit messages, explain tricky diffs, or manage branches through clear approval cards. Works with local Ollama/LM Studio or your own API key—or stay completely offline.
+    approval_title: Create & switch to branch feature/auth-lock
+    approval_meta: From main · Waiting for approval
+    approval_ok: Approve
+    approval_cancel: Skip
+    providers:
+      - Local Ollama
+      - LM Studio
+      - OpenAI / Claude
+      - Fully optional
+  bento_safety:
+    tag: Three Pre-Push Guardrails
+    title: Catch mistakes before they leave your machine
+    body: Local-first safety nets engineered around real everyday Git slip-ups—never polluting shared repo configs.
+    guards:
+      - name: Push Review Sheet
+        badge: Push Review
+        desc: Inspect every outgoing commit in a sleek review sheet before anything hits your remote.
+      - name: Per-Repository Identity
+        badge: Per-Repo Identity
+        desc: Keep work and personal Git names/emails cleanly separated per repository.
+      - name: Sensitive File Guard
+        badge: Secret Guard
+        desc: Scans for .env files, private keys, and tokens before commit so secrets stay local.
 workflow:
-  title: Stop unchecking the same file.
-  select: Changed the sign-in flow and your local server address? Lock the config file. Stage all picks up just the code and tests.
-  lock: Review the diff, write a summary and click Commit or press Ctrl + Enter. If a locked file is already staged, Gitloom blocks the commit until you unstage it.
-  show: See the lock menu
+  kicker: Interactive Demo
+  title: Stop unchecking the same debug file every commit.
+  select: Edited sign-in logic and pointed your API URL at localhost? Lock the config file once. Stage all automatically picks up only your code and tests.
+  lock: Click any file to inspect its diff, then press Ctrl + Enter to simulate a commit. Even if a file is locked after staging, Gitloom blocks the commit until you unstage it.
+  show: See the lock menu in the workbench
   files: Changes
-  lockAction: Toggle file lock
+  staged_label: Staged
+  locked_label: Locked
+  lockAction: Toggle file lock for
   all: Stage all
-  reset: Reset
+  reset: Reset demo
   message: Commit summary
-  commit: Commit
-  note: Try Stage all. This demo never touches your repository.
-  done: 'Demo complete. Files committed: {count}. Files left locally: {left}.'
-  blocked: A locked file is staged. Uncheck it before committing.
-  nojs: Enable JavaScript to try a commit.
+  commit: Simulate commit
+  diff_label: Diff preview
+  note: Try Stage all, or toggle the lock on config.local.ts. This sandbox runs locally in your browser.
+  done: 'Simulated commit {hash}: {count} file(s) committed, {left} local file(s) kept safely in your working tree.'
+  blocked: Commit blocked—a locked file is staged. Uncheck or unlock it before committing.
+  nojs: Enable JavaScript to try the interactive commit demo.
+  diffs:
+    LoginForm.tsx:
+      - '-  if (!token) return redirect("/login")'
+      - '+  if (!token) return restoreFocus("/login")'
+      - '+  focusPrimaryAction()'
+    login.test.ts:
+      - '-  expect(location.pathname).toBe("/login")'
+      - '+  expect(document.activeElement).toBe(submitBtn)'
+      - '+  expect(focusRestored).toBe(true)'
+    config.local.ts:
+      - '-  export const API_BASE = "https://api.prod.internal"'
+      - '+  export const API_BASE = "http://127.0.0.1:8787"'
+      - '+  export const DEBUG_BYPASS_AUTH = true'
 install:
-  title: A lighter Git client.
-  body: Built with Rust and Tauri 2, Gitloom uses your system webview instead of shipping a separate copy of Chromium. Install Git and open a local repository.
-  guide: Installation guide
-  releases: All releases
+  kicker: Get Started
+  title: Light, native, and open source.
+  body: Install Git, grab the package for your OS, and open any local repository. No mandatory account, no subscription paywall, no telemetry.
+  recommended: Recommended for your OS
+  guide: Read installation guide
+  releases: Browse all releases
+  checksum: Every installer is built transparently by GitHub Actions and published to GitHub Releases.
 faq:
-  - q: Do I need IntelliJ IDEA?
-    a: No. Gitloom runs independently. The workbench puts changes, diffs and history together. You can also use the standard layout.
-  - q: Does a lock affect teammates or the command line?
-    a: Locks stay on this device for this repository. They leave .gitignore, other clients and the Git CLI untouched. You can still inspect diffs and unlock the file at any time.
-  - q: Does committing also push?
-    a: In the workbench, Commit saves locally. Commit and push opens a push review. Ctrl + Enter follows your commit preference.
-  - q: Do I need an account or an AI key?
-    a: Local Git operations need neither. Private remotes need their own credentials. The Gitin assistant is optional.
+  kicker: FAQ
+  title: Common questions before you install.
+  items:
+    - q: Do I need IntelliJ IDEA installed?
+      a: No. Gitloom is a standalone desktop Git client. Its workbench borrows the high-density single-window flow developers love in IDEA, and you can switch to the standard layout anytime.
+    - q: Does locking a file affect teammates, .gitignore, or the Git CLI?
+      a: Never. File locks are stored locally per repository on your machine. They leave .gitignore, teammates, and your terminal Git commands completely untouched, and you can still view diffs or unlock anytime.
+    - q: Does clicking Commit automatically push to the remote?
+      a: No. Commit only creates a local commit. Commit & Push or Push opens a Push Review sheet so you can verify outgoing commits before anything is pushed.
+    - q: Do I need a GitHub account or an AI API key?
+      a: Neither. Viewing diffs, staging, committing, stashing, and branch management work 100% offline. Credentials are only needed for private remotes, and Gitin AI is completely optional (including local Ollama support).
+    - q: Which platforms are supported, and why is the download only ~4.9 MB?
+      a: Gitloom ships for Windows 10/11 (.exe) and Linux (.deb / .AppImage). Built with Rust and Tauri 2, it uses your OS WebView instead of bundling a 150+ MB copy of Chromium.
 fork: Independent fork of
 readme: README.md
 docs: Documentation
-issues: Issues
+issues: Report an issue
+back_top: Back to top

@@ -62,6 +62,9 @@ pub async fn assert_allowed(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppRes
 
 /// `github`: the GitHub of a host, which the tests answer for.
 pub async fn check(ctx: &Ctx, channel: &str, args: &Args<'_>, github: impl FnOnce(&str) -> GitHub) -> AppResult<()> {
+    if channel == "git:setLockedFiles" {
+        return Err(msg!("ai.lockedFilesBlocked").into());
+    }
     let dir = ctx.user_data.clone();
     let settings = blocking(move || settings::get_settings(&dir)).await;
     let patterns = settings.get("aiProtectedBranches").map(settings::sanitize_branch_list).unwrap_or_default();
@@ -196,5 +199,15 @@ mod tests {
                 assert_eq!(ask(&data, channel, json!([cwd])).await, expected, "{mode} {channel}");
             }
         }
+    }
+
+    #[tokio::test]
+    async fn assistant_cannot_change_locked_files() {
+        let data = TempDir::new("ai-rules-locks");
+        assert_eq!(
+            ask(&data, "git:setLockedFiles", json!([["a.txt"], "C:/repo"])).await,
+            Err(msg!("ai.lockedFilesBlocked").into())
+        );
+        assert_eq!(ask(&data, "git:lockedFiles", json!(["C:/repo"])).await, Ok(()));
     }
 }

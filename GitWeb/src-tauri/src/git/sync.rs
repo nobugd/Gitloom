@@ -1492,7 +1492,8 @@ async fn upstream_was_local_tip(cwd: &Path) -> AppResult<bool> {
     Ok(reflog.stdout.split('\n').any(|line| line == tip))
 }
 
-async fn integrate_upstream_if_behind(cwd: &Path, env: &HashMap<String, String>) -> AppResult<()> {
+async fn integrate_upstream_if_behind(ctx: &Ctx, cwd: &Path, env: &HashMap<String, String>) -> AppResult<()> {
+    crate::locked_files::assert_no_locked_staged(ctx, cwd, None).await?;
     let behind = run(&["rev-list", "--count", "HEAD..@{upstream}"], cwd, GitOptions::default()).await?;
     if !behind.ok() {
         return Ok(());
@@ -1583,7 +1584,7 @@ pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool
     // branch must not rebase/merge HEAD's working tree.
     if !set_upstream && !pushing_other {
         check(run(&["fetch", "origin"], cwd, GitOptions::env(env.clone())).await?, &["fetch", "origin"])?;
-        integrate_upstream_if_behind(cwd, &env).await?;
+        integrate_upstream_if_behind(ctx, cwd, &env).await?;
     }
 
     let args = if set_upstream {
@@ -1602,7 +1603,7 @@ pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool
     static REJECTED: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)non-fast-forward|fetch first|behind"));
     if !pushing_other && REJECTED.is_match(&format!("{}\n{}", result.stderr, result.stdout)) {
         check(run(&["fetch", "origin"], cwd, GitOptions::env(env.clone())).await?, &["fetch", "origin"])?;
-        integrate_upstream_if_behind(cwd, &env).await?;
+        integrate_upstream_if_behind(ctx, cwd, &env).await?;
         check(run(&args, cwd, GitOptions::env(env)).await?, &args)?;
         return Ok(());
     }
@@ -2226,7 +2227,11 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         }
         "git:fetch" => json(fetch_remote(ctx, &cwd_arg(args, 0)?).await?)?,
         "git:fetchDryRun" => json(fetch_dry_run(ctx, &cwd_arg(args, 0)?).await?)?,
-        "git:pull" => json(pull(ctx, &cwd_arg(args, 0)?).await?)?,
+        "git:pull" => {
+            let cwd = cwd_arg(args, 0)?;
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
+            json(pull(ctx, &cwd).await?)?
+        }
         "git:push" => {
             let branch: Option<String> = args.get(1)?;
             let set_upstream: Option<bool> = args.get(2)?;

@@ -1095,17 +1095,30 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
     // Most channels take the repository first; merge and revert take it second.
     let string = |index: usize| args.get::<String>(index);
     let value = match channel {
-        "git:merge" => json(merge_branch(&string(0)?, Path::new(&string(1)?)).await?)?,
-        "git:revertCommit" => json(revert_commit(&string(0)?, Path::new(&string(1)?)).await?)?,
+        "git:merge" => {
+            let cwd = Path::new(&string(1)?).to_path_buf();
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
+            json(merge_branch(&string(0)?, &cwd).await?)?
+        }
+        "git:revertCommit" => {
+            let cwd = Path::new(&string(1)?).to_path_buf();
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
+            json(revert_commit(&string(0)?, &cwd).await?)?
+        }
         "git:abortOperation" => json(abort_operation(Path::new(&string(0)?)).await?)?,
         "git:operationInProgress" => json(get_operation_in_progress(Path::new(&string(0)?)).await?)?,
         "git:continueOperation" => {
             let skip: Option<bool> = args.get(1)?;
-            json(continue_operation(Path::new(&string(0)?), skip.unwrap_or(false)).await?)?
+            let cwd = Path::new(&string(0)?).to_path_buf();
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
+            json(continue_operation(&cwd, skip.unwrap_or(false)).await?)?
         }
         "git:conflictSides" => json(get_conflict_sides(Path::new(&string(0)?), &string(1)?).await?)?,
         "git:resolveConflictWithSide" => {
-            json(resolve_conflict_with_side(Path::new(&string(0)?), &string(1)?, &args.get::<Value>(2)?).await?)?
+            let cwd = Path::new(&string(0)?).to_path_buf();
+            let path = string(1)?;
+            crate::locked_files::assert_paths_unlocked(ctx, &cwd, &[path.clone()]).await?;
+            json(resolve_conflict_with_side(&cwd, &path, &args.get::<Value>(2)?).await?)?
         }
         "git:conflictDiff3" => json(get_conflict_diff3(Path::new(&string(0)?), &string(1)?).await?)?,
 
@@ -1162,8 +1175,10 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             json(blocking(move || add_to_git_ignore(&cwd, &patterns)).await)?
         }
         "git:stopTracking" => {
+            let cwd = Path::new(&string(0)?).to_path_buf();
             let paths: Vec<String> = args.get(1)?;
-            json(stop_tracking(Path::new(&string(0)?), &paths).await?)?
+            crate::locked_files::assert_paths_unlocked(ctx, &cwd, &paths).await?;
+            json(stop_tracking(&cwd, &paths).await?)?
         }
 
         "git:scanForRepositories" => {

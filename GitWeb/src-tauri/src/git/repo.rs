@@ -1185,10 +1185,17 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             // the caller passes publish.initialCommitMessage, already rendered.
             let message: Option<String> = args.get(1)?;
             let message = message.ok_or_else(|| AppError::raw("git:initialCommit needs the initial commit message as its second argument"))?;
-            json(create_initial_commit(ctx, &cwd_arg(args, 0)?, &message).await?)?
+            let cwd = cwd_arg(args, 0)?;
+            let changed: Vec<String> = get_status(&cwd).await?.entries.into_iter().map(|entry| entry.path).collect();
+            crate::locked_files::assert_paths_unlocked(ctx, &cwd, &changed).await?;
+            json(create_initial_commit(ctx, &cwd, &message).await?)?
         }
         "git:status" => json(get_status(&cwd_arg(args, 0)?).await?)?,
-        "git:stage" => json(stage_files(&args.get::<Vec<String>>(0)?, &cwd_arg(args, 1)?).await?)?,
+        "git:stage" => {
+            let (paths, cwd) = (args.get::<Vec<String>>(0)?, cwd_arg(args, 1)?);
+            crate::locked_files::assert_paths_unlocked(ctx, &cwd, &paths).await?;
+            json(stage_files(&paths, &cwd).await?)?
+        }
         "git:unstage" => json(unstage_files(&args.get::<Vec<String>>(0)?, &cwd_arg(args, 1)?).await?)?,
         "git:discard" => {
             let (paths, cwd) = (args.get::<Vec<String>>(0)?, cwd_arg(args, 1)?);
@@ -1217,12 +1224,18 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:commit" => {
             let (summary, description, cwd) = (args.get::<String>(0)?, args.get::<String>(1)?, cwd_arg(args, 2)?);
             let expected: Option<CommitTarget> = args.get(3)?;
+            if let Some(target) = &expected {
+                crate::locked_files::assert_paths_unlocked(ctx, &cwd, &target.paths).await?;
+            }
             let credit = !summary.trim().is_empty() && co_author_project(ctx).await;
             let description = if credit { with_project_co_author(&description) } else { description };
             // Run by commit on exactly what it is about to record (an
             // approved card's private index, before its files are staged).
             let cwd_ref = &cwd;
-            let guard = |env: HashMap<String, String>| async move { assert_no_blocked_sensitive(ctx, cwd_ref, Some(&env)).await };
+            let guard = |env: HashMap<String, String>| async move {
+                crate::locked_files::assert_no_locked_staged(ctx, cwd_ref, Some(&env)).await?;
+                assert_no_blocked_sensitive(ctx, cwd_ref, Some(&env)).await
+            };
             json(commit(&summary, &description, &cwd, expected.as_ref(), guard).await?)?
         }
         "git:commitTarget" => json(read_commit_target(&cwd_arg(args, 0)?, &args.get::<Vec<String>>(1)?).await?)?,
@@ -1237,6 +1250,7 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:commitAmend" => {
             let cwd = cwd_arg(args, 0)?;
             let (summary, description): (Option<String>, Option<String>) = (args.get(1)?, args.get(2)?);
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
             assert_no_blocked_sensitive(ctx, &cwd, None).await?;
             let filled = |text: &Option<String>| text.as_deref().is_some_and(|t| !t.trim().is_empty());
             let rewrites = filled(&summary) || filled(&description);
@@ -1251,7 +1265,22 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         }
         "git:workingTreeStats" => json(get_working_tree_stats(&cwd_arg(args, 0)?).await?)?,
         "git:resolveCaseCollision" => {
-            json(resolve_case_collision(&cwd_arg(args, 0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?)?
+            let cwd = cwd_arg(args, 0)?;
+            let keep: String = args.get(1)?;
+            let source: String = args.get(2)?;
+            let status = get_status(&cwd).await?;
+            let mut touched = vec![keep.clone(), source.clone()];
+            if let Some(collision) = status
+                .case_collisions
+                .as_deref()
+                .and_then(|list| {
+                    list.iter().find(|collision| collision.versions.iter().any(|version| version.path.eq_ignore_ascii_case(&keep)))
+                })
+            {
+                touched.extend(collision.versions.iter().map(|version| version.path.clone()));
+            }
+            crate::locked_files::assert_paths_unlocked(ctx, &cwd, &touched).await?;
+            json(resolve_case_collision(&cwd, &keep, &source).await?)?
         }
         "git:isCommitPublished" => {
             let reference = args.get::<Option<String>>(1)?.unwrap_or_else(|| "HEAD".to_string());

@@ -1889,7 +1889,9 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:repoChurn" => json(get_repo_churn(&cwd_arg(args, 0)?, args.get::<Option<f64>>(1)?, number(2, 3000)?).await?),
         "git:runLocalRebase" => {
             let steps: Vec<RebaseStep> = args.get(1)?;
-            json(run_local_rebase(&cwd_arg(args, 0)?, &steps, optional(2)?.as_deref()).await?)
+            let cwd = cwd_arg(args, 0)?;
+            crate::locked_files::assert_no_locked_staged(ctx, &cwd, None).await?;
+            json(run_local_rebase(&cwd, &steps, optional(2)?.as_deref()).await?)
         }
         _ => return Ok(None),
     }?;

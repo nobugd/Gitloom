@@ -169,7 +169,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                   {currentRepoPath && lockedFiles.length > 0 && (
                     <Command.Item
                       value={`${t.unlockAllLocked(lockedFiles.length)} unlock locked files`}
-                      onSelect={() => run(() => unlockFiles(lockedFiles))}
+                      onSelect={() => run(() => { void unlockFiles(lockedFiles) })}
                       className="cmdk-item"
                     >
                       <LockOpen size={14} className="shrink-0 text-warning-amber" aria-hidden />

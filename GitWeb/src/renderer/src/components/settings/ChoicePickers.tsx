@@ -171,38 +171,45 @@ export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChang
             </span>
           </button>
         ))}
-        <div className="col-span-full grid grid-cols-[repeat(auto-fit,minmax(84px,1fr))] gap-2">
+        <div className="col-span-full grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2.5">
           {GITIN_LOOKS.filter(bloubShape).map((option) => (
             <button
               key={option}
               type="button"
               role="radio"
               aria-checked={value === option}
+              aria-label={t[option]}
               onClick={() => onChange(option)}
-              className="choice-tile relative items-center gap-1"
+              className="choice-tile bloub-look-tile"
             >
-              <GitinFace size={36} look={option} />
-              <span className="text-caption text-primary-text">{t[option]}</span>
-              {value === option && <Check className="absolute top-1 right-1 text-command-blue" size={14} aria-hidden />}
+              <span className="bloub-look-stage" aria-hidden>
+                <GitinFace size={36} look={option} />
+              </span>
+              <span className="flex w-full items-center justify-between gap-1.5 px-0.5 pt-1.5">
+                <span className="truncate text-caption font-medium text-primary-text">{t[option]}</span>
+                <TileCheck />
+              </span>
             </button>
           ))}
         </div>
       </div>
       {bloubShape(value) && (
-        <div role="radiogroup" aria-label={t.material} className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-body font-medium">{t.material}</span>
-          {GITIN_MATERIALS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={option === material}
-              className="choice-tile items-center text-body"
-              onClick={() => void updateSettings({ gitinMaterial: option })}
-            >
-              {t[option]}
-            </button>
-          ))}
+        <div role="radiogroup" aria-label={t.material} className="bloub-material-row">
+          <span className="text-caption font-medium text-secondary-text">{t.material}</span>
+          <div className="bloub-material-track">
+            {GITIN_MATERIALS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={option === material}
+                className="bloub-material-option"
+                onClick={() => void updateSettings({ gitinMaterial: option })}
+              >
+                {t[option]}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

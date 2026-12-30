@@ -2387,12 +2387,79 @@
     mask: radial-gradient(closest-side, #000 calc(100% - var(--feather, 1px)), transparent 100%);
     pointer-events: none;
   }
-  /* 保留 Gitin 的动作和状态提示，隐藏会遮住不规则轮廓的圆形底板。 */
+  /* 保留 Gitin 的动作和状态提示；隐藏会遮住不规则轮廓的圆形底板，改用柔和的轮廓光晕与投影。 */
   .gitin[data-bloub] {
+    --bloub-glow: var(--gitin-color, var(--bloub-body, var(--tone)));
     box-shadow: none;
   }
+  .gitin[data-bloub]:is([data-mood='idea'], [data-mood='pending'], [data-mood='error']) {
+    --bloub-glow: var(--tone);
+  }
   .gitin[data-bloub]::before {
-    content: none;
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 46%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 18%), transparent) 48%,
+      transparent 74%
+    );
+    box-shadow: none;
+    mask: none;
+    pointer-events: none;
+    transition: opacity 400ms ease-out;
+  }
+  .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 7px 12px rgb(0 0 0 / 0.42))
+      drop-shadow(0 0 12px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 44%), transparent));
+    transition: filter 400ms ease-out;
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .gitin[data-bloub]::before,
+  .is-light .gitin[data-bloub]::before {
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 24%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 8%), transparent) 46%,
+      transparent 72%
+    );
+  }
+  :is([data-theme='light'], [data-theme='light-hc']) .gitin[data-bloub] .bloub-layer,
+  .is-light .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 6px 11px rgb(15 23 42 / 0.24))
+      drop-shadow(0 0 10px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 24%), transparent));
+  }
+  .is-dark .gitin[data-bloub]::before {
+    background: radial-gradient(
+      circle at 50% 54%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 46%), transparent) 0%,
+      color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 18%), transparent) 48%,
+      transparent 74%
+    );
+  }
+  .is-dark .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 7px 12px rgb(0 0 0 / 0.42))
+      drop-shadow(0 0 12px color-mix(in oklab, var(--bloub-glow) calc(var(--glow) * 44%), transparent));
+  }
+  /* Bloub 造型已由引擎原生播放这些动作，避免与外层 CSS 抖动叠加。 */
+  .gitin[data-bloub]:is(
+      [data-quirk='wink'],
+      [data-quirk='curious'],
+      [data-quirk='scan'],
+      [data-quirk='hop'],
+      [data-quirk='stretch'],
+      [data-quirk='surprise'],
+      [data-quirk='nod'],
+      [data-quirk='pleased'],
+      [data-quirk='giggle'],
+      [data-quirk='pout'],
+      [data-quirk='sorry']
+    ) {
+    animation: none;
   }
   /* Pearl and white: a white gel body, lit from above by a wide reflection, with
      Gitin's colour glowing up from inside and a darker rim to round it off. */
@@ -4901,6 +4968,79 @@
     display: grid;
     place-items: center;
     height: 78px;
+  }
+  .bloub-look-tile {
+    padding: 8px 8px 9px;
+    gap: 4px;
+  }
+  .bloub-look-stage {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 54px;
+    border-radius: calc(var(--radius-md) - 3px);
+    background: color-mix(in oklab, var(--color-primary-text) 3.5%, var(--color-coal-raised));
+    border: 1px solid color-mix(in oklab, var(--color-default-border) 70%, transparent);
+  }
+  .bloub-look-tile .gitin[data-bloub]::before {
+    inset: -8px;
+    opacity: 0.7;
+  }
+  .bloub-look-tile .gitin[data-bloub] .bloub-layer {
+    filter:
+      drop-shadow(0 3px 6px rgb(0 0 0 / 0.24))
+      drop-shadow(0 0 8px color-mix(in oklab, var(--bloub-glow) 28%, transparent));
+  }
+  .bloub-look-tile .choice-check {
+    width: 16px;
+    height: 16px;
+  }
+  .bloub-material-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-default-border);
+    background: var(--color-obsidian-panel);
+  }
+  .bloub-material-track {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: calc(var(--radius-md) - 2px);
+    background: var(--color-coal-raised);
+    border: 1px solid color-mix(in oklab, var(--color-default-border) 75%, transparent);
+  }
+  .bloub-material-option {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: calc(var(--radius-sm) + 1px);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-secondary-text);
+    transition:
+      background-color 150ms var(--ease-out-expo),
+      color 150ms var(--ease-out-expo),
+      box-shadow 150ms var(--ease-out-expo);
+  }
+  .bloub-material-option:hover {
+    color: var(--color-primary-text);
+  }
+  .bloub-material-option[aria-checked='true'] {
+    color: var(--color-primary-text);
+    background: var(--color-obsidian-panel);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.14),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-primary-text) 10%, transparent);
+  }
+  .bloub-material-option:focus-visible {
+    outline: 2px solid var(--color-command-blue);
+    outline-offset: 1px;
   }
   .gitin-swatch {
     position: relative;

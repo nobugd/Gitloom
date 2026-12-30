@@ -34,7 +34,7 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
   const virtual = lines.length > 400
   const list = useVirtualizer({
     count: lines.length, enabled: virtual, getScrollElement: () => scroll.current,
-    estimateSize: () => 20, overscan: 8
+    estimateSize: () => 22, overscan: 8
   })
   useLayoutEffect(() => { list.measure() }, [list, wrap, content])
 
@@ -82,8 +82,8 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
     return (
       <div key={i} data-index={i} ref={virtual ? list.measureElement : undefined}
         style={top === undefined ? undefined : { position: 'absolute', top, minWidth: '100%' }}
-        className={`flex min-h-[20.15px] hover:bg-hover-overlay/50 ${wrap ? 'w-full' : 'w-max'}`}>
-        <span aria-hidden className="mr-3 shrink-0 select-none border-r border-default-border/60 bg-obsidian-panel/40 pr-2.5 text-right tabular-nums text-diff-gutter-ink"
+        className={`flex min-h-[22px] hover:bg-hover-overlay/50 ${wrap ? 'w-full' : 'w-max'}`}>
+        <span aria-hidden className="mr-3.5 shrink-0 select-none border-r border-default-border/60 bg-obsidian-panel/40 pr-2.5 text-right tabular-nums text-diff-gutter-ink"
           style={{ width: `${Math.max(4, String(lines.length).length + 2)}ch` }}>{i + 1}</span>
         <span className={wrap ? 'min-w-0 pr-4 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'pr-4 whitespace-pre'}>
           {active?.row === i ? <>
@@ -128,7 +128,7 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
         activeIndex={index} matchCount={matches.length} onClose={() => setOpen(false)}
         onPrev={() => setIndex((index + matches.length - 1) % (matches.length || 1))}
         onNext={() => setIndex((index + 1) % (matches.length || 1))} />
-      <div ref={scroll} className="hljs min-h-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.55] text-primary-text">
+      <div ref={scroll} className="hljs min-h-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
         {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
           {list.getVirtualItems().map((item) => row(item.index, item.start))}
         </div> : lines.map((_, i) => row(i))}

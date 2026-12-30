@@ -2046,9 +2046,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                   ? t.generatingWithAgent
                   : canConcludeMerge
                     ? t.summaryOptionalMerge
-                    : t.summaryRequired
+                    : t.summaryPlaceholder
               }
               aria-label={t.commitSummary}
+              aria-required={!canConcludeMerge}
               value={summary}
               onChange={(e) => setSummary(e.target.value.replace(/\r?\n/g, ' '))}
               onKeyDown={(e) => {
@@ -2059,6 +2060,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               rows={1}
               className="commit-summary max-h-24 w-full shrink-0 resize-none border-0 border-b border-default-border bg-transparent py-2.5 pr-14 pl-3 text-body font-medium leading-[1.45] text-primary-text outline-none [field-sizing:content] placeholder:text-tertiary-text disabled:opacity-60"
             />
+            {!canConcludeMerge && summary.length === 0 && (
+              <span aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2.5 text-caption leading-none text-danger-red">
+                *
+              </span>
+            )}
             {summary.length > 0 && (
               <span
                 className={`pointer-events-none absolute top-3 right-3 text-caption tabular-nums ${summary.length > SUMMARY_SOFT_LIMIT ? 'text-attention-orange' : 'text-tertiary-text'}`}

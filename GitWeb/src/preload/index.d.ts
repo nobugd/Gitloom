@@ -34,6 +34,7 @@ import type {
   ConflictSide,
   ConflictSides,
   RecentReposData,
+  RepoGroupPatch,
   RepoStatus,
   RepoUpdateResult,
   RepoUpdateStatus,
@@ -406,7 +407,9 @@ export interface Api {
     addMany: (paths: string[]) => Promise<RecentReposData>
     remove: (path: string) => Promise<RecentReposData>
 
-    createGroup: (name: string) => Promise<RecentReposData>
+    createGroup: (name: string, color?: string | null) => Promise<RecentReposData>
+    updateGroup: (id: string, patch: RepoGroupPatch) => Promise<RecentReposData>
+    setGroupRepos: (id: string, paths: string[]) => Promise<RecentReposData>
     renameGroup: (id: string, name: string) => Promise<RecentReposData>
     deleteGroup: (id: string) => Promise<RecentReposData>
     setRepoGroup: (path: string, groupId: string | null) => Promise<RecentReposData>

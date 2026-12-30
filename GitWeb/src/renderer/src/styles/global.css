@@ -97,8 +97,13 @@
    JetBrains Mono is used only there, never for UI chrome or labels. */
 @theme {
   --font-sans: calibre, 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  --color-code-ink: #c6cbd4;
+  --wb-frame-bg: #1b1c20;
+  --wb-island-bg: #111113;
+  --wb-island-border: #2a2b31;
+  --wb-surface-elevated: #18181c;
   --color-midnight-base: #111113;
   --color-obsidian-panel: #18181b;
   --color-coal-raised: #222226;
@@ -198,12 +203,88 @@
    follow-up engineering work; this file only defines what each mode looks
    like once selected. */
 
+:root:not([data-theme])[data-dark-surface='graphite'] {
+  --wb-frame-bg: #2b2d30;
+  --wb-island-bg: #1e1f22;
+  --wb-island-border: #393b40;
+  --wb-surface-elevated: #26282c;
+  --color-midnight-base: #1e1f22;
+  --color-obsidian-panel: #2b2d30;
+  --color-coal-raised: #35373c;
+  --color-hover-overlay: #ffffff10;
+  --color-active-overlay: #ffffff1a;
+  --color-default-border: #393b40;
+  --color-field-border: #4e5157;
+  --color-primary-text: #dfe1e5;
+  --color-secondary-text: #a1a5ae;
+  --color-tertiary-text: #7a7e85;
+  --color-code-ink: #bcbec4;
+  --color-diff-gutter-ink: #6f737a;
+  --color-diff-meta-ink: #8c9099;
+  --color-scrollbar-thumb: #ffffff28;
+  --color-scrollbar-thumb-hover: #ffffff4a;
+  --color-danger-red-soft: #3a2325;
+  --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+[data-preview-surface='graphite'] {
+  --m-bg: #1e1f22;
+  --m-panel: #2b2d30;
+  --m-raised: #35373c;
+}
+
+:root:not([data-theme])[data-dark-surface='slate'] {
+  --wb-frame-bg: #232836;
+  --wb-island-bg: #181c24;
+  --wb-island-border: #343b4c;
+  --wb-surface-elevated: #1e232e;
+  --color-midnight-base: #181c24;
+  --color-obsidian-panel: #222733;
+  --color-coal-raised: #2d3342;
+  --color-hover-overlay: #ffffff10;
+  --color-active-overlay: #ffffff1a;
+  --color-default-border: #343b4c;
+  --color-field-border: #485168;
+  --color-primary-text: #e2e6ef;
+  --color-secondary-text: #9fa7ba;
+  --color-tertiary-text: #798299;
+  --color-code-ink: #c2c8d6;
+  --color-diff-gutter-ink: #6c7486;
+  --color-diff-meta-ink: #8a93a6;
+  --color-scrollbar-thumb: #ffffff28;
+  --color-scrollbar-thumb-hover: #ffffff4a;
+  --color-danger-red-soft: #382026;
+}
+
+[data-preview-surface='slate'] {
+  --m-bg: #181c24;
+  --m-panel: #222733;
+  --m-raised: #2d3342;
+}
+
+[data-preview-surface='obsidian'] {
+  --m-bg: #111113;
+  --m-panel: #18181b;
+  --m-raised: #222226;
+}
+
+/* 原始灰阶适合装饰，正文与行号需要在浮层、悬停和增删行上保持 AA 对比度。 */
+:root:not([data-theme])[data-dark-surface] body {
+  --color-tertiary-text: color-mix(in srgb, var(--color-secondary-text) 90%, var(--color-diff-meta-ink));
+  --color-diff-gutter-ink: var(--color-secondary-text);
+}
+
 /* Light — same semantic roles, recomposed for a light canvas rather than
    inverted: neutrals get a warm near-white base (not sterile white) and
    every semantic hue is deepened enough to carry as text at AA on that
    base; the primary button flips to a dark "ink" surface so it still
    reads as the strongest tonal object in the room. */
-[data-theme='light'] {
+:root[data-theme='light'] {
+  --wb-frame-bg: #eae8e1;
+  --wb-island-bg: #ffffff;
+  --wb-island-border: #1817151a;
+  --wb-surface-elevated: #f5f4f0;
+  --color-code-ink: #1f2328;
   --color-midnight-base: #f5f4f0;
   --color-obsidian-panel: #ffffff;
   --color-coal-raised: #eceae4;
@@ -253,7 +334,12 @@
    a subtle tonal step or a low-alpha overlay now leans on an always-visible
    border or a brightened, more saturated hue instead, because that subtlety
    is exactly what a high-contrast user can't rely on. */
-[data-theme='dark-hc'] {
+:root[data-theme='dark-hc'] {
+  --wb-frame-bg: #000000;
+  --wb-island-bg: #000000;
+  --wb-island-border: #ffffff66;
+  --wb-surface-elevated: #0d0d0d;
+  --color-code-ink: #ffffff;
   --color-midnight-base: #000000;
   --color-obsidian-panel: #000000;
   --color-coal-raised: #0d0d0d;
@@ -300,7 +386,12 @@
 /* Light, high contrast — pure white canvas, same always-visible-border
    principle, semantic hues driven dark enough to clear 6.5:1+ rather than
    the ~4.5–6:1 the plain light theme targets. */
-[data-theme='light-hc'] {
+:root[data-theme='light-hc'] {
+  --wb-frame-bg: #f2f2f2;
+  --wb-island-bg: #ffffff;
+  --wb-island-border: #00000066;
+  --wb-surface-elevated: #f2f2f2;
+  --color-code-ink: #000000;
   --color-midnight-base: #ffffff;
   --color-obsidian-panel: #ffffff;
   --color-coal-raised: #f2f2f2;
@@ -5251,9 +5342,6 @@
 
   /* Miniatures carry their own palette so each shows its theme whatever the app's. */
   .theme-mock {
-    --m-bg: #0a0a0b;
-    --m-panel: #151518;
-    --m-raised: #232327;
     --m-line: #ffffff14;
     --m-text: #868f97;
     --m-blue: #479ffa;
@@ -6121,11 +6209,7 @@
   }
 
   .nl-sidebar {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, #1c222a 86%, var(--color-obsidian-panel)) 0%,
-      color-mix(in srgb, #14181e 94%, var(--color-midnight-base)) 100%
-    );
+    background: linear-gradient(180deg, var(--color-obsidian-panel), var(--color-midnight-base));
     border-color: var(--color-default-border);
   }
   :is([data-theme='light'], [data-theme='light-hc']) .nl-sidebar {
@@ -6606,33 +6690,52 @@
     }
   }
 }
-/* Workbench chrome is scoped so standard views retain their original sizing. */
-.nl-shell:has(> .wb-top) {
-  background: color-mix(in srgb, var(--color-primary-text) 6%, var(--color-obsidian-panel));
+/* Workbench Islands layout: one unified outer frame (--wb-frame-bg) holding
+   independent rounded islands (--wb-island-bg) separated by a uniform narrow gap. */
+.nl-shell:has(.wb-top) {
+  --wb-gap: 4px;
+  background: var(--wb-frame-bg);
 }
-:root:not([data-theme]) .nl-shell:has(> .wb-top) {
-  background: #26272b;
-  --color-obsidian-panel: #1a1b1e;
-  --color-midnight-base: #1f2024;
-  --color-primary-text: #dfe1e5;
-  --color-secondary-text: #b2b5bb;
-  --color-active-overlay: #393b40;
-  --color-selection: #30466f;
+.nl-shell:has(.wb-top) .ws-tab-bar {
+  background: transparent;
+  border-bottom-color: transparent;
 }
-.wb-switchers button, .wb-log-filter .field { border-radius: 5px; }
-.wb-switchers > span { height: 16px; align-self: center; }
+.nl-shell:has(.wb-top) .ws-tab-item[aria-current='page'] {
+  background: var(--wb-island-bg);
+  border-color: var(--wb-island-border);
+}
+.wb-top {
+  background: transparent;
+}
+.wb-rail {
+  background: transparent;
+}
+.wb-switchers button, .wb-log-filter .field { border-radius: 6px; }
+.wb-switchers > span { height: 15px; align-self: center; }
 .wb-rail button { box-shadow: none; }
-.wb-stage { padding-right: 5px; }
+.wb-stage { padding: 0 var(--wb-gap) var(--wb-gap) 0; }
 .wb-changes-pane, .wb-preview-pane, .wb-dock {
-  border-radius: 9px;
-  background: var(--color-obsidian-panel);
+  border-radius: 8px;
+  border: 1px solid var(--wb-island-border);
+  background: var(--wb-island-bg);
 }
-.wb-preview-pane { background: var(--color-midnight-base); }
-.wb-pane-header { background: var(--color-obsidian-panel); }
-.wb-column-grip { width: 5px; border: 0; }
+.wb-pane-header {
+  background: transparent;
+  border-bottom-color: color-mix(in srgb, var(--wb-island-border) 75%, transparent);
+}
+.wb-preview-pane .diff-file-head {
+  background: transparent;
+  border-bottom-color: color-mix(in srgb, var(--wb-island-border) 75%, transparent);
+}
+.wb-changes-pane .wb-commit-panel,
+.wb-dock .wb-details,
+.wb-dock .wb-details > div {
+  background: transparent;
+}
+.wb-column-grip { width: var(--wb-gap); border: 0; }
 .wb-stage > [role='separator'], .wb-column-grip { position: relative; z-index: 2; }
 .wb-stage > [role='separator']::after, .wb-column-grip::after {
-  content: ''; position: absolute; inset: -2px;
+  content: ''; position: absolute; inset: -3px;
 }
 .wb-row-grip, .wb-detail-grip {
   position: relative;
@@ -6743,8 +6846,8 @@
 .wb-commit-info { min-height: 20px; padding-inline: 2px; font-size: 11.5px; color: var(--color-tertiary-text); }
 .wb-commit-panel > .field {
   position: relative; flex: 1 1 0; min-height: 98px; overflow: hidden; border-radius: 8px;
-  border: 1px solid var(--color-default-border);
-  background: color-mix(in srgb, var(--color-midnight-base) 86%, var(--color-obsidian-panel));
+  border: 1px solid var(--wb-island-border);
+  background: var(--wb-surface-elevated);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-primary-text) 3%, transparent);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -6943,8 +7046,9 @@
 .wb-details .list-row { height: 24px; padding-block: 0; }
 .wb-details > div:last-child { padding: 12px 14px; }
 .wb-filter-options { gap: 1px; }
-.wb-dock .wb-log-filter .field {
-  border-color: var(--color-field-border); background: var(--color-obsidian-panel); box-shadow: none;
+.wb-dock .wb-log-filter .field,
+.wb-dock .wb-branches .field {
+  border-color: var(--wb-island-border); background: var(--wb-surface-elevated); box-shadow: none;
 }
 .wb-dock .wb-log-filter .btn-ghost { border: 0; box-shadow: none; }
 .wb-dock .wb-log-filter [role='radiogroup'] { background: transparent; padding: 2px; gap: 0; }
@@ -7363,11 +7467,11 @@
 
 /* 复用应用的主题色，暗色/浅色和高对比度主题保持一致层次。 */
 [data-diff-viewer] [data-theme] .diff-style-root {
-  color: var(--color-primary-text);
+  color: var(--color-code-ink);
   font-family: var(--font-mono);
   --diff-border--: var(--color-default-border);
   --diff-plain-content--: var(--color-midnight-base);
-  --diff-plain-lineNumber--: var(--color-obsidian-panel);
+  --diff-plain-lineNumber--: var(--color-midnight-base);
   --diff-plain-lineNumber-color--: var(--color-diff-gutter-ink);
   --diff-expand-content--: var(--color-midnight-base);
   --diff-expand-lineNumber--: var(--color-obsidian-panel);
@@ -7376,23 +7480,37 @@
   --diff-hunk-lineNumber--: var(--color-command-blue-soft);
   --diff-hunk-content-color--: var(--color-diff-hunk-ink);
   --diff-empty-content--: color-mix(in srgb, var(--color-coal-raised) 55%, var(--color-midnight-base));
-  --diff-add-content--: color-mix(in srgb, var(--color-success-green) 13%, var(--color-midnight-base));
-  --diff-add-lineNumber--: color-mix(in srgb, var(--color-success-green) 19%, var(--color-obsidian-panel));
-  --diff-del-content--: color-mix(in srgb, var(--color-danger-red) 14%, var(--color-midnight-base));
-  --diff-del-lineNumber--: color-mix(in srgb, var(--color-danger-red) 20%, var(--color-obsidian-panel));
-  --diff-add-content-highlight--: color-mix(in srgb, var(--color-success-green) 32%, transparent);
-  --diff-del-content-highlight--: color-mix(in srgb, var(--color-danger-red) 34%, transparent);
+  --diff-add-content--: color-mix(in srgb, var(--color-success-green) 6%, var(--color-midnight-base));
+  --diff-del-content--: color-mix(in srgb, var(--color-danger-red) 7%, var(--color-midnight-base));
+  --diff-add-lineNumber--: var(--diff-add-content--);
+  --diff-del-lineNumber--: var(--diff-del-content--);
+  --diff-add-content-highlight--: color-mix(in srgb, var(--color-success-green) 11%, var(--color-midnight-base));
+  --diff-del-content-highlight--: color-mix(in srgb, var(--color-danger-red) 14%, var(--color-midnight-base));
 }
 
-[data-diff-viewer] .diff-style-root .diff-tailwindcss-wrapper {
+/* 表格外层带有内联字体，直接在表体统一字体和行高，兼容并排与统一视图。 */
+[data-diff-viewer] .diff-style-root .diff-tailwindcss-wrapper,
+[data-diff-viewer] .diff-style-root .diff-table-body {
   font-family: var(--font-mono);
-  line-height: 1.55;
+  line-height: 1.68;
 }
 
-[data-diff-viewer] .diff-style-root .diff-line-old-num,
-[data-diff-viewer] .diff-style-root .diff-line-new-num {
+[data-diff-viewer] .diff-style-root :is(.diff-line-old-num, .diff-line-new-num, .diff-line-num) {
+  vertical-align: top;
+  border-right: 1px solid var(--color-default-border);
   font-variant-numeric: tabular-nums;
   user-select: none;
+}
+
+[data-diff-viewer] .diff-style-root .diff-line-content {
+  vertical-align: top;
+  padding-left: 6px;
+  color: var(--color-code-ink);
+}
+
+[data-diff-viewer] .diff-style-root :is(.diff-line-syntax-raw, .diff-line-content-raw, .diff-line-syntax-raw .hljs) {
+  color: var(--color-code-ink);
+  background: transparent;
 }
 
 [data-diff-viewer] .diff-style-root .diff-line-add-char,
@@ -7420,14 +7538,14 @@
 
 :root[data-theme='light'] {
   --syntax-keyword: #0033b3;
-  --syntax-string: #067d17;
+  --syntax-string: #056513;
   --syntax-number: #1750eb;
   --syntax-function: #00627a;
   --syntax-type: #7a3e9d;
   --syntax-attr: #871094;
-  --syntax-meta: #9e880d;
+  --syntax-meta: #705b08;
   --syntax-tag: #0033b3;
-  --syntax-comment: #707880;
+  --syntax-comment: #585f65;
 }
 
 :root[data-theme='dark-hc'] {
@@ -7454,33 +7572,47 @@
   --syntax-comment: #40464d;
 }
 
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-operator, .hljs-template-tag) {
-  color: var(--syntax-keyword);
+/* 只提升低对比度的注释和属性，保留其他语法色及高对比度主题。 */
+:root:not([data-theme]) :is(.hljs, [data-diff-viewer]) {
+  --syntax-comment: #949aa3;
+  --syntax-attr: #ae90c1;
 }
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-variable) {
-  color: var(--syntax-string);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-number, .hljs-literal) {
-  color: var(--syntax-number);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-title, .hljs-title\.function_, .hljs-section, .hljs-selector-id) {
-  color: var(--syntax-function);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-type, .hljs-title\.class_, .hljs-built_in, .hljs-class, .hljs-selector-class) {
-  color: var(--syntax-type);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-symbol, .hljs-bullet, .hljs-variable\.language_) {
-  color: var(--syntax-attr);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-meta, .hljs-meta-keyword, .hljs-params) {
-  color: var(--syntax-meta);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-tag, .hljs-name) {
-  color: var(--syntax-tag);
-}
-:is(.hljs, [data-diff-viewer] .diff-style-root) :is(.hljs-comment, .hljs-quote) {
-  color: var(--syntax-comment);
-  font-style: italic;
+
+/* 当前版本的 wrapper 在表体外层。两种嵌套顺序都要优先于库的 GitHub 配色。 */
+:is(.hljs,
+    [data-diff-viewer] .diff-tailwindcss-wrapper[data-theme] .diff-style-root .diff-line-syntax-raw,
+    [data-diff-viewer] .diff-style-root .diff-tailwindcss-wrapper[data-theme] .diff-line-syntax-raw) {
+  & :is(.hljs-variable, .hljs-subst, .hljs-punctuation) {
+    color: var(--color-code-ink);
+  }
+  & :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-operator, .hljs-template-tag) {
+    color: var(--syntax-keyword);
+  }
+  & :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-variable) {
+    color: var(--syntax-string);
+  }
+  & :is(.hljs-number, .hljs-literal) {
+    color: var(--syntax-number);
+  }
+  & :is(.hljs-title, .hljs-section, .hljs-selector-id) {
+    color: var(--syntax-function);
+  }
+  & :is(.hljs-type, .hljs-title.class_, .hljs-built_in, .hljs-class, .hljs-selector-class) {
+    color: var(--syntax-type);
+  }
+  & :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-symbol, .hljs-bullet) {
+    color: var(--syntax-attr);
+  }
+  & :is(.hljs-meta, .hljs-meta-keyword, .hljs-params) {
+    color: var(--syntax-meta);
+  }
+  & :is(.hljs-tag, .hljs-name) {
+    color: var(--syntax-tag);
+  }
+  & :is(.hljs-comment, .hljs-quote) {
+    color: var(--syntax-comment);
+    font-style: italic;
+  }
 }
 
 .preview-markdown h1 {

@@ -16,6 +16,7 @@ export default function ThemeToggleButton({
 }): JSX.Element {
   const maskId = useId()
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
+  const darkSurface = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
   const title = useT().topBar.toggleThemeTitle
   const isDark = resolveTheme(colorScheme).startsWith('dark')
@@ -26,7 +27,7 @@ export default function ThemeToggleButton({
       data-theme-trigger="true"
       onClick={(e) => {
         const next = isDark ? 'light' : 'dark'
-        switchThemeWithTransition(next, e.currentTarget, () => void updateSettings({ colorScheme: next }))
+        switchThemeWithTransition(next, e.currentTarget, () => void updateSettings({ colorScheme: next }), darkSurface)
       }}
       title={title}
       aria-label={title}

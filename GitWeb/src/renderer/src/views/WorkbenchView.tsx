@@ -25,7 +25,7 @@ import { BranchCard } from '../components/TopBar'
 
 // Keep the file list and commit editor usable even with the Git dock expanded.
 const MIN_UPPER_HEIGHT = 360
-const DOCK_GAP = 5
+const DOCK_GAP = 4
 
 function fileBase(path: string): string {
   const idx = path.lastIndexOf('/')
@@ -449,7 +449,7 @@ function WorkbenchView(): JSX.Element {
 
       {/* Bottom Dock: Git Log Header + 3 Columns (Branches Tree | Commit Graph | Commit Details) */}
       <section
-        className={`wb-dock flex shrink-0 flex-col overflow-hidden bg-obsidian-panel ${panes.bottomCollapsed ? 'mt-[5px]' : ''}`}
+        className={`wb-dock flex shrink-0 flex-col overflow-hidden ${panes.bottomCollapsed ? 'mt-[4px]' : ''}`}
         style={panes.bottomCollapsed ? undefined : { height: effectiveBottomHeight }}
         aria-label="Git"
       >

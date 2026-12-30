@@ -18,6 +18,8 @@ use crate::ipc::{blocking, json, Args};
 const FILE_NAME: &str = "settings.json";
 const AI_FILE_NAME: &str = "ai-settings.json";
 
+pub const DARK_SURFACES: [&str; 3] = ["graphite", "obsidian", "slate"];
+
 // 保留旧版造型的存储值。Bloub 直接使用官方标识，切换语言不影响已保存的选择。
 pub const GITIN_LOOKS: [&str; 17] = [
     "glass", "pearl", "white", "circle", "triangle", "diamond", "squircle", "capsule", "hexagon",
@@ -57,6 +59,7 @@ pub fn default_app_settings() -> Value {
         "sensitiveCheck": true,
         "sensitiveCheckMode": "block",
         "colorScheme": "system",
+        "darkSurface": "graphite",
         "language": "system",
         "cloneBaseFolders": [],
         "lastCloneBaseFolder": null,
@@ -158,6 +161,7 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
         out.insert(key.clone(), value.clone());
     }
     out.insert("colorScheme".into(), pick_one_of("colorScheme", &["dark", "light", "system"]));
+    out.insert("darkSurface".into(), pick_one_of("darkSurface", &DARK_SURFACES));
     let language = stored.get("language").map(language_preference).unwrap_or("system");
     out.insert("language".into(), json!(language));
     normalize_commit_preferences(&mut out);
@@ -599,6 +603,18 @@ mod tests {
     fn a_missing_file_reads_as_the_defaults() {
         let dir = TempDir::new("settings-defaults");
         assert_eq!(Value::Object(get_settings(&dir.0)), default_app_settings());
+    }
+
+    #[test]
+    fn dark_surface_round_trips_and_defaults_to_graphite() {
+        let dir = TempDir::new("dark-surface");
+        assert_eq!(default_app_settings()["darkSurface"], "graphite");
+        assert_eq!(normalize_settings(json!({}))["darkSurface"], "graphite");
+        for surface in ["obsidian", "slate", "graphite"] {
+            set_app_settings(&dir.0, object(json!({"darkSurface": surface}))).unwrap();
+            assert_eq!(get_settings(&dir.0)["darkSurface"], surface);
+        }
+        assert_eq!(normalize_settings(json!({"darkSurface": "invalid"}))["darkSurface"], "graphite");
     }
 
     #[test]

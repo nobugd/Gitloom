@@ -1,3 +1,5 @@
+import WorkspaceDot from './WorkspaceDot'
+import { workspaceSections, pickWorkspaceTargetRepo } from '../lib/workspaces'
 import { useRef } from 'react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { activatePushOrSync } from '../store/projectHostingStore'
@@ -31,6 +33,8 @@ import { useRepoStore, type ViewName } from '../store/repoStore'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { openSettings, type SettingsTab } from '../lib/openAiSettings'
+import { DARK_SURFACES } from '../../../shared/settings'
+import { selectDarkSurface } from './DarkSurfaceButton'
 import { resolveTheme, switchThemeWithTransition } from '../lib/theme'
 import { useT } from '../lib/i18n'
 
@@ -49,6 +53,8 @@ const SETTINGS_ITEMS: { id: SettingsTab; icon: typeof SlidersHorizontal }[] = [
 
 export default function CommandPalette({ open, close }: { open: boolean; close: () => void }): JSX.Element | null {
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
+  const groups = useRepoStore((s) => s.repoGroups)
+  const openWorkspace = useRepoStore((s) => s.openWorkspace)
   const recentRepos = useRepoStore((s) => s.recentRepos)
   const branches = useRepoStore((s) => s.branches)
   const status = useRepoStore((s) => s.status)
@@ -68,11 +74,14 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
   const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
+  const darkSurface = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   const isDark = resolveTheme(colorScheme).startsWith('dark')
 
   const all = useT()
   const t = all.topBar.commandPalette
   const topBar = all.topBar
+  const appearance = all.settings.appearance
+  const surfaceKeywords = { graphite: '灰黑', obsidian: '深邃黑', slate: '石板灰' }
   const settingsTabs = all.settings.tabs
 
   function run(action: () => void): void {
@@ -185,7 +194,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                       run(() => {
                         const next = isDark ? 'light' : 'dark'
                         const trigger = document.querySelector<HTMLElement>('[data-theme-trigger]')
-                        switchThemeWithTransition(next, trigger, () => void updateSettings({ colorScheme: next }))
+                        switchThemeWithTransition(next, trigger, () => void updateSettings({ colorScheme: next }), darkSurface)
                       })
                     }
                     className="cmdk-item"
@@ -197,6 +206,14 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                     )}
                     <span className="truncate">{t.toggleTheme}</span>
                   </Command.Item>
+                  {DARK_SURFACES.map((surface) => (
+                    <Command.Item key={surface} className="cmdk-item"
+                      value={`${appearance.darkSurface} ${appearance.surfaces[surface]} ${surface} dark background surface ${surfaceKeywords[surface]}`}
+                      onSelect={() => run(() => selectDarkSurface(surface, document.querySelector('[data-theme-trigger]')))}>
+                      <Palette size={14} className="shrink-0 text-secondary-text" aria-hidden />
+                      <span className="truncate">{appearance.darkSurface} · {appearance.surfaces[surface]}</span>
+                    </Command.Item>
+                  ))}
                   <Command.Item
                     value={`${topBar.shortcuts.title} keyboard shortcuts ?`}
                     onSelect={() => run(() => window.dispatchEvent(new Event('gitloom:shortcuts')))}
@@ -233,17 +250,26 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                   </Command.Group>
                 )}
 
+                <Command.Group heading={all.initial.workspaces} className="cmdk-group">
+                  {groups.map((group) => (
+                    <Command.Item key={group.id} value={all.initial.workspaces + ' ' + group.name + ' ' + group.id}
+                      disabled={!pickWorkspaceTargetRepo(group, recentRepos)}
+                      onSelect={() => run(() => leaveView(() => void openWorkspace(group.id)))} className="cmdk-item">
+                      <WorkspaceDot color={group.color} />
+                      <span className="truncate">{group.name}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+
                 {recentRepos.length > 0 && (
                   <Command.Group heading={t.groupRepos} className="cmdk-group">
-                    {recentRepos
-                      .filter((r) => !r.missing)
-                      .slice(0, 12)
-                      .map((repo) => {
+                    {workspaceSections(groups, recentRepos, currentRepoPath).flatMap(({ group, members }) =>
+                      members.filter((r) => !r.missing).map((repo) => {
                         const active = repo.path === currentRepoPath
                         return (
                           <Command.Item
                             key={repo.path}
-                            value={`repo ${repo.name} ${repo.path}`}
+                            value={`repo ${repo.name} ${repo.path} ${group?.name ?? ''}`}
                             onSelect={() =>
                               run(() => {
                                 if (!active) leaveView(() => void openRepository(repo.path))
@@ -253,6 +279,9 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                           >
                             <FolderGit2 size={14} className={`shrink-0 ${active ? 'text-command-blue' : 'text-secondary-text'}`} aria-hidden />
                             <span className="truncate">{repo.name}</span>
+                            {group && <span className="flex max-w-[32%] items-center gap-1 rounded bg-coal-raised px-1.5 text-caption text-secondary-text">
+                              <WorkspaceDot color={group.color} /><span className="truncate">{group.name}</span>
+                            </span>}
                             {active ? (
                               <span className="ml-auto rounded-pill bg-command-blue-soft px-1.5 py-px text-[10px] font-medium text-command-blue">
                                 {t.currentBadge}
@@ -264,7 +293,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
                             )}
                           </Command.Item>
                         )
-                      })}
+                      }))}
                   </Command.Group>
                 )}
 

@@ -179,6 +179,10 @@ const ptBR = {
   appearance: {
     heading: 'Aparência',
     theme: 'Tema',
+    darkSurface: 'Fundo escuro',
+    darkSurfaceTitle: 'Escolher fundo escuro',
+    darkSurfaceHint: 'A seleção ativa o tema escuro e respeita o alto contraste do sistema.',
+    surfaces: { graphite: 'Grafite', obsidian: 'Obsidiana', slate: 'Ardósia' },
     themeHint: 'Sistema segue o SO; contraste alto do sistema ativa as variantes HC automaticamente.',
     themeSystem: 'Sistema',
     themeDark: 'Escuro',
@@ -552,6 +556,10 @@ const en: M = {
   appearance: {
     heading: 'Appearance',
     theme: 'Theme',
+    darkSurface: 'Dark background',
+    darkSurfaceTitle: 'Choose a dark background',
+    darkSurfaceHint: 'Selecting a background activates dark mode and respects system high contrast.',
+    surfaces: { graphite: 'Graphite', obsidian: 'Obsidian', slate: 'Slate' },
     themeHint: 'System follows the OS; the system high-contrast setting enables the HC variants automatically.',
     themeSystem: 'System',
     themeDark: 'Dark',
@@ -923,6 +931,10 @@ const es: M = {
   appearance: {
     heading: 'Apariencia',
     theme: 'Tema',
+    darkSurface: 'Fondo oscuro',
+    darkSurfaceTitle: 'Elegir fondo oscuro',
+    darkSurfaceHint: 'La selección activa el tema oscuro y respeta el alto contraste del sistema.',
+    surfaces: { graphite: 'Grafito', obsidian: 'Obsidiana', slate: 'Pizarra' },
     themeHint: 'Sistema sigue al SO; el alto contraste del sistema activa las variantes HC automáticamente.',
     themeSystem: 'Sistema',
     themeDark: 'Oscuro',
@@ -1293,6 +1305,10 @@ const zhCN: M = {
   appearance: {
     heading: '外观',
     theme: '主题',
+    darkSurface: '深色背景',
+    darkSurfaceTitle: '切换深色背景',
+    darkSurfaceHint: '选择背景会启用深色主题。系统开启高对比度时，仍使用高对比度配色。',
+    surfaces: { graphite: '灰黑', obsidian: '深邃黑', slate: '石板灰' },
     themeHint: '选择“跟随系统”后，主题会随操作系统变化。系统开启高对比度时，应用会自动使用高对比度主题。',
     themeSystem: '跟随系统',
     themeDark: '深色',

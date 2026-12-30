@@ -1,3 +1,4 @@
+import { orderedGroupRepos, workspaceColorVar } from './lib/workspaces'
 /**
  * Browser-only preview stub. Installed only when Electron preload did not
  * expose `window.api` — so Electron builds are untouched.
@@ -535,7 +536,28 @@ function demoRepoStatus(path: string): RepoUpdateStatus {
   }
   return demoUpdateStatus
 }
-const recentData = (): RecentReposData => ({ groups: recentGroups, repos: recent })
+function addRecent(paths: string[]): RecentReposData {
+  // 与桌面端一致，批量导入不改变上次打开的标签。
+  const incoming = [...new Set(paths)].map((path) => {
+    const index = recent.findIndex((r) => r.path === path)
+    return index < 0 ? newRecent(path) : recent.splice(index, 1)[0]
+  })
+  recent.unshift(...incoming)
+  if (paths.length === 1) {
+    const group = recentGroups.find((g) => g.id === incoming[0].groupId)
+    if (group) group.lastRepoPath = incoming[0].path
+  }
+  return recentData()
+}
+
+const recentData = (): RecentReposData => {
+  for (const group of recentGroups) {
+    group.repoOrder = orderedGroupRepos(group, recent).map((r) => r.path)
+    if (!group.repoOrder.includes(group.lastRepoPath ?? '')) group.lastRepoPath = null
+    if (!workspaceColorVar(group.color)) group.color = null
+  }
+  return structuredClone({ groups: recentGroups, repos: recent })
+}
 const newRecent = (path: string): RecentRepository => ({
   path,
   name: path.split(/[/\\]/).pop() ?? path,
@@ -1177,23 +1199,37 @@ function installBrowserApiStub(): void {
     },
     recentRepos: {
       list: async () => recentData(),
-      add: async (path) => {
-        if (!recent.some((r) => r.path === path)) recent.unshift(newRecent(path))
-        return recentData()
-      },
-      addMany: async (paths) => {
-        for (const path of paths) {
-          if (!recent.some((r) => r.path === path)) recent.unshift(newRecent(path))
-        }
-        return recentData()
-      },
+      add: async (path) => addRecent([path]),
+      addMany: async (paths) => addRecent(paths),
       remove: async (path) => {
         const i = recent.findIndex((r) => r.path === path)
         if (i >= 0) recent.splice(i, 1)
         return recentData()
       },
-      createGroup: async (name) => {
-        recentGroups.push({ id: `g${++lastGroupId}`, name, collapsed: false })
+      createGroup: async (name, color = null) => {
+        recentGroups.push({ id: `g${++lastGroupId}`, name: name.trim(), collapsed: false, color, repoOrder: [], lastRepoPath: null })
+        return recentData()
+      },
+      updateGroup: async (id, patch) => {
+        const group = recentGroups.find((g) => g.id === id)
+        if (group) {
+          if (patch.name?.trim()) group.name = patch.name.trim()
+          if (patch.color !== undefined) group.color = patch.color
+          if (patch.repoOrder) group.repoOrder = patch.repoOrder
+        }
+        return recentData()
+      },
+      setGroupRepos: async (id, paths) => {
+        const group = recentGroups.find((g) => g.id === id)
+        if (group) {
+          for (const r of recent) if (r.groupId === id) r.groupId = null
+          for (const path of paths) {
+            const repo = recent.find((r) => r.path === path) ?? newRecent(path)
+            if (!recent.includes(repo)) recent.push(repo)
+            repo.groupId = id
+          }
+          group.repoOrder = paths
+        }
         return recentData()
       },
       renameGroup: async (id, name) => {

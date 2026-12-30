@@ -69,7 +69,7 @@ export default function DiffContent(props: DiffViewerProps): JSX.Element {
   if (raw && filePath) {
     return <CodePreview content={diffText} filePath={filePath} headerLeft={props.headerPrefix} headerRight={props.headerActions} />
   }
-  if (raw || binary) return <pre className="h-full select-text overflow-auto p-4 font-mono text-[13px] leading-[1.55] text-secondary-text">{diffText || topBar.binaryFilePreview}</pre>
+  if (raw || binary) return <pre className="h-full select-text overflow-auto p-4 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">{diffText || topBar.binaryFilePreview}</pre>
   return <DiffBody key={[repoPath, filePath, props.hunkMode].join('\0')} {...props} />
 }
 
@@ -403,7 +403,7 @@ function DiffBody({
                 diffViewWrap={wrapLines} diffViewTheme={theme} diffViewFontSize={13}
                 diffViewAddWidget={Boolean(onCommentLine)}
                 onAddWidgetClick={onCommentLine ? handleAddWidgetClick : undefined} />
-            ) : <pre className="p-4 font-mono text-[13px] leading-[1.55] text-secondary-text">{diff}</pre>}
+            ) : <pre className="p-4 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">{diff}</pre>}
           </section>
         ))}
       </div>

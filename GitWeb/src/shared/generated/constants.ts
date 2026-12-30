@@ -12,6 +12,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "sensitiveCheck": true,
   "sensitiveCheckMode": "block",
   "colorScheme": "system",
+  "darkSurface": "graphite",
   "language": "system",
   "cloneBaseFolders": [],
   "lastCloneBaseFolder": null,
@@ -49,6 +50,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "gitinRandomLastDate": null,
   "welcomePending": false
 }
+
+export const DARK_SURFACES = [
+  "graphite",
+  "obsidian",
+  "slate"
+] as const
 
 export const GITIN_LOOKS = [
   "glass",

@@ -1,5 +1,6 @@
+import WorkspaceDot from './WorkspaceDot'
 import { useEffect, useRef, useState, type ComponentType, type DragEvent, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Folder, Pencil, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, Pencil, Trash2, Settings2, ArrowUpRight } from 'lucide-react'
 import { useT } from '../lib/i18n'
 
 interface RepoGroupSectionProps {
@@ -7,6 +8,9 @@ interface RepoGroupSectionProps {
   id: string | null
   name: string
   count: number
+  color?: string | null
+  onOpen?: () => void
+  onConfigure?: () => void
   collapsed: boolean
   /** Start in edit mode — used right after "Nova pasta" creates one. */
   startEditing?: boolean
@@ -28,6 +32,9 @@ function RepoGroupSection({
   id,
   name,
   count,
+  color,
+  onOpen,
+  onConfigure,
   collapsed,
   startEditing,
   onToggleCollapsed,
@@ -37,7 +44,7 @@ function RepoGroupSection({
   icon: Icon = Folder,
   children
 }: RepoGroupSectionProps): JSX.Element {
-  const t = useT().ui
+  const { ui: t, initial } = useT()
   const [editing, setEditing] = useState(Boolean(startEditing))
   const [draft, setDraft] = useState(name)
   const [dragOver, setDragOver] = useState(false)
@@ -114,7 +121,7 @@ function RepoGroupSection({
           ) : (
             <ChevronDown size={14} className="shrink-0 text-tertiary-text" aria-hidden />
           )}
-          <Icon size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          {onConfigure ? <WorkspaceDot color={color} /> : <Icon size={13} className="shrink-0 text-tertiary-text" aria-hidden />}
           {!editing && (
             <>
               <span className="truncate text-label uppercase tracking-wide text-secondary-text">{name}</span>
@@ -145,11 +152,15 @@ function RepoGroupSection({
           />
         )}
 
+        {onOpen && <button type="button" className="rounded p-1 hover:bg-hover-overlay" title={initial.openWorkspace}
+          aria-label={initial.openWorkspace + ' ' + name} onClick={onOpen}><ArrowUpRight size={14} /></button>}
+        {onConfigure && <button type="button" className="rounded p-1 hover:bg-hover-overlay" title={initial.configureWorkspace}
+          aria-label={initial.configureWorkspace + ' ' + name} onClick={onConfigure}><Settings2 size={14} /></button>}
         {id !== null && onRename && onDelete && !editing && (
           <span className="order-last flex items-center gap-0.5 opacity-0 transition-opacity duration-100 focus-within:opacity-100 group-hover/header:opacity-100">
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={() => { setDraft(name); setEditing(true) }}
               className="hit-area rounded-sm p-1 text-tertiary-text hover:bg-hover-overlay hover:text-secondary-text"
               title={t.renameFolder}
               aria-label={t.renameFolderAria(name)}

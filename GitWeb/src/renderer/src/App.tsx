@@ -1,3 +1,4 @@
+import WorkspaceTabBar from './components/WorkspaceTabBar'
 import { AnimatePresence } from 'motion/react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlertCircle, Archive, CheckCircle2, X } from 'lucide-react'
@@ -198,8 +199,9 @@ function AppContent(): JSX.Element {
   const rebasePlannerOpen = useRepoStore((s) => s.rebasePlannerOpen)
   const pushPreviewOpen = useRepoStore((s) => s.pushPreview !== null)
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
+  const darkSurface = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   const welcomePending = useAppSettingsStore((s) => s.settings?.welcomePending ?? false)
-  useResolvedTheme(colorScheme)
+  useResolvedTheme(colorScheme, darkSurface)
   useDocumentLanguage()
   useGitinShiftSync()
   const t = useT().common
@@ -407,7 +409,7 @@ function AppContent(): JSX.Element {
 
   const withChrome = (content: JSX.Element): JSX.Element => (
     <div className="flex h-screen flex-col overflow-hidden bg-midnight-base">
-      <FramelessTitleBar />
+      {currentRepoPath ? <WorkspaceTabBar compact={narrowShell} /> : <FramelessTitleBar />}
       <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
     </div>
   )
@@ -479,7 +481,7 @@ function AppContent(): JSX.Element {
 
   return (
     <div className="nl-shell flex h-screen flex-col overflow-hidden">
-      {standardSidebarShell && <FramelessTitleBar />}
+      <WorkspaceTabBar compact={narrowShell} />
       <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${standardSidebarShell ? 'flex-row' : 'flex-col'}`}>
       <TopBar />
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">

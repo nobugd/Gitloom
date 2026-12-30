@@ -35,6 +35,7 @@ import type {
   ConflictSide,
   ConflictSides,
   RecentReposData,
+  RepoGroupPatch,
   RepoStatus,
   RepoUpdateResult,
   RepoUpdateStatus,
@@ -516,8 +517,12 @@ const createApi = (invoke: Invoke) => ({
     addMany: (paths: string[]): Promise<RecentReposData> => invoke('recentRepos:addMany', paths),
     remove: (path: string): Promise<RecentReposData> => invoke('recentRepos:remove', path),
 
-    createGroup: (name: string): Promise<RecentReposData> =>
-      invoke('recentRepos:createGroup', name),
+    createGroup: (name: string, color?: string | null): Promise<RecentReposData> =>
+      invoke('recentRepos:createGroup', name, color),
+    updateGroup: (id: string, patch: RepoGroupPatch): Promise<RecentReposData> =>
+      invoke('recentRepos:updateGroup', id, patch),
+    setGroupRepos: (id: string, paths: string[]): Promise<RecentReposData> =>
+      invoke('recentRepos:setGroupRepos', id, paths),
     renameGroup: (id: string, name: string): Promise<RecentReposData> =>
       invoke('recentRepos:renameGroup', id, name),
     deleteGroup: (id: string): Promise<RecentReposData> =>

@@ -11,6 +11,7 @@ fn constants() -> Vec<(&'static str, &'static str, Value)> {
     let num = |n: i64| Value::from(n);
     vec![
         ("DEFAULT_APP_SETTINGS", ": AppSettings", settings::default_app_settings()),
+        ("DARK_SURFACES", " as const", serde_json::json!(settings::DARK_SURFACES)),
         ("GITIN_LOOKS", " as const", serde_json::json!(settings::GITIN_LOOKS)),
         ("GITIN_MATERIALS", " as const", serde_json::json!(settings::GITIN_MATERIALS)),
         ("GITIN_SHIFT_MODES", " as const", serde_json::json!(settings::GITIN_SHIFT_MODES)),

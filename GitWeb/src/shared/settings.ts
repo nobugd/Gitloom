@@ -2,6 +2,7 @@ import type { LanguagePreference } from './i18n/locales'
 import type { SensitiveCheckMode } from './sensitiveFiles'
 import type { IdentityProfile } from './identity'
 import {
+  DARK_SURFACES,
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
@@ -19,6 +20,7 @@ import {
 
 // Defined by the Rust backend (src-tauri/src/settings.rs), which applies them too.
 export {
+  DARK_SURFACES,
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
@@ -37,6 +39,7 @@ export {
 /** Manual color-scheme override. `system` follows OS prefers-color-scheme;
  *  high-contrast variants are derived from prefers-contrast at apply time. */
 export type ColorSchemePreference = 'system' | 'dark' | 'light'
+export type DarkSurface = (typeof DARK_SURFACES)[number]
 
 /** Gitin 的经典造型及 Bloub 形象，取值与后端校验共用同一份清单。 */
 export type GitinLook = (typeof GITIN_LOOKS)[number]
@@ -76,6 +79,7 @@ export interface AppSettings {
   // `block` (default) refuses the commit, enforced in main; `warn` asks first.
   sensitiveCheckMode: SensitiveCheckMode
   colorScheme: ColorSchemePreference
+  darkSurface: DarkSurface
   // Interface, main-process messages and AI replies all follow this one
   // language; `system` resolves from the OS preferred-language list.
   language: LanguagePreference

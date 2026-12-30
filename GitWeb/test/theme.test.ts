@@ -34,8 +34,17 @@ it('keeps the main window and CSS in sync across system and preference changes',
 it('applies the browser theme without a native window', () => {
   vi.stubGlobal('document', { documentElement: { dataset: { theme: 'light' }, style: {} } })
   applyTheme('dark')
+  expect(document.documentElement.dataset.darkSurface).toBe('graphite')
   expect(document.documentElement.dataset.theme).toBeUndefined()
   expect(document.documentElement.style.colorScheme).toBe('dark')
+})
+
+it.each(['light', 'dark-hc', 'light-hc'] as const)('clears dark surfaces on %s', (theme) => {
+  vi.stubGlobal('document', { documentElement: { dataset: {}, style: {} } })
+  applyTheme('dark', { darkSurface: 'slate' })
+  expect(document.documentElement.dataset.darkSurface).toBe('slate')
+  applyTheme(theme, { darkSurface: 'slate' })
+  expect(document.documentElement.dataset.darkSurface).toBeUndefined()
 })
 
 it('sets atomic CSS View Transition variables for shrink on dark-to-light and expand on light-to-dark, deferring native window theme sync', async () => {
@@ -91,7 +100,8 @@ it('sets atomic CSS View Transition variables for shrink on dark-to-light and ex
   expect(invoke).toHaveBeenLastCalledWith('plugin:window|set_theme', { label: 'main', value: 'light' })
 
   // Light → Dark: sets radial-expand and defers native window theme sync until finished.
-  switchThemeWithTransition('dark', origin, persist)
+  switchThemeWithTransition('dark', origin, persist, 'obsidian')
+  expect(root.dataset.darkSurface).toBe('obsidian')
   expect(startViewTransition).toHaveBeenCalledTimes(2)
   expect(persist).toHaveBeenCalledTimes(2)
   expect(root.dataset.theme).toBeUndefined()

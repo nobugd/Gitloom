@@ -1,7 +1,7 @@
 import { getT } from './i18n'
 import { BookOpen, FileCode2, FileText, Image } from 'lucide-react'
 import { basename } from './path'
-import { detectLanguageFromPath } from './syntaxHighlight'
+import { detectLanguageFromPath } from './fileLanguage'
 
 export type FilePreviewKind = 'markdown' | 'image' | 'pdf' | 'code' | 'text'
 export const previewIcons = { image: Image, markdown: BookOpen, pdf: FileText, code: FileCode2, text: FileText }

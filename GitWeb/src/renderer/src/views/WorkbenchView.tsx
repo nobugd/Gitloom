@@ -1,4 +1,3 @@
-import FilePreviewer from '../components/preview/FilePreviewer'
 import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -20,7 +19,7 @@ import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS, WORKBENCH_MIN_COMMIT_LIST_WI
 import { useT } from '../lib/i18n'
 import ChangesView from './ChangesView'
 import { HistoryView, StashesView } from './workbenchTabs'
-import DiffViewer from '../components/DiffViewer'
+import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
 import ProjectExplorer from '../components/ProjectExplorer'
 import { BranchCard } from '../components/TopBar'
 

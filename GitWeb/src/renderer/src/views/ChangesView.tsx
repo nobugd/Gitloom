@@ -1,4 +1,3 @@
-import FilePreviewer from '../components/preview/FilePreviewer'
 import { useDiffFileContents } from '../lib/useDiffFileContents'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,7 +46,7 @@ import { captureDust, prefersReducedMotion, type Dust } from '../lib/disintegrat
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
-import DiffViewer from '../components/DiffViewer'
+import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
 import { isOverlayActive } from '../lib/useFocusTrap'
 import ConflictResolver from '../components/ConflictResolver'
 import ConfirmDialog from '../components/ConfirmDialog'

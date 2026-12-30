@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ExternalLink, FileClock, FileText, FolderOpen, Loader2, X } from 'lucide-react'
+import { ExternalLink, FileClock, FileText, FolderOpen, X } from 'lucide-react'
 import { classifyFilePreview, extension, previewIcons } from '../../lib/filePreviewKind'
 import { detectLanguageFromPath, languageDisplayName } from '../../lib/syntaxHighlight'
 import { useRepoStore } from '../../store/repoStore'
 import { useT } from '../../lib/i18n'
 import EmptyState from '../EmptyState'
 import CodePreview, { toolbar } from './CodePreview'
-import MarkdownFilePreview from './MarkdownFilePreview'
+import PreviewLoading from './PreviewLoading'
+
+const MarkdownFilePreview = lazy(() => import('./MarkdownFilePreview'))
 
 // 只有实际打开对应文件时才加载 PDF 工作线程及图片解码依赖。
 export const ImagePreview = lazy(() => import('./ImagePreview'))
@@ -42,14 +44,6 @@ export function PreviewError({ message, onOpenDefault }: Pick<BinaryProps, 'onOp
   )
 }
 
-function PreviewLoading({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex h-full min-h-[160px] flex-1 items-center justify-center gap-2 text-caption text-tertiary-text">
-      <Loader2 size={14} className="animate-spin" aria-hidden />
-      <span>{label}</span>
-    </div>
-  )
-}
 
 export default function FilePreviewer(props: Props): JSX.Element {
   // 文件身份改变时重置滚动、缩放和查找状态，避免展示上一个仓库的内容。

@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { Check, Monitor } from 'lucide-react'
 import { GitinFace } from '../Gitin'
+import { bloubShape } from '../BloubFace'
+import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useT } from '../../lib/i18n'
-import { GITIN_LOOKS, type ColorSchemePreference, type GitinLook } from '../../../../shared/settings'
+import { DEFAULT_APP_SETTINGS, GITIN_LOOKS, GITIN_MATERIALS, type ColorSchemePreference, type GitinLook } from '../../../../shared/settings'
 import { LOCALE_NATIVE_NAMES, SUPPORTED_LOCALES, type LanguagePreference } from '../../../../shared/i18n/locales'
 
 // The tile pickers shared by Settings and the welcome screen.
@@ -136,35 +138,72 @@ export function LanguagePicker({
   )
 }
 
-/** Gitin's three looks, each shown on a dark and a light background. */
+/** 欢迎页和设置页共用造型选择器。经典造型保留深浅对照，Bloub 用紧凑的轮廓列表。 */
 export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChange: (value: GitinLook) => void }): JSX.Element {
   const t = useT().settings.gitin
+  const material = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
+  const updateSettings = useAppSettingsStore((s) => s.updateSettings)
   return (
-    <div role="radiogroup" aria-label={t.lookAria} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {GITIN_LOOKS.map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          aria-checked={value === option}
-          aria-label={t[option]}
-          onClick={() => onChange(option)}
-          className="choice-tile"
-        >
-          <span className="gitin-look-mock" aria-hidden>
-            <span className="is-dark">
-              <GitinFace size={34} look={option} />
+    <div className="flex flex-col gap-3">
+      <div role="radiogroup" aria-label={t.lookAria} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {GITIN_LOOKS.filter((option) => !bloubShape(option)).map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={value === option}
+            aria-label={t[option]}
+            onClick={() => onChange(option)}
+            className="choice-tile"
+          >
+            <span className="gitin-look-mock" aria-hidden>
+              <span className="is-dark">
+                <GitinFace size={34} look={option} />
+              </span>
+              <span className="is-light">
+                <GitinFace size={34} look={option} />
+              </span>
             </span>
-            <span className="is-light">
-              <GitinFace size={34} look={option} />
+            <span className="flex items-center justify-between gap-2 px-1 pt-2.5">
+              <span className="text-body font-medium text-primary-text">{t[option]}</span>
+              <TileCheck />
             </span>
-          </span>
-          <span className="flex items-center justify-between gap-2 px-1 pt-2.5">
-            <span className="text-body font-medium text-primary-text">{t[option]}</span>
-            <TileCheck />
-          </span>
-        </button>
-      ))}
+          </button>
+        ))}
+        <div className="col-span-full grid grid-cols-[repeat(auto-fit,minmax(84px,1fr))] gap-2">
+          {GITIN_LOOKS.filter(bloubShape).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={value === option}
+              onClick={() => onChange(option)}
+              className="choice-tile relative items-center gap-1"
+            >
+              <GitinFace size={36} look={option} />
+              <span className="text-caption text-primary-text">{t[option]}</span>
+              {value === option && <Check className="absolute top-1 right-1 text-command-blue" size={14} aria-hidden />}
+            </button>
+          ))}
+        </div>
+      </div>
+      {bloubShape(value) && (
+        <div role="radiogroup" aria-label={t.material} className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-body font-medium">{t.material}</span>
+          {GITIN_MATERIALS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={option === material}
+              className="choice-tile items-center text-body"
+              onClick={() => void updateSettings({ gitinMaterial: option })}
+            >
+              {t[option]}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

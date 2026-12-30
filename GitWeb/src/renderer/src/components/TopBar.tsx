@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Archive,
   ArrowLeft,
@@ -45,7 +46,7 @@ import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
 import { useRepoStore, type ViewName } from '../store/repoStore'
-import { destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
+import { activatePushOrSync, destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
 import { hostingMessages } from '../lib/projectHostingMessages'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { usePullRequestStore } from '../store/pullRequestStore'
@@ -61,6 +62,9 @@ import RevisionDiffModal from './RevisionDiffModal'
 import UpstreamSyncCard from './UpstreamSyncCard'
 import CloneModal from './CloneModal'
 import RepoPickerModal from './RepoPickerModal'
+import { openCommandPalette } from './CommandPaletteHost'
+import RollingNumber from './RollingNumber'
+import ThemeToggleButton from './ThemeToggleButton'
 import { LaneMark } from './RepoLane'
 import { isConflicted } from '../../../shared/git'
 
@@ -368,18 +372,14 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   >(null)
   const ref = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const rowMenuRef = useRef<HTMLDivElement>(null)
   const branchListRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => {
     setOpen(false)
     triggerRef.current?.focus()
   }, [])
-  const closeRowMenu = useCallback(() => setRowMenu(null), [])
-  useClickOutside([ref, menuRef, rowMenuRef], close)
-  useClickOutside([rowMenuRef], closeRowMenu)
+  useClickOutside([ref, menuRef], close)
   useMenuKeyboard(menuRef, open, close)
-  useMenuKeyboard(rowMenuRef, rowMenu !== null, closeRowMenu)
 
   const checkedOut = branches.find((b) => b.isCurrent)?.name
   const currentBranch = checkedOut ?? status?.branch ?? '—'
@@ -867,168 +867,182 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
         <ChevronDown size={13} className={`${CHEVRON} ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       )}
-      {rowMenu &&
-        createPortal(
-          <div
-            ref={rowMenuRef}
-            role="menu"
-            aria-label={t.branchActions}
-            onClick={() => setOpen(false)}
-            style={{ top: rowMenu.top, left: rowMenu.left }}
-            className="fixed z-50 min-w-[232px] max-w-[288px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating"
-          >
-            {rowMenu.kind === 'local' ? (
-              <>
-                {!rowMenu.branch.isCurrent && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={isBusy}
-                    className={MENU_ITEM}
-                    onClick={() => checkoutLocalBranch(rowMenu.branch)}
-                  >
-                    <GitBranch size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                    <span className="truncate">{t.checkoutBranch(rowMenu.branch.name)}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => handleNewBranch(rowMenu.branch.name)}
-                >
-                  <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.newBranchFrom(rowMenu.branch.name)}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={MENU_ITEM}
-                  onClick={() => {
-                    const target = rowMenu.branch.name
-                    setRowMenu(null)
-                    setDiffBranchTarget(target)
-                  }}
-                >
-                  <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.diffWithWorkingTree}</span>
-                </button>
-                <hr className="my-1 h-px border-0 bg-default-border" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => {
-                    const name = rowMenu.branch.name
-                    setRowMenu(null)
-                    void updateBranch(name)
-                  }}
-                >
-                  <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.updateBranch}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => {
-                    const name = rowMenu.branch.name
-                    const needsUpstream =
-                      status?.branch === name
-                        ? !status.upstream
-                        : !remoteBranches.some((r) => r.endsWith(`/${name}`))
-                    setRowMenu(null)
-                    openPushPreview(name, needsUpstream ? 'publish' : 'push')
-                  }}
-                >
-                  <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.pushBranch}</span>
-                </button>
-                <hr className="my-1 h-px border-0 bg-default-border" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => requestRename(rowMenu.branch.name)}
-                >
-                  <Pencil size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.renameBranchMenu}</span>
-                </button>
-                {!rowMenu.branch.isCurrent && (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
+      {rowMenu && (
+        <DropdownMenu.Root
+          open
+          onOpenChange={(next) => {
+            if (!next) setRowMenu(null)
+          }}
+        >
+          <DropdownMenu.Trigger asChild>
+            <span
+              aria-hidden
+              style={{ position: 'fixed', left: rowMenu.left, top: rowMenu.top, width: 1, height: 1, pointerEvents: 'none' }}
+            />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="start"
+              side="bottom"
+              sideOffset={2}
+              collisionPadding={8}
+              aria-label={t.branchActions}
+              className="z-50 min-w-[232px] max-w-[288px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating outline-none"
+            >
+              {rowMenu.kind === 'local' ? (
+                <>
+                  {!rowMenu.branch.isCurrent && (
+                    <DropdownMenu.Item
                       disabled={isBusy}
-                      className={MENU_ITEM}
-                      onClick={() => requestMerge(rowMenu.branch.name)}
+                      className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                      onSelect={() => {
+                        setOpen(false)
+                        checkoutLocalBranch(rowMenu.branch)
+                      }}
                     >
-                      <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                      <span className="truncate">{t.mergeConfirm}</span>
-                    </button>
-                    {!rowMenu.branch.worktreePath && (
-                      <button
-                        type="button"
-                        role="menuitem"
+                      <GitBranch size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                      <span className="truncate">{t.checkoutBranch(rowMenu.branch.name)}</span>
+                    </DropdownMenu.Item>
+                  )}
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      setOpen(false)
+                      handleNewBranch(rowMenu.branch.name)
+                    }}
+                  >
+                    <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.newBranchFrom(rowMenu.branch.name)}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay`}
+                    onSelect={() => {
+                      const target = rowMenu.branch.name
+                      setOpen(false)
+                      setRowMenu(null)
+                      setDiffBranchTarget(target)
+                    }}
+                  >
+                    <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.diffWithWorkingTree}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="my-1 h-px bg-default-border" />
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      const name = rowMenu.branch.name
+                      setOpen(false)
+                      setRowMenu(null)
+                      void updateBranch(name)
+                    }}
+                  >
+                    <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.updateBranch}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      const name = rowMenu.branch.name
+                      const needsUpstream =
+                        status?.branch === name
+                          ? !status.upstream
+                          : !remoteBranches.some((r) => r.endsWith(`/${name}`))
+                      setOpen(false)
+                      setRowMenu(null)
+                      openPushPreview(name, needsUpstream ? 'publish' : 'push')
+                    }}
+                  >
+                    <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.pushBranch}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="my-1 h-px bg-default-border" />
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      setOpen(false)
+                      requestRename(rowMenu.branch.name)
+                    }}
+                  >
+                    <Pencil size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.renameBranchMenu}</span>
+                  </DropdownMenu.Item>
+                  {!rowMenu.branch.isCurrent && (
+                    <>
+                      <DropdownMenu.Item
                         disabled={isBusy}
-                        className={`${MENU_ITEM} text-danger-red hover:bg-danger-red-soft`}
-                        onClick={() => requestDelete(rowMenu.branch.name)}
+                        className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                        onSelect={() => {
+                          setOpen(false)
+                          requestMerge(rowMenu.branch.name)
+                        }}
                       >
-                        <Trash2 size={13} className="shrink-0" aria-hidden />
-                        <span className="truncate">{t.deleteConfirm}</span>
-                      </button>
-                    )}
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => {
-                    const target = rowMenu.remote
-                    setRowMenu(null)
-                    void checkoutRemoteBranch(target)
-                  }}
-                >
-                  <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.checkoutBranch(rowMenu.remote)}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  className={MENU_ITEM}
-                  onClick={() => handleNewBranch(rowMenu.remote)}
-                >
-                  <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.newBranchFrom(rowMenu.remote)}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={MENU_ITEM}
-                  onClick={() => {
-                    const target = rowMenu.remote
-                    setRowMenu(null)
-                    setDiffBranchTarget(target)
-                  }}
-                >
-                  <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                  <span className="truncate">{t.diffWithWorkingTree}</span>
-                </button>
-              </>
-            )}
-          </div>,
-          document.body
-        )}
+                        <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                        <span className="truncate">{t.mergeConfirm}</span>
+                      </DropdownMenu.Item>
+                      {!rowMenu.branch.worktreePath && (
+                        <DropdownMenu.Item
+                          disabled={isBusy}
+                          className={`${MENU_ITEM} cursor-pointer text-danger-red outline-none data-[highlighted]:bg-danger-red-soft data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                          onSelect={() => {
+                            setOpen(false)
+                            requestDelete(rowMenu.branch.name)
+                          }}
+                        >
+                          <Trash2 size={13} className="shrink-0" aria-hidden />
+                          <span className="truncate">{t.deleteConfirm}</span>
+                        </DropdownMenu.Item>
+                      )}
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      const target = rowMenu.remote
+                      setOpen(false)
+                      setRowMenu(null)
+                      void checkoutRemoteBranch(target)
+                    }}
+                  >
+                    <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.checkoutBranch(rowMenu.remote)}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    disabled={isBusy}
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
+                    onSelect={() => {
+                      setOpen(false)
+                      handleNewBranch(rowMenu.remote)
+                    }}
+                  >
+                    <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.newBranchFrom(rowMenu.remote)}</span>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay`}
+                    onSelect={() => {
+                      const target = rowMenu.remote
+                      setOpen(false)
+                      setRowMenu(null)
+                      setDiffBranchTarget(target)
+                    }}
+                  >
+                    <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <span className="truncate">{t.diffWithWorkingTree}</span>
+                  </DropdownMenu.Item>
+                </>
+              )}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      )}
       {open &&
         menuPos &&
         createPortal(
@@ -1178,8 +1192,6 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const status = useRepoStore((s) => s.status)
   const isBusy = useRepoStore((s) => s.isBusy)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
-  const sync = useRepoStore((s) => s.sync)
-  const openPushPreview = useRepoStore((s) => s.openPushPreview)
   const forcePushPrompt = useRepoStore((s) => s.forcePushPrompt)
   const forcePush = useRepoStore((s) => s.forcePush)
   const dismissForcePush = useRepoStore((s) => s.dismissForcePush)
@@ -1188,7 +1200,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const tp = useT().publish
   const [publishOpen, setPublishOpen] = useState(false)
   const project = useProjectHosting()
-  const needsRepository = !!status && !status.upstream && !!project.path && !project.hasOrigin
+  const needsRepository = !!status && !!project.path && !project.hasOrigin
   // "Create and publish" from the start screen lands here with the repo open.
   const publishPrompt = useRepoStore((s) => s.publishPrompt)
   const clearPublishPrompt = useRepoStore((s) => s.clearPublishPrompt)
@@ -1198,25 +1210,6 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
     // oxlint-disable-next-line react/set-state-in-effect -- opens the publish dialog the start screen asked for, then clears the request
     setPublishOpen(true)
   }, [publishPrompt, currentRepoPath, clearPublishPrompt])
-  // Re-checked on click and when the dialog closes: an origin added outside
-  // the app, or by a publish whose push failed, turns this into "Publish branch".
-  async function onActivate(): Promise<void> {
-    if (needsRepository && currentRepoPath) {
-      const found = await refreshProject(currentRepoPath)
-      if (found === undefined || useRepoStore.getState().currentRepoPath !== currentRepoPath) return
-      if (found) {
-        if (status?.branch) openPushPreview(status.branch, 'publish')
-        return
-      }
-      setPublishOpen(true)
-      return
-    }
-    if (status?.branch && (!status.upstream || status.ahead > 0)) {
-      openPushPreview(status.branch, !status.upstream ? 'publish' : status.behind > 0 ? 'sync' : 'push')
-      return
-    }
-    void sync()
-  }
   function closePublish(): void {
     setPublishOpen(false)
     void refreshProject(currentRepoPath)
@@ -1280,7 +1273,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
           type="button"
           className="nl-sync-card flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left disabled:opacity-40"
           data-tone={tone}
-          onClick={() => void onActivate()}
+          onClick={() => void activatePushOrSync()}
           disabled={isBusy}
           title={`${label} — ${subtitle}`}
         >
@@ -1302,7 +1295,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
       <button
         type="button"
         className="flex h-full w-7 items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
-        onClick={() => void onActivate()}
+        onClick={() => void activatePushOrSync()}
         disabled={isBusy}
         title={`${label} — ${subtitle}`}
         aria-label={`${label}. ${subtitle}`}
@@ -1317,7 +1310,7 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
     <>
     {forcePushDialog}
     <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
-    <button type="button" className={`${STATUS_TRIGGER} sync-trigger`} data-tone={tone} onClick={() => void onActivate()} disabled={isBusy}>
+    <button type="button" className={`${STATUS_TRIGGER} sync-trigger`} data-tone={tone} onClick={() => void activatePushOrSync()} disabled={isBusy}>
       {icon}
       <span className="flex flex-col items-start gap-0.5 leading-tight">
         <span className="text-body font-medium text-primary-text">{label}</span>
@@ -1657,6 +1650,20 @@ function TopBar(): JSX.Element {
 
           <span className="min-w-2 flex-1" />
 
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            title={`${t.commandPalette.trigger} (Ctrl+K)`}
+            aria-label={t.commandPalette.trigger}
+            className="inline-flex h-[28px] shrink-0 items-center gap-1.5 rounded-[6px] border border-default-border bg-coal-raised/70 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
+          >
+            <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+            <span className="hidden md:inline">{t.commandPalette.trigger}</span>
+            <kbd className="rounded bg-obsidian-panel px-1 py-px font-mono text-[10px] text-tertiary-text">
+              Ctrl K
+            </kbd>
+          </button>
+
           <ProjectAccount compact />
           <UpdateIconButton iconBtn={iconBtn} />
         </header>
@@ -1677,6 +1684,15 @@ function TopBar(): JSX.Element {
           {/* Top repo switcher — Northline brand/workspace selector */}
           <header className="flex items-center gap-1 px-2 pt-2.5 pb-2" aria-label={t.repoBranchSync}>
             <RepoCard compact={false} rail />
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              title={`${t.commandPalette.trigger} (Ctrl+K)`}
+              aria-label={t.commandPalette.trigger}
+              className="flex size-7 shrink-0 items-center justify-center rounded-[6px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-95"
+            >
+              <Search size={14} aria-hidden />
+            </button>
           </header>
 
           {/* Primary navigation items with live counts */}
@@ -1753,6 +1769,7 @@ function TopBar(): JSX.Element {
                 <ArrowLeft size={14} aria-hidden />
               </button>
               <UpdateIconButton iconBtn={iconBtn} />
+              <ThemeToggleButton className={iconBtn(false)} size={14} />
               <button
                 type="button"
                 className={iconBtn(false)}
@@ -1898,7 +1915,7 @@ function RailBadge({ count = 0, attention = false }: { count?: number; attention
         attention ? 'bg-warning-amber text-action-ink' : 'bg-command-blue text-on-command'
       }`}
     >
-      {count > 99 ? '•' : count}
+      {count > 99 ? '•' : <RollingNumber value={count} />}
     </span>
   )
 }
@@ -1990,6 +2007,7 @@ export function WorkbenchIconRail(): JSX.Element {
         })}
       </nav>
       <div className="mt-auto flex flex-col items-center gap-1">
+        <ThemeToggleButton className={railBtn(false)} size={17} />
         <button
           type="button"
           onClick={toggleLayoutMode}

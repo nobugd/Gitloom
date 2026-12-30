@@ -77,6 +77,8 @@ const ptBR = {
   pullConfirm: 'Fazer pull',
   openRepository: 'Abrir repositório',
   repositories: 'Repositórios',
+  refreshAll: 'Atualizar todos os repositórios',
+  lastChecked: (time: string) => 'Última verificação às ' + time,
   filterPlaceholder: 'Filtrar por nome, branch ou pasta',
   filterAria: 'Filtrar repositórios recentes',
   clearFilter: 'Limpar filtro',
@@ -170,6 +172,8 @@ const en: M = {
   pullConfirm: 'Pull',
   openRepository: 'Open repository',
   repositories: 'Repositories',
+  refreshAll: 'Refresh all repositories',
+  lastChecked: (time: string) => 'Last checked at ' + time,
   filterPlaceholder: 'Filter by name, branch or folder',
   filterAria: 'Filter recent repositories',
   clearFilter: 'Clear filter',
@@ -262,6 +266,8 @@ const es: M = {
   pullConfirm: 'Hacer pull',
   openRepository: 'Abrir repositorio',
   repositories: 'Repositorios',
+  refreshAll: 'Actualizar todos los repositorios',
+  lastChecked: (time: string) => 'Última comprobación a las ' + time,
   filterPlaceholder: 'Filtrar por nombre, rama o carpeta',
   filterAria: 'Filtrar repositorios recientes',
   clearFilter: 'Limpiar filtro',
@@ -353,6 +359,8 @@ const zhCN: M = {
   pullConfirm: '拉取',
   openRepository: '打开仓库',
   repositories: '仓库',
+  refreshAll: '刷新所有仓库',
+  lastChecked: (time: string) => '上次检查时间 ' + time,
   filterPlaceholder: '按名称、分支或文件夹筛选',
   filterAria: '筛选最近打开的仓库',
   clearFilter: '清除筛选条件',
@@ -370,4 +378,5 @@ const zhCN: M = {
   emptyBody: '打开存放仓库的文件夹，从 GitHub 克隆仓库，或新建一个仓库。这里会显示每个仓库与远程仓库的同步状态。'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

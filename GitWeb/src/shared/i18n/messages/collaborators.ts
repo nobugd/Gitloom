@@ -289,4 +289,5 @@ const zhCN: M = {
   roleChanged: (login, role) => `直接授予 ${login} 的权限已改为“${role}”。团队或组织仍可授予更高权限。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN } as const

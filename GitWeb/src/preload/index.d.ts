@@ -188,7 +188,7 @@ export interface Api {
     fetch: (cwd: string) => Promise<void>
     fetchDryRun: (cwd: string) => Promise<GitResult>
     pull: (cwd: string) => Promise<GitResult>
-    push: (cwd: string, branch: string, setUpstream: boolean) => Promise<void>
+    push: (cwd: string, branch: string, setUpstream: boolean, expectedHead?: string, expectedRemoteUrl?: string) => Promise<void>
     forcePush: (cwd: string) => Promise<void>
     stashPatch: (cwd: string, ref: string) => Promise<string>
     revertCommit: (hash: string, cwd: string) => Promise<GitResult>
@@ -409,6 +409,8 @@ export interface Api {
   identity: {
     getOverview: (cwd: string | null) => Promise<IdentityOverview>
     setGlobal: (values: { name: string; email: string }) => Promise<IdentityOverview>
+    setRepo: (cwd: string, values: { name: string; email: string }) => Promise<RepoIdentity>
+    clearRepo: (cwd: string) => Promise<RepoIdentity>
     saveProfiles: (profiles: IdentityProfile[]) => Promise<IdentityOverview>
     applyProfile: (cwd: string, profileId: string) => Promise<RepoIdentity>
     githubSuggestion: (host: string) => Promise<GithubIdentitySuggestion>

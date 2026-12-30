@@ -76,9 +76,22 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
   // Stash commits are immutable: cache file diffs by hash separately from open/closed state
   // so collapsing and re-expanding never flickers "Loading..." or mutates file counts.
   const [patchCache, setPatchCache] = useState<Record<string, CachedStashPatch>>({})
-  const [openHashes, setOpenHashes] = useState<ReadonlySet<string>>(() => new Set())
-  const [selectedHash, setSelectedHash] = useState<string | null>(null)
-  const [localDiff, setLocalDiff] = useState<{ stashHash: string; stashRef: string; title: string; path: string; diff: string } | null>(null)
+  // stash 序号会随新增或删除而变化，只保存稳定的哈希和路径，从当前补丁重建详情。
+  const [saved] = useState(() => currentRepoPath ? useRepoStore.getState().repoViewContext[currentRepoPath]?.stashes : undefined)
+  const [openHashes, setOpenHashes] = useState<ReadonlySet<string>>(() => new Set(saved?.openHashes))
+  const [selectedHash, setSelectedHash] = useState(saved?.selectedHash ?? null)
+  const [fileSelection, setFileSelection] = useState(saved?.file ?? null)
+  const source = stashes.find((stash) => stash.hash === fileSelection?.stashHash)
+  const filePatch = source && patchCache[source.hash]?.files.find((file) => file.path === fileSelection?.path)
+  const localDiff = source && filePatch
+    ? { ...filePatch, stashHash: source.hash, stashRef: source.ref, title: parseStashMessage(source.message).title }
+    : null
+  useEffect(() => {
+    if (!currentRepoPath) return
+    useRepoStore.getState().saveViewContext(currentRepoPath, {
+      stashes: { openHashes: [...openHashes], selectedHash, file: fileSelection }
+    })
+  }, [currentRepoPath, openHashes, selectedHash, fileSelection])
   const [menu, setMenu] = useState<{ x: number; y: number; stash: StashEntry } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const inFlightRef = useRef<Set<string>>(new Set())
@@ -167,14 +180,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
     if (willOpen) {
       void ensurePatchLoaded(stash).then((loaded) => {
         if (!embedded && loaded && loaded.files[0] && !localDiff) {
-          const { title } = parseStashMessage(stash.message)
-          setLocalDiff({
-            stashHash: stash.hash,
-            stashRef: stash.ref,
-            title,
-            path: loaded.files[0].path,
-            diff: loaded.files[0].diff
-          })
+          setFileSelection((prev) => prev ?? { stashHash: stash.hash, path: loaded.files[0].path })
         }
       })
     }
@@ -185,7 +191,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
     const { title } = parseStashMessage(stash.message)
     const payload = { stashHash: stash.hash, stashRef: stash.ref, title, path: file.path, diff: file.diff }
     if (embedded) setSelectedStashDiff(payload)
-    else setLocalDiff(payload)
+    else setFileSelection({ stashHash: stash.hash, path: file.path })
   }
 
   function clearRemovedStash(hash: string): void {
@@ -197,7 +203,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
     })
     if (selectedHash === hash) setSelectedHash(null)
     if (selectedStashDiff?.stashHash === hash) setSelectedStashDiff(null)
-    if (localDiff?.stashHash === hash) setLocalDiff(null)
+    if (fileSelection?.stashHash === hash) setFileSelection(null)
   }
 
   async function handlePush(): Promise<void> {

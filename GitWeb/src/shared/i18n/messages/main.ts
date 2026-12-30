@@ -6,6 +6,7 @@ const ptBR = {
   /** Two sentences the backend names separately, shown as one text. */
   sentences: (first: string, second: string) => `${first}${second}`,
   git: {
+    pushTargetChanged: 'A branch ou o remoto mudou desde a revisão — aprove o envio novamente.',
     sensitiveBlocked: (paths: string) =>
       `Commit bloqueado: possíveis arquivos sensíveis (segredos, chaves ou tokens) em ${paths}. Tire-os do commit ou mude para "Avisar" em Configurações › Segurança.`,
     cloneUrlStartsWithDash: 'URL inválida: uma URL de repositório não pode começar com "-".',
@@ -240,6 +241,7 @@ export type MainMessages = typeof ptBR
 const en: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    pushTargetChanged: 'The branch or remote changed since the approval card — review the push again.',
     sensitiveBlocked: (paths) =>
       `Commit blocked: possible sensitive files (secrets, keys or tokens) in ${paths}. Take them out of the commit or switch to "Warn" in Settings › Security.`,
     cloneUrlStartsWithDash: 'Invalid URL: a repository URL cannot start with "-".',
@@ -467,6 +469,7 @@ const en: MainMessages = {
 const es: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    pushTargetChanged: 'La rama o el remoto cambió desde la tarjeta de aprobación — vuelve a revisar el envío.',
     sensitiveBlocked: (paths) =>
       `Commit bloqueado: posibles archivos sensibles (secretos, claves o tokens) en ${paths}. Sácalos del commit o cambia a "Avisar" en Configuración › Seguridad.`,
     cloneUrlStartsWithDash: 'URL no válida: una URL de repositorio no puede empezar con "-".',
@@ -695,6 +698,7 @@ const es: MainMessages = {
 const zhCN: MainMessages = {
   sentences: (first, second) => `${first}${second}`,
   git: {
+    pushTargetChanged: '分支或远程仓库在审批后已发生变化，请重新确认后再推送。',
     sensitiveBlocked: (paths) =>
       `已阻止提交。${paths} 中可能包含敏感文件（如密码、密钥或令牌）。请将这些文件移出本次提交，或在“设置 › 安全”中改为“警告”。`,
     cloneUrlStartsWithDash: '仓库 URL 无效，不能以“-”开头。',

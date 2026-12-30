@@ -221,7 +221,7 @@ export default function TooltipLayer(): JSX.Element | null {
       id={tooltipId}
       role="tooltip"
       data-placement={pos?.placement}
-      className={`app-tooltip pointer-events-none fixed z-[100] max-w-[min(360px,calc(100vw-16px))] rounded-md border border-default-border bg-coal-raised px-2.5 py-1.5 text-caption leading-snug text-primary-text text-balance shadow-floating [overflow-wrap:anywhere] ${
+      className={`app-tooltip pointer-events-none fixed z-[100] max-w-[min(360px,calc(100vw-16px))] rounded-md border border-default-border bg-coal-raised px-2.5 py-1.5 text-caption leading-snug text-primary-text shadow-floating break-words ${
         pos ? '' : 'invisible'
       }`}
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0 }}

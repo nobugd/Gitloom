@@ -1,4 +1,4 @@
-# Gitloom
+<h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>
 
 **Español** · [English](README.md) · [简体中文](README.zh-CN.md)
 

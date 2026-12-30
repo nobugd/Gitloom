@@ -284,4 +284,5 @@ const zhCN: M = {
   notificationManyTitle: (count) => `${count} 条新消息`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN } as const

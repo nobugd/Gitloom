@@ -1,4 +1,4 @@
-import { allTranslations } from './i18n'
+import { allMainTranslations } from './i18n/mainOnly'
 import type { BranchIntegration } from './generated/BranchIntegration'
 import type { CloneProgress } from './generated/CloneProgress'
 import type { CommitRef } from './generated/CommitRef'
@@ -185,7 +185,7 @@ export function sameRepoStatus(a: RepoStatus | null, b: RepoStatus | null): bool
 // renderer recognises it by its text (in any app language, since the main
 // process may have thrown it before a language switch) and offers a force push.
 export function isHistoryRewrittenMessage(message: string): boolean {
-  return allTranslations((m) => m.main.git.historyRewritten).some((text) => message.includes(text))
+  return allMainTranslations((m) => m.git.historyRewritten).some((text) => message.includes(text))
 }
 
 /**

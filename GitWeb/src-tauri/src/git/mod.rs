@@ -1,5 +1,4 @@
-//! Git, run as the `git` program: same behaviour as the user's own git
-//! (config, hooks, credential helpers, LFS), nothing reimplemented.
+//! Git 写入与复杂查询使用用户的 Git，简单元数据读取见 fast。
 //!
 //! Commands that write are serialized per repository, so two of them never
 //! race over `.git/index.lock`; reads skip that queue (a status refresh does
@@ -22,6 +21,8 @@ use crate::error::{AppError, AppResult, Msg};
 use crate::ipc::Args;
 use crate::msg;
 use crate::proc::{self, ChunkFn, RunError, RunOptions};
+
+mod fast;
 
 /// Status, staging, diffs, commits, case collisions, init.
 pub mod repo;
@@ -230,6 +231,9 @@ pub fn literal_path(relative_path: &str) -> String {
 }
 
 pub async fn ref_exists(cwd: &Path, reference: &str) -> AppResult<bool> {
+    if reference.starts_with("refs/") && fast::resolve_refs_only(cwd).and_then(|d| d.oid(reference)).is_some() {
+        return Ok(true);
+    }
     Ok(read(&["rev-parse", "--verify", "--quiet", reference], cwd).await?.ok())
 }
 

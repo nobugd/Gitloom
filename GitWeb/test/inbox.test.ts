@@ -306,3 +306,18 @@ describe('layoutSky', () => {
     expect(sky.path).toBe('')
   })
 })
+
+it('存储不可用时仍能初始化并在内存中标记星标已读', async () => {
+  vi.resetModules()
+  const original = localStorage
+  const fail = (): never => { throw new Error('存储不可用') }
+  vi.stubGlobal('localStorage', { getItem: fail, setItem: fail })
+  try {
+    const { useInboxStore: inbox } = await import('../src/renderer/src/store/inboxStore')
+    const before = inbox.getState().starsSeenAt
+    inbox.getState().markStarsSeen()
+    expect(inbox.getState().starsSeenAt).toBeGreaterThan(before)
+  } finally {
+    vi.stubGlobal('localStorage', original)
+  }
+})

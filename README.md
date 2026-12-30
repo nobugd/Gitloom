@@ -9,7 +9,7 @@
   <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="Latest release"></a>
 </p>
 
-<h1 align="center">Gitloom</h1>
+<h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>
 
 <p align="center">
   <strong>A Windows-first local-first desktop Git client (with Linux builds) — with an AI assistant that asks before it touches your repository.</strong>

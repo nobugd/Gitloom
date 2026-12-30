@@ -5,7 +5,8 @@ import Markdown from '../components/Markdown'
 import AboutGraph from '../components/AboutGraph'
 import Github from '../components/icons/Github'
 import type { UpdateStatus } from '../../../shared/updates'
-import { allTranslations, type Locale, type Messages } from '../../../shared/i18n'
+import { allMainTranslations } from '../../../shared/i18n/mainOnly'
+import type { Locale, Messages } from '../../../shared/i18n'
 import { useLocale, useT } from '../lib/i18n'
 
 type AboutMessages = Messages['about']
@@ -40,7 +41,7 @@ function updateMessage(t: Messages, status: UpdateStatus, targetVersion: string 
       return t.about.idle
     case 'disabled':
       // Main fixes this reason at startup; follow a later language switch.
-      return allTranslations((m) => m.main.updater.onlyInstalled).includes(status.reason)
+      return allMainTranslations((m) => m.updater.onlyInstalled).includes(status.reason)
         ? t.main.updater.onlyInstalled
         : status.reason
     case 'checking':

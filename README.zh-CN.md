@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台：Windows、Linux">
 </p>
 
-<h1 align="center">Gitloom</h1>
+<h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>
 
 <p align="center">
   <strong>以 Windows 为主的本地优先桌面 Git 客户端（同时提供 Linux 构建）—— 内置一位动手前先征求你同意的 AI 助手。</strong>

@@ -20,7 +20,17 @@ fn lock_for(path: &Path) -> Arc<Mutex<()>> {
 
 /// The file's JSON, or None when it is missing or unreadable.
 pub fn read_json(path: &Path) -> Option<Value> {
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+    try_read_json(path).ok().flatten()
+}
+
+// 启动读取允许回退到默认值，写入前只有文件不存在才允许初始化。
+fn try_read_json(path: &Path) -> io::Result<Option<Value>> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map(Some)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, format!("JSON 格式错误，无法读取 {}：{err}", path.display()))),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
 }
 
 // Windows can briefly refuse a rename onto a file that antivirus or the search
@@ -44,7 +54,7 @@ fn rename_with_retry(temp: &Path, target: &Path) -> io::Result<()> {
 /// both start from the same stale copy.
 pub fn update_json<T: Serialize>(path: &Path, updater: impl FnOnce(Option<Value>) -> T) -> io::Result<T> {
     with_lock(path, || {
-        let next = updater(read_json(path));
+        let next = updater(try_read_json(path)?);
         write_json(path, &next)?;
         Ok(next)
     })

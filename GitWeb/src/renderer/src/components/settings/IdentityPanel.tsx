@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
-import { AlertTriangle, Check, FolderOpen, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { m } from 'motion/react'
+import { AlertTriangle, Check, ChevronRight, FolderOpen, Globe, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
 import GithubIcon from '../icons/Github'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useGithubAuthStore } from '../../store/githubAuthStore'
@@ -11,12 +12,17 @@ import {
   isValidEmail,
   isValidName,
   type GithubIdentitySuggestion,
+  type GitIdentityValues,
   type IdentityOverview,
   type IdentityProfile,
   type RepoIdentity
 } from '../../../../shared/identity'
 
 const GITHUB_HOST = 'github.com'
+
+function notifyIdentityChanged(): void {
+  window.dispatchEvent(new CustomEvent('gitloom:identity-changed'))
+}
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)
@@ -43,22 +49,44 @@ function IdentityDisc({ name, tone = 'blue' }: { name: string | null | undefined
   )
 }
 
-/** How commits in the open repository will be signed, and what to do when that looks wrong. */
+/** How commits in the open repository will be signed, with direct local override control. */
 function RepoIdentityCard({
   repo,
+  localIdentity,
+  globalIdentity,
   profiles,
-  onApplied
+  onUpdated
 }: {
   repo: RepoIdentity
+  localIdentity: GitIdentityValues | null
+  globalIdentity: GitIdentityValues
   profiles: IdentityProfile[]
-  onApplied: (repo: RepoIdentity) => void
+  onUpdated: (repo: RepoIdentity, local: GitIdentityValues) => void
 }): JSX.Element {
   const t = useT().settings.identity
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
+  const nameId = useId()
+  const emailId = useId()
+  const hasLocalName = Boolean(localIdentity?.name?.trim())
+  const hasLocalEmail = Boolean(localIdentity?.email?.trim())
+  const hasAnyLocal = repo.source === 'local' || hasLocalName || hasLocalEmail
+  const isPartialLocal = hasAnyLocal && hasLocalName !== hasLocalEmail
+
+  const [mode, setMode] = useState<'inherit' | 'local'>(hasAnyLocal ? 'local' : 'inherit')
+  const [name, setName] = useState(localIdentity?.name ?? repo.name ?? globalIdentity.name ?? '')
+  const [email, setEmail] = useState(localIdentity?.email ?? repo.email ?? globalIdentity.email ?? '')
   const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
   const problem = identityProblem(repo, profiles)
   const profile = repo.profileId ? profiles.find((p) => p.id === repo.profileId) : null
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 2200)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   const source =
     repo.source === 'profile'
@@ -71,12 +99,72 @@ function RepoIdentityCard({
             ? t.sourceOther
             : null
 
+  const emailInvalid = email.trim() !== '' && !isValidEmail(email)
+  const changed =
+    !hasAnyLocal ||
+    isPartialLocal ||
+    name.trim() !== (localIdentity?.name ?? '') ||
+    email.trim() !== (localIdentity?.email ?? '')
+  const canSaveLocal = changed && isValidName(name) && isValidEmail(email) && !busy
+
+  async function switchToInherit(): Promise<void> {
+    if (!currentRepoPath || !hasAnyLocal) {
+      setMode('inherit')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await window.api.identity.clearRepo(currentRepoPath)
+      setMode('inherit')
+      onUpdated(next, { name: null, email: null })
+      notifyIdentityChanged()
+      setSaved(true)
+    } catch (err) {
+      setError(t.saveError(errorText(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function switchToLocal(): void {
+    setMode('local')
+    setError(null)
+    if (!name.trim()) setName(repo.name ?? globalIdentity.name ?? '')
+    if (!email.trim()) setEmail(repo.email ?? globalIdentity.email ?? '')
+  }
+
+  async function saveLocal(): Promise<void> {
+    if (!currentRepoPath || !canSaveLocal) return
+    setBusy(true)
+    setError(null)
+    try {
+      const trimmed = { name: name.trim(), email: email.trim() }
+      const next = await window.api.identity.setRepo(currentRepoPath, trimmed)
+      onUpdated(next, trimmed)
+      notifyIdentityChanged()
+      setSaved(true)
+    } catch (err) {
+      setError(t.saveError(errorText(err)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function apply(profileId: string): Promise<void> {
     if (!currentRepoPath) return
     setBusy(true)
     setError(null)
     try {
-      onApplied(await window.api.identity.applyProfile(currentRepoPath, profileId))
+      const next = await window.api.identity.applyProfile(currentRepoPath, profileId)
+      const picked = profiles.find((p) => p.id === profileId)
+      const nextLocal = picked ? { name: picked.name, email: picked.email } : { name: next.name, email: next.email }
+      setMode('local')
+      setName(nextLocal.name ?? '')
+      setEmail(nextLocal.email ?? '')
+      onUpdated(next, nextLocal)
+      notifyIdentityChanged()
+      setSaved(true)
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -100,7 +188,15 @@ function RepoIdentityCard({
           )}
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {source && (
-              <span className="rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 text-label text-secondary-text">{source}</span>
+              <span
+                className={`rounded-pill border px-2 py-0.5 text-label ${
+                  repo.source === 'local'
+                    ? 'border-command-blue/35 bg-command-blue-soft text-command-blue'
+                    : 'border-default-border bg-coal-raised text-secondary-text'
+                }`}
+              >
+                {source}
+              </span>
             )}
             {repo.remoteOwner && (
               <span className="rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 text-label text-secondary-text">
@@ -110,6 +206,133 @@ function RepoIdentityCard({
           </div>
         </div>
       </div>
+
+      {/* Mode switch: inherit global/folder rule vs dedicated project override (.git/config) */}
+      <div className="settings-row flex flex-col gap-3">
+        <div className="inline-flex w-fit items-center gap-1 rounded-[8px] border border-default-border bg-coal-raised/70 p-0.5" role="radiogroup" aria-label={t.repoHeading}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === 'inherit'}
+            disabled={busy}
+            onClick={() => void switchToInherit()}
+            className={`relative inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
+              mode === 'inherit'
+                ? 'text-primary-text'
+                : 'text-secondary-text hover:text-primary-text'
+            }`}
+          >
+            {mode === 'inherit' && (
+              <m.span
+                layoutId="identity-mode-pill"
+                transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-[6px] bg-obsidian-panel shadow-sm"
+              />
+            )}
+            <Globe size={12} className="relative z-10" aria-hidden />
+            <span className="relative z-10">{t.repoModeInherit}</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === 'local'}
+            disabled={busy}
+            onClick={switchToLocal}
+            className={`relative inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2.5 text-caption font-medium transition-colors ${
+              mode === 'local'
+                ? 'text-primary-text'
+                : 'text-secondary-text hover:text-primary-text'
+            }`}
+          >
+            {mode === 'local' && (
+              <m.span
+                layoutId="identity-mode-pill"
+                transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }}
+                aria-hidden
+                className="pointer-events-none absolute inset-0 rounded-[6px] bg-obsidian-panel shadow-sm"
+              />
+            )}
+            <Pencil size={12} className="relative z-10" aria-hidden />
+            <span className="relative z-10">{t.repoModeLocal}</span>
+          </button>
+        </div>
+
+        {mode === 'inherit' ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-caption text-secondary-text">{t.repoInheritNote}</p>
+            {saved && (
+              <span className="flex shrink-0 items-center gap-1 text-caption text-success-green" role="status">
+                <Check size={13} aria-hidden /> {t.saved}
+              </span>
+            )}
+          </div>
+        ) : (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (canSaveLocal) void saveLocal()
+            }}
+          >
+            {isPartialLocal && (
+              <p className="flex items-start gap-2 rounded-md border border-warning-amber/30 bg-warning-amber-soft px-2.5 py-2 text-caption text-primary-text">
+                <AlertTriangle size={14} className="mt-px shrink-0 text-warning-amber" aria-hidden />
+                <span>{t.repoPartialOverride}</span>
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label htmlFor={nameId} className="flex flex-col gap-1.5 text-caption text-secondary-text">
+                {t.name}
+                <input id={nameId} className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.namePlaceholder} autoComplete="name" />
+              </label>
+              <label htmlFor={emailId} className="flex flex-col gap-1.5 text-caption text-secondary-text">
+                {t.email}
+                <input
+                  id={emailId}
+                  className="field"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.emailPlaceholder}
+                  aria-invalid={emailInvalid || undefined}
+                  autoComplete="email"
+                />
+                {emailInvalid && <span className="text-danger-red">{t.invalidEmail}</span>}
+              </label>
+            </div>
+            {profiles.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-label text-tertiary-text">{t.repoQuickFill}:</span>
+                {profiles.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setName(p.name)
+                      setEmail(p.email)
+                    }}
+                    className="rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 text-label text-secondary-text transition-colors hover:border-command-blue/40 hover:text-primary-text"
+                  >
+                    {p.account ?? p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-3">
+              {saved && (
+                <span className="flex items-center gap-1 text-caption text-success-green" role="status">
+                  <Check size={13} aria-hidden /> {t.saved}
+                </span>
+              )}
+              <button type="submit" className="btn-primary h-8 px-3" disabled={!canSaveLocal}>
+                {busy ? t.saving : t.save}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
       {problem?.kind === 'mismatch' && (
         <div className="settings-row flex flex-col gap-2.5 bg-warning-amber-soft">
           <p className="flex items-start gap-2.5 text-caption text-primary-text">
@@ -448,6 +671,7 @@ export default function IdentityPanel(): JSX.Element {
   const t = useT().settings.identity
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const [overview, setOverview] = useState<IdentityOverview | null>(null)
+  const [localIdentity, setLocalIdentity] = useState<GitIdentityValues | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -455,14 +679,22 @@ export default function IdentityPanel(): JSX.Element {
 
   useEffect(() => {
     let alive = true
-    window.api.identity
-      .getOverview(currentRepoPath)
-      .then((o) => alive && setOverview(o))
+    Promise.all([
+      window.api.identity.getOverview(currentRepoPath),
+      currentRepoPath ? window.api.git.getIdentity(currentRepoPath).then((id) => id.local, () => null) : Promise.resolve(null)
+    ])
+      .then(([o, local]) => {
+        if (!alive) return
+        setOverview(o)
+        setLocalIdentity(local)
+      })
       .catch((err) => alive && setLoadError(errorText(err)))
     return () => {
       alive = false
     }
   }, [currentRepoPath])
+
+  const repoFolderName = currentRepoPath ? currentRepoPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? null : null
 
   /** Saves the list, then re-reads the repository so its card follows the new profiles. */
   async function saveProfiles(profiles: IdentityProfile[]): Promise<void> {
@@ -471,6 +703,12 @@ export default function IdentityPanel(): JSX.Element {
     setOverview({ ...saved, repo })
     // Settings store mirrors settings.json; keep it in step for the commit box.
     await useAppSettingsStore.getState().loadSettings()
+  }
+
+  async function handleGlobalSaved(saved: IdentityOverview): Promise<void> {
+    const repo = currentRepoPath ? (await window.api.identity.getOverview(currentRepoPath)).repo : null
+    setOverview({ ...saved, repo })
+    notifyIdentityChanged()
   }
 
   async function submitDraft(draft: ProfileDraft): Promise<void> {
@@ -511,10 +749,38 @@ export default function IdentityPanel(): JSX.Element {
 
   return (
     <>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-default-border bg-coal-raised/55 px-3 py-2 text-[11.5px] text-secondary-text">
+        <span className="font-medium text-tertiary-text">{t.precedenceLabel}:</span>
+        {t.precedenceChain.map((step, i) => (
+          <span key={step} className="inline-flex items-center gap-1.5">
+            {i > 0 && <ChevronRight size={12} className="text-tertiary-text" aria-hidden />}
+            <span className={i === 0 ? 'font-medium text-primary-text' : ''}>{step}</span>
+          </span>
+        ))}
+      </div>
+
       {overview.repo && (
         <section className="flex flex-col gap-2.5">
-          <h2 className="settings-heading">{t.repoHeading}</h2>
-          <RepoIdentityCard repo={overview.repo} profiles={overview.profiles} onApplied={(repo) => setOverview({ ...overview, repo })} />
+          <div className="flex items-center gap-2">
+            <h2 className="settings-heading">{t.repoHeading}</h2>
+            {repoFolderName && (
+              <span className="truncate rounded-pill border border-default-border bg-coal-raised px-2 py-0.5 font-mono text-label text-secondary-text">
+                {repoFolderName}
+              </span>
+            )}
+          </div>
+          <RepoIdentityCard
+            key={currentRepoPath ?? 'none'}
+            repo={overview.repo}
+            localIdentity={localIdentity}
+            globalIdentity={overview.global}
+            profiles={overview.profiles}
+            onUpdated={(repo, local) => {
+              setOverview({ ...overview, repo })
+              setLocalIdentity(local)
+            }}
+          />
+          <p className="text-caption text-tertiary-text">{t.repoHint}</p>
         </section>
       )}
 
@@ -523,7 +789,7 @@ export default function IdentityPanel(): JSX.Element {
         <GlobalIdentityForm
           key={`${overview.global.name}|${overview.global.email}`}
           overview={overview}
-          onSaved={(saved) => setOverview({ ...saved, repo: overview.repo })}
+          onSaved={(saved) => void handleGlobalSaved(saved)}
         />
         <p className="text-caption text-tertiary-text">{t.globalHint}</p>
       </section>

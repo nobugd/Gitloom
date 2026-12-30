@@ -483,6 +483,9 @@ function nextRequestId(): string {
   return `req-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
+// 设置和凭据必须来自同一次请求，旧密钥不能覆盖新选择。
+let settingsEpoch = 0
+
 export const useAiStore = create<AiState>((set, get) => ({
   settings: null,
   apiKey: '',
@@ -499,12 +502,14 @@ export const useAiStore = create<AiState>((set, get) => ({
   pendingFix: null,
 
   loadSettings: async () => {
+    const epoch = ++settingsEpoch
     const settings = await window.api.ai.getSettings()
     const apiKey = (await window.api.secrets.get(credentialKey(settings.activeProvider)).catch(() => null)) ?? ''
-    set({ settings, apiKey })
+    if (epoch === settingsEpoch) set({ settings, apiKey })
   },
 
   saveSettings: async (settings: AiSettings) => {
+    const epoch = ++settingsEpoch
     const live = get().settings
     const merged = {
       ...settings,
@@ -517,7 +522,7 @@ export const useAiStore = create<AiState>((set, get) => ({
     }
     await window.api.ai.setSettings(merged)
     const apiKey = (await window.api.secrets.get(credentialKey(merged.activeProvider)).catch(() => null)) ?? ''
-    set({ settings: merged, apiKey, models: [] })
+    if (epoch === settingsEpoch) set({ settings: merged, apiKey, models: [] })
   },
 
   updateInvestigationSettings: async (partial) => {
@@ -531,6 +536,7 @@ export const useAiStore = create<AiState>((set, get) => ({
   setChatReasoningEffort: (effort) => set({ chatReasoningEffort: effort }),
 
   setApiKey: (key: string) => {
+    settingsEpoch++
     const { settings } = get()
     set({ apiKey: key })
     if (settings) {

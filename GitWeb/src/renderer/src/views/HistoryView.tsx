@@ -313,14 +313,15 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const createTag = useRepoStore((s) => s.createTag)
   const pushTag = useRepoStore((s) => s.pushTag)
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
-  const [query, setQuery] = useState('')
-  const [useRegex, setUseRegex] = useState(false)
-  const [matchCase, setMatchCase] = useState(false)
-  const [authorFilter, setAuthorFilter] = useState<string | null>(null)
-  const [dateFilter, setDateFilter] = useState<{ kind: 'all' | '1d' | '7d' | '30d' | '90d'; cutoffMs: number | null }>({
-    kind: 'all',
-    cutoffMs: null
+  const [saved] = useState(() => {
+    const { currentRepoPath, repoViewContext } = useRepoStore.getState()
+    return currentRepoPath ? repoViewContext[currentRepoPath]?.history : undefined
   })
+  const [query, setQuery] = useState(saved?.query ?? '')
+  const [useRegex, setUseRegex] = useState(saved?.useRegex ?? false)
+  const [matchCase, setMatchCase] = useState(saved?.matchCase ?? false)
+  const [authorFilter, setAuthorFilter] = useState(saved?.authorFilter ?? null)
+  const [dateFilter, setDateFilter] = useState(saved?.dateFilter ?? { kind: 'all' as const, cutoffMs: null })
   const [pathDraft, setPathDraft] = useState('')
   const [openFilterMenu, setOpenFilterMenu] = useState<{
     kind: 'branch' | 'user' | 'date' | 'paths' | 'overflow'
@@ -560,7 +561,24 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     return count
   }, [graph, log])
 
-  const [requestedPage, setPage] = useState(1)
+  const [requestedPage, setPage] = useState(saved?.requestedPage ?? 1)
+  const restoreHash = useRef(saved?.hash)
+  const hash = selectedCommit?.hash ?? null
+  useEffect(() => {
+    // 显式跳转优先，只恢复当前日志仍包含的提交，避免清空选择后再次自动打开。
+    if (hash || historyFocus) restoreHash.current = null
+    if (!restoreHash.current || !log.length) return
+    const target = restoreHash.current
+    restoreHash.current = null
+    if (log.some((entry) => entry.hash === target)) void selectCommit(target)
+  }, [hash, historyFocus, log, selectCommit])
+
+  useEffect(() => {
+    if (!currentRepoPath) return
+    useRepoStore.getState().saveViewContext(currentRepoPath, {
+      history: { query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, limit: log.length }
+    })
+  }, [currentRepoPath, query, useRegex, matchCase, authorFilter, dateFilter, requestedPage, logPath, logBranch, logScope, hash, log.length])
   const pageKey = `${query}\0${useRegex}\0${matchCase}\0${authorFilter ?? ''}\0${dateFilter.kind}\0${logPath ?? ''}\0${logBranch ?? ''}`
   const [pageKeyShown, setPageKeyShown] = useState(pageKey)
   if (pageKeyShown !== pageKey) {

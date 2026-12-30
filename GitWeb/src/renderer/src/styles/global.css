@@ -1,9 +1,94 @@
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
 @import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/inter/files/inter-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/inter/files/inter-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/inter/files/inter-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/inter/files/inter-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(@fontsource/inter/files/inter-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(@fontsource/inter/files/inter-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* Design tokens sourced from DESIGN.md (Gitloom design system) —
    colors, typography, radius, and elevation are copied from that file.
@@ -980,82 +1065,7 @@
     background: radial-gradient(1200px 520px at 50% -10%, color-mix(in srgb, var(--color-command-blue) 7%, transparent), transparent 70%), var(--color-midnight-base);
   }
 
-  /* Start-screen action tiles. Two pointer-tracked layers sit under the
-     content: a soft Command Blue spotlight on the face, and a one-pixel edge
-     light (a masked border ring) that brightens only near the cursor. Both
-     are hover feedback, not ambient glow, and fade out when the pointer
-     leaves. The tiles also arrive in a short stagger. */
-  .action-tile {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-color: var(--color-default-border);
-    background-color: var(--color-obsidian-panel);
-    transition:
-      transform 300ms var(--ease-out-expo),
-      border-color 200ms ease-out,
-      background-color 200ms ease-out;
-    animation: rise-in 560ms var(--ease-out-expo) backwards;
-  }
-  .action-tile:nth-child(2) {
-    animation-delay: 50ms;
-  }
-  .action-tile:nth-child(3) {
-    animation-delay: 100ms;
-  }
-  .action-tile:nth-child(4) {
-    animation-delay: 150ms;
-  }
-  .action-tile::before,
-  .action-tile::after {
-    content: '';
-    position: absolute;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 300ms ease-out;
-  }
-  .action-tile::before {
-    inset: 0;
-    z-index: -1;
-    background: radial-gradient(
-      280px circle at var(--mx, 50%) var(--my, 0%),
-      var(--color-command-blue-soft),
-      transparent 70%
-    );
-  }
-  .action-tile::after {
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: radial-gradient(
-      160px circle at var(--mx, 50%) var(--my, 0%),
-      color-mix(in srgb, var(--color-command-blue) 45%, transparent),
-      transparent 70%
-    );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-  }
-  .action-tile:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--color-primary-text) 14%, transparent);
-  }
-  .action-tile:hover:not(:disabled)::before,
-  .action-tile:hover:not(:disabled)::after,
-  .action-tile.is-active::before {
-    opacity: 1;
-  }
-  .action-tile.is-active {
-    border-color: color-mix(in srgb, var(--color-command-blue) 60%, transparent);
-    background-color: var(--color-active-overlay);
-  }
-  .action-tile:active:not(:disabled) {
-    transform: translateY(0) scale(0.99);
-  }
-
-  /* Recent-repository cards: hover tints the edge and the icon tile toward
+  /* Recent-repository cards: hover tints the edge toward
      Command Blue (the card opens the repo). No overflow clipping here — the
      "move to folder" menu is absolutely positioned inside the card. */
   .repo-card {
@@ -1069,22 +1079,6 @@
   .repo-card:hover {
     border-color: color-mix(in srgb, var(--color-command-blue) 35%, transparent);
     background-color: color-mix(in srgb, var(--color-command-blue) 4%, var(--color-obsidian-panel));
-  }
-  .repo-card-icon {
-    border-color: var(--color-default-border);
-    background-color: var(--color-coal-raised);
-    color: var(--color-secondary-text);
-    transition:
-      background-color 250ms ease-out,
-      border-color 250ms ease-out,
-      color 250ms ease-out,
-      transform 300ms var(--ease-out-expo);
-  }
-  .repo-card:hover .repo-card-icon {
-    border-color: color-mix(in srgb, var(--color-command-blue) 40%, transparent);
-    background-color: var(--color-command-blue-soft);
-    color: var(--color-command-blue);
-    transform: scale(1.05);
   }
 
   /* "Gerar com Agente" — the one control that hands a field to the AI. A
@@ -1568,10 +1562,6 @@
     animation: graph-node-pulse 1.4s ease-out 3;
     transform-box: fill-box;
     transform-origin: center;
-  }
-
-  .plus-minus-bar {
-    @apply flex h-1.5 w-full overflow-hidden rounded-pill bg-default-border;
   }
 }
 
@@ -2396,6 +2386,13 @@
       inset 0 0 0 1px rgb(255 255 255 / 0.06);
     mask: radial-gradient(closest-side, #000 calc(100% - var(--feather, 1px)), transparent 100%);
     pointer-events: none;
+  }
+  /* 保留 Gitin 的动作和状态提示，隐藏会遮住不规则轮廓的圆形底板。 */
+  .gitin[data-bloub] {
+    box-shadow: none;
+  }
+  .gitin[data-bloub]::before {
+    content: none;
   }
   /* Pearl and white: a white gel body, lit from above by a wide reflection, with
      Gitin's colour glowing up from inside and a darker rim to round it off. */
@@ -4380,9 +4377,6 @@
     color: var(--color-obsidian-panel);
     background: var(--tone);
   }
-  .merge-box-actions {
-    border-top: 1px solid color-mix(in oklab, var(--tone) 18%, transparent);
-  }
 
   .pr-comment {
     background: var(--color-hover-overlay);
@@ -4547,25 +4541,6 @@
     color: var(--color-command-blue);
     background: var(--color-command-blue-soft);
   }
-
-  .recent-spine {
-    position: absolute;
-    top: 18px;
-    bottom: 18px;
-    left: 13.5px;
-    width: 1px;
-    background: var(--color-default-border);
-  }
-  .recent-row {
-    transition: background-color 120ms var(--ease-out-expo);
-  }
-  .recent-row:hover {
-    background: var(--color-hover-overlay);
-  }
-  .recent-row:focus-visible {
-    outline: 2px solid var(--color-command-blue);
-    outline-offset: -2px;
-  }
 }
 
 @keyframes churn-rise {
@@ -4620,23 +4595,42 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: var(--text-caption);
+    padding-inline: 2px;
+    font-size: 11.5px;
     font-weight: 600;
+    letter-spacing: 0.01em;
     color: var(--color-secondary-text);
+  }
+
+  .settings-nav-eyebrow {
+    padding: 10px 10px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-tertiary-text);
+  }
+  .settings-nav-eyebrow:first-child {
+    padding-top: 2px;
+  }
+
+  .settings-panel-header {
+    padding-bottom: 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-default-border) 82%, transparent);
   }
 
   .settings-group {
     overflow: hidden;
-    border-radius: var(--radius-lg);
+    border-radius: 12px;
     border: 1px solid var(--color-default-border);
     background: var(--color-obsidian-panel);
-    box-shadow: var(--shadow-raised);
+    box-shadow: 0 1px 2px color-mix(in srgb, black 4%, transparent);
   }
   .settings-row {
-    padding: 10px 14px;
+    padding: 13px 16px;
   }
   .settings-group > * + * {
-    border-top: 1px solid var(--color-default-border);
+    border-top: 1px solid color-mix(in srgb, var(--color-default-border) 80%, transparent);
   }
   .settings-link {
     transition: background-color 120ms var(--ease-out-expo);
@@ -4653,11 +4647,12 @@
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
     color: var(--icon-ink, var(--color-secondary-text));
-    background: color-mix(in oklab, var(--icon-ink, var(--color-tertiary-text)) 13%, transparent);
+    background: color-mix(in oklab, var(--icon-ink, var(--color-tertiary-text)) 11%, transparent);
+    border: 1px solid color-mix(in oklab, var(--icon-ink, var(--color-tertiary-text)) 18%, transparent);
   }
   .settings-icon.is-blue {
     --icon-ink: var(--color-command-blue);
@@ -5668,12 +5663,6 @@
     pointer-events: none;
   }
 
-  .nl-pill-active {
-    background: var(--color-action-surface);
-    color: var(--color-action-ink);
-    font-weight: 600;
-  }
-
   /* Unified high-clarity tree rows shared by BranchTree & ProjectExplorer.
      Fixed 5-column grid ensures folder icons and sibling leaf icons sit on
      the exact same vertical axis, and hover actions never steal label width. */
@@ -6081,9 +6070,6 @@
 .wb-tree-pane { overflow-y: auto; }
 .wb-tree-pane > section { flex-shrink: 0; }
 .wb-tree-pane > [role='grid'] { min-height: 48px; padding-top: 4px; padding-bottom: 6px; }
-.wb-file-filter { padding: 4px 12px; border: 0; }
-.wb-file-filter .field { background: transparent; padding-inline: 6px; border-radius: 4px; }
-.wb-file-filter [role='tooltip'] { max-width: min(256px, 68vw); }
 .wb-tree-pane [role='presentation'] { padding-inline: 8px; }
 .wb-tree-pane > [role='grid']:has(.wb-file-row) { overscroll-behavior: contain; }
 
@@ -6166,49 +6152,123 @@
   font-weight: 500;
 }
 .wb-commit-panel .field > div > span { top: 7px; right: 10px; font-size: 11px; }
+.field .commit-description {
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 38px),
+    rgb(0 0 0 / 0.16) calc(100% - 10px),
+    transparent 100%
+  );
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.field:hover .commit-description,
+.field:focus-within .commit-description {
+  scrollbar-color: color-mix(in srgb, var(--color-primary-text) 20%, transparent) transparent;
+}
+.field .commit-description::-webkit-scrollbar { width: 6px; }
+.field .commit-description::-webkit-scrollbar-track { background: transparent; }
+.field .commit-description::-webkit-scrollbar-thumb {
+  background: transparent;
+  background-clip: content-box;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+}
+.field:hover .commit-description::-webkit-scrollbar-thumb,
+.field:focus-within .commit-description::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-primary-text) 18%, transparent);
+  background-clip: content-box;
+}
+.field .commit-description::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-primary-text) 34%, transparent);
+  background-clip: content-box;
+}
 .wb-commit-panel .commit-description {
-  flex: 1 1 0; min-height: 63px; padding: 7px 40px 40px 10px;
+  flex: 1 1 0; min-height: 60px; max-height: none; padding: 7px 12px 42px 10px;
   color: var(--color-secondary-text);
 }
-.wb-commit-panel .field > div:last-child { padding: 0 6px 6px; }
+.wb-commit-panel .wb-commit-footer { padding: 0 10px 7px; }
 .wb-commit-panel .btn-agent-icon {
-  width: 24px; height: 24px; border-radius: 6px; box-shadow: none;
-  border: 1px solid var(--color-default-border);
-  background: color-mix(in srgb, var(--color-coal-raised) 88%, transparent);
+  width: 26px; height: 26px; border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--color-default-border) 88%, transparent);
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
   color: var(--color-secondary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
 .wb-commit-panel .btn-agent-icon:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-command-blue) 50%, var(--color-default-border));
   color: var(--color-command-blue);
-  background: color-mix(in srgb, var(--color-command-blue) 10%, var(--color-coal-raised));
+  background: color-mix(in srgb, var(--color-command-blue) 12%, var(--color-obsidian-panel));
 }
-.wb-commit-panel .btn-agent-icon:disabled { opacity: .45; }
+.wb-commit-panel .btn-agent-icon:disabled:not(.is-generating) { opacity: .45; }
 .wb-commit-panel .wb-commit-actions { gap: 6px; }
 .wb-commit-panel .wb-commit-actions > button { flex: 0 1 auto; }
 .wb-commit-panel :is(.btn-primary,.btn-secondary) {
-  height: 28px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  height: 26px; border-radius: 7px; font-size: 12px; font-weight: 500;
   padding-inline: 11px;
 }
 .wb-commit-panel .wb-commit-actions button[aria-haspopup] {
-  width: 28px; padding-inline: 0; justify-content: center;
-  border-radius: 6px;
+  width: 26px; padding-inline: 0; justify-content: center;
+  border-radius: 7px;
 }
-/* Floating ghost actions: no resting background, only a hover wash. */
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary) {
-  background: transparent; border-color: transparent; box-shadow: none;
+/* Floating glassmorphic action pills inside the commit composer:
+   zero footer strip behind them; text feathers softly via mask-image while
+   each button floats cleanly with frosted depth & hairline border. */
+.field .wb-commit-actions .btn-primary {
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 16%, transparent),
+    0 1px 2px color-mix(in srgb, black 10%, transparent);
+}
+.field .wb-commit-actions .btn-primary:disabled,
+.field .wb-commit-actions .btn-primary.is-muted:not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-coal-raised) 84%, transparent);
+  backdrop-filter: blur(12px);
+  color: var(--color-tertiary-text);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-default-border) 88%, transparent),
+    0 2px 6px color-mix(in srgb, black 7%, transparent);
+}
+.field .wb-commit-actions .btn-secondary,
+.wb-commit-panel .wb-commit-actions button[aria-haspopup] {
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  border: 1px solid color-mix(in srgb, var(--color-default-border) 88%, transparent);
   color: var(--color-primary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-text) 8%, transparent);
-  border-color: transparent; color: var(--color-primary-text); filter: none;
+.field .wb-commit-actions .btn-secondary:hover:not(:disabled),
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-coal-raised) 92%, var(--color-obsidian-panel));
+  border-color: color-mix(in srgb, var(--color-primary-text) 20%, var(--color-default-border));
+  color: var(--color-primary-text);
+  filter: none;
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-text) 14%, transparent); filter: none;
+.field .wb-commit-actions .btn-secondary:active:not(:disabled),
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary-text) 10%, var(--color-coal-raised));
+  filter: none;
 }
-.field .wb-commit-actions :is(.btn-primary,.btn-secondary):disabled,
-.field .wb-commit-actions .btn-primary.is-muted {
-  background: transparent; border-color: transparent; box-shadow: none;
-  color: var(--color-tertiary-text); opacity: .55;
+.field .wb-commit-actions .btn-secondary:disabled,
+.wb-commit-panel .wb-commit-actions button[aria-haspopup]:disabled {
+  background: color-mix(in srgb, var(--color-coal-raised) 82%, transparent);
+  border-color: color-mix(in srgb, var(--color-default-border) 85%, transparent);
+  color: var(--color-tertiary-text);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 6%, transparent);
+  opacity: .72;
+}
+.wb-commit-panel .wb-commit-actions button[aria-haspopup].is-muted:not(:hover):not(:focus-visible) {
+  background: color-mix(in srgb, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  color: var(--color-secondary-text);
+  box-shadow:
+    0 2px 8px color-mix(in srgb, black 8%, transparent),
+    0 1px 2px color-mix(in srgb, black 5%, transparent);
 }
 
 .wb-branches .branch-search, .wb-log-filter {
@@ -6325,13 +6385,8 @@
 .wb-history-menu-item svg { color: var(--color-tertiary-text); flex-shrink: 0; }
 .wb-history-menu-item:disabled { opacity: .4; }
 
-/* Push Departure Sheet: top-anchored slide with luminous local->remote trajectory beam. */
-.push-sheet-backdrop {
-  animation: push-backdrop-in 180ms ease-out both;
-}
-.push-sheet {
-  animation: push-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
+/* Push Departure Sheet: luminous local->remote trajectory beam & landing pop
+   (sheet entrance/exit itself is driven by Motion spring AnimatePresence). */
 .push-track-line {
   position: absolute;
   inset-inline: 0;
@@ -6388,4 +6443,37 @@
   .push-land-pop {
     animation: none;
   }
+}
+
+/* Global Command Palette (cmdk) */
+.cmdk-group + .cmdk-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--color-default-border) 65%, transparent);
+}
+.cmdk-group [cmdk-group-heading] {
+  padding: 5px 10px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-tertiary-text);
+}
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--color-primary-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 90ms ease;
+}
+.cmdk-item[data-selected='true'] {
+  background: var(--color-selection);
+}
+.cmdk-item:active {
+  transform: scale(0.992);
 }

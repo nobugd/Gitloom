@@ -303,4 +303,5 @@ const zhCN: M = {
   filterApply: '应用'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

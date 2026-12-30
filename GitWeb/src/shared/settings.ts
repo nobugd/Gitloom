@@ -5,6 +5,7 @@ import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
+  GITIN_MATERIALS,
   MAX_CLONE_BASE_FOLDERS,
   MAX_COMMIT_MAX_LENGTH,
   MAX_PROTECTED_BRANCHES,
@@ -16,6 +17,7 @@ export {
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
+  GITIN_MATERIALS,
   MAX_CLONE_BASE_FOLDERS,
   MAX_COMMIT_MAX_LENGTH,
   MAX_PROTECTED_BRANCHES,
@@ -26,7 +28,7 @@ export {
  *  high-contrast variants are derived from prefers-contrast at apply time. */
 export type ColorSchemePreference = 'system' | 'dark' | 'light'
 
-/** How Gitin, the assistant, looks: dark glass, pearl white with glowing eyes, or white with dark eyes. */
+/** Gitin 的经典造型及 Bloub 形象，取值与后端校验共用同一份清单。 */
 export type GitinLook = (typeof GITIN_LOOKS)[number]
 
 /** A colour as `#rrggbb`, or null when it is not one. */
@@ -73,6 +75,8 @@ export interface AppSettings {
   // click on the approval card.
   aiConfirmDanger: boolean
   gitinLook: GitinLook
+  // 经典造型忽略此值，切回 Bloub 时继续使用上次选择的材质。
+  gitinMaterial: (typeof GITIN_MATERIALS)[number]
   // The light of Gitin's eyes and glow as #rrggbb; null keeps the app's blue,
   // which follows the theme.
   gitinColor: string | null

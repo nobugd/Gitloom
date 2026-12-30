@@ -29,6 +29,7 @@ import type {
 import {
   checkRepoUpdate,
   checkingPlaceholder,
+  localCheckPaths,
   failedCheck,
   runWithConcurrency,
   scanReposForUpdates,
@@ -39,6 +40,7 @@ import { getT } from '../lib/i18n'
 import { directPushBlock } from '../lib/branchProtection'
 import { readConflictedFile } from '../lib/conflicts'
 import { displayFolder, isInsidePath, joinPath, pathKey } from '../lib/path'
+import { loadLockedFiles, saveLockedFiles } from '../lib/lockedFiles'
 import { extractHunkPatch, parseFileDiff } from '../../../shared/patch'
 
 export type ViewName = 'changes' | 'history' | 'stash' | 'pullRequests' | 'actions' | 'collaborators' | 'dashboard' | 'messages' | 'settings' | 'about'
@@ -55,11 +57,35 @@ interface SelectedCommit {
   selectedPath: string | null
 }
 
+interface RepoViewContext {
+  history?: {
+    query: string
+    useRegex: boolean
+    matchCase: boolean
+    authorFilter: string | null
+    dateFilter: { kind: 'all' | '1d' | '7d' | '30d' | '90d'; cutoffMs: number | null }
+    requestedPage: number
+    logPath: string | null
+    logBranch: string | null
+    logScope: 'branch' | 'all'
+    hash: string | null
+    limit: number
+  }
+  stashes?: {
+    openHashes: string[]
+    selectedHash: string | null
+    file: { stashHash: string; path: string } | null
+  }
+}
+
 interface RepoState {
+  repoViewContext: Record<string, RepoViewContext>
+  saveViewContext: (path: string, context: RepoViewContext) => void
   currentRepoPath: string | null
   recentRepos: RecentRepository[]
   /** User-created folders on the initial screen, in creation order. */
   repoGroups: RepoGroup[]
+  recentRepoCheckedAt: Record<string, number>
   recentRepoChecks: Record<string, RepoUpdateStatus>
   /** Paths ticked in the recent-repos list for the batch update. */
   selectedRepoPaths: string[]
@@ -133,7 +159,7 @@ interface RepoState {
    * placeholders, writing only what changed — keeps the start screen in step
    * with edits made outside the app. `fetch` also refreshes remote refs.
    */
-  refreshRecentRepoChecks: (options?: { fetch?: boolean }) => Promise<void>
+  refreshRecentRepoChecks: (options?: { fetch?: boolean; visible?: ReadonlySet<string> }) => Promise<void>
   addRecentRepositories: (paths: string[]) => Promise<void>
   removeRecentRepo: (path: string) => Promise<void>
   openRepository: (path: string) => Promise<void>
@@ -146,7 +172,7 @@ interface RepoState {
   cancelClone: (destination: string) => Promise<void>
   reorganizeRepositories: (rootPath: string, confirmedMoves: RepoMove[]) => Promise<ReorganizeResult>
   closeRepository: () => void
-  refreshStatus: () => Promise<void>
+  refreshStatus: (options?: { background?: boolean }) => Promise<void>
   refreshBranches: () => Promise<void>
   refreshLog: () => Promise<void>
   refreshStashes: () => Promise<void>
@@ -157,6 +183,10 @@ interface RepoState {
   clearSelectedFile: () => void
   stagePaths: (paths: string[]) => Promise<void>
   unstagePaths: (paths: string[]) => Promise<void>
+  /** Paths locked locally in this repository to prevent accidental staging or committing. */
+  lockedFiles: string[]
+  lockFiles: (paths: string[]) => Promise<void>
+  unlockFiles: (paths: string[]) => void
   discardPaths: (paths: string[]) => Promise<void>
   ignorePatterns: (patterns: string[], paths: string[], stopTracking: boolean) => Promise<void>
   /** Keeps one path of a case collision (agents.md / AGENTS.md); `source` picks the content. */
@@ -341,12 +371,19 @@ function sameCheck(a: RepoUpdateStatus | undefined, b: RepoUpdateStatus): boolea
 // Bumped on every open/close so in-flight status/log/diff refreshes for a
 // previous repo cannot overwrite the newly selected one.
 let repoOpenGeneration = 0
-// Status reads no longer wait in main's per-repo git queue, so two of them can
-// finish out of order: a background poll started before a stage/commit may
-// resolve after the refresh that follows it. Only a response newer than the
-// last one applied may land.
+// 同一路径重新打开也属于新一代，旧请求不能清理新一代的在途合并。
 let statusRequestSeq = 0
 let statusAppliedSeq = 0
+let statusFlight: { path: string; generation: number; done: Promise<void> } | undefined
+
+function checkedRepo(state: RepoState, path: string, check: RepoUpdateStatus) {
+  return {
+    recentRepoCheckedAt: { ...state.recentRepoCheckedAt, [path]: Date.now() },
+    recentRepoChecks: sameCheck(state.recentRepoChecks[path], check)
+      ? state.recentRepoChecks
+      : { ...state.recentRepoChecks, [path]: check }
+  }
+}
 // A diff or commit-file read started for an earlier click can resolve after
 // the next one. Only the latest click may write the pane.
 let selectFileSeq = 0
@@ -364,11 +401,23 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   currentRepoPath: null,
   recentRepos: [],
   repoGroups: [],
+  repoViewContext: {},
+  saveViewContext: (path, context) => set(({ repoViewContext }) => {
+    // 按最近使用顺序保留 16 个仓库，避免缓存文件内容或完整提交列表。
+    const next = { ...repoViewContext }
+    delete next[path]
+    next[path] = { ...repoViewContext[path], ...context }
+    const paths = Object.keys(next)
+    if (paths.length > 16) delete next[paths[0]]
+    return { repoViewContext: next }
+  }),
+  recentRepoCheckedAt: {},
   recentRepoChecks: {},
   selectedRepoPaths: [],
   batchUpdateResults: {},
   isBatchUpdating: false,
   status: null,
+  lockedFiles: [],
   branches: [],
   remoteBranches: [],
   forcePushPrompt: null,
@@ -433,7 +482,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         repos.map((r) => r.path),
         (path, check) => {
           if (generation !== recentRepoScanGeneration) return
-          set((state) => ({ recentRepoChecks: { ...state.recentRepoChecks, [path]: check } }))
+          set((state) => checkedRepo(state, path, check))
         }
       )
     } finally {
@@ -445,15 +494,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (recentScanInFlight || quietRefreshInFlight || get().isBatchUpdating || get().currentRepoPath) return
     const repos = displayOrderedRepos(get()).filter((r) => !r.missing)
     if (repos.length === 0) return
+    const paths = options?.visible && !options.fetch
+      ? localCheckPaths(get().recentRepos.filter((r) => !r.missing).map((r) => r.path), options.visible, get().recentRepoCheckedAt, Date.now())
+      : repos.map((r) => r.path)
     quietRefreshInFlight = true
     const generation = recentRepoScanGeneration
     try {
       // No remote: a fetch has nothing to bring, the local check is the answer.
       const fetchable = options?.fetch
-        ? await reposNeedingFetch(repos.map((r) => r.path).filter((p) => get().recentRepoChecks[p]?.state !== 'noRemote'))
+        ? await reposNeedingFetch(paths.filter((p) => get().recentRepoChecks[p]?.state !== 'noRemote'))
         : null
       await runWithConcurrency(
-        repos.map((r) => r.path),
+        paths,
         async (path) => {
           const current = get().recentRepoChecks[path]
           // A row still waiting on its first real answer belongs to the scan.
@@ -470,8 +522,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
             return
           }
           if (generation !== recentRepoScanGeneration || recentScanInFlight) return
-          if (sameCheck(get().recentRepoChecks[path], check)) return
-          set((state) => ({ recentRepoChecks: { ...state.recentRepoChecks, [path]: check } }))
+          set((state) => checkedRepo(state, path, check))
         },
         options?.fetch ? 4 : 6
       )
@@ -535,11 +586,14 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set((state) => {
       const recentRepoChecks = { ...state.recentRepoChecks }
       delete recentRepoChecks[path]
+      const recentRepoCheckedAt = { ...state.recentRepoCheckedAt }
+      delete recentRepoCheckedAt[path]
       const batchUpdateResults = { ...state.batchUpdateResults }
       delete batchUpdateResults[path]
       return {
         recentRepos: data.repos,
         repoGroups: data.groups,
+        recentRepoCheckedAt,
         recentRepoChecks,
         batchUpdateResults,
         selectedRepoPaths: state.selectedRepoPaths.filter((p) => p !== path)
@@ -562,6 +616,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // Another repo's status, branches and log would otherwise stay on screen
       // (and drive clicks, such as opening its first file) until this one loads.
       const switching = get().currentRepoPath !== path
+      const saved = get().repoViewContext[path]?.history
       set({
         ...(switching
           ? { status: null, branches: [], remoteBranches: [], log: [], stashes: [], forcePushPrompt: null, pushPreview: null, commitDiffText: '' }
@@ -570,13 +625,15 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         recentRepos: recentData.repos,
         repoGroups: recentData.groups,
         view: 'changes',
+        lockedFiles: loadLockedFiles(path),
         selectedFile: null,
         diffText: '',
         conflictContent: null,
         selectedCommit: null,
         lastFetchedAt: null,
-        logPath: null,
-        logBranch: null,
+        logPath: saved?.logPath ?? null,
+        logBranch: saved?.logBranch ?? null,
+        logScope: saved?.logScope ?? 'branch',
         historyFocus: null,
         fileInsight: null,
         rebasePlannerOpen: false,
@@ -671,6 +728,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set((state) => ({
       recentRepos: result.recent.repos,
       repoGroups: result.recent.groups,
+      repoViewContext: followKeys(state.repoViewContext),
+      recentRepoCheckedAt: followKeys(state.recentRepoCheckedAt),
       recentRepoChecks: followKeys(state.recentRepoChecks),
       batchUpdateResults: followKeys(state.batchUpdateResults),
       selectedRepoPaths: state.selectedRepoPaths.map(follow)
@@ -699,6 +758,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       isBusy: false,
       currentRepoPath: null,
       status: null,
+      lockedFiles: [],
       branches: [],
       remoteBranches: [],
       forcePushPrompt: null,
@@ -723,23 +783,34 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     })
   },
 
-  refreshStatus: async () => {
+  refreshStatus: async (options) => {
     const { currentRepoPath } = get()
     if (!currentRepoPath) return
     const path = currentRepoPath
     const generation = repoOpenGeneration
-    const seq = ++statusRequestSeq
-    try {
-      const status = await window.api.git.status(path)
-      if (generation !== repoOpenGeneration || get().currentRepoPath !== path) return
-      if (seq < statusAppliedSeq) return
-      statusAppliedSeq = seq
-      if (sameRepoStatus(get().status, status)) return
-      set({ status })
-    } catch (err) {
-      if (generation !== repoOpenGeneration || get().currentRepoPath !== path) return
-      set({ error: describeError(err) })
+    const current = (): boolean => generation === repoOpenGeneration && get().currentRepoPath === path
+    const active = statusFlight
+    if (options?.background && active && active.path === path && active.generation === generation) {
+      return active.done
     }
+
+    const seq = ++statusRequestSeq
+    const flight: NonNullable<typeof statusFlight> = { path, generation, done: Promise.resolve() }
+    statusFlight = flight
+    flight.done = (async () => {
+      try {
+        const status = await window.api.git.status(path)
+        if (!current() || seq < statusAppliedSeq) return
+        statusAppliedSeq = seq
+        if (!sameRepoStatus(get().status, status)) set({ status })
+      } catch (err) {
+        if (!current() || seq < statusAppliedSeq) return
+        set({ error: describeError(err) })
+      } finally {
+        if (statusFlight === flight) statusFlight = undefined
+      }
+    })()
+    return flight.done
   },
 
   refreshBranches: async () => {
@@ -771,7 +842,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const stale = (): boolean => request !== refreshLogSeq || generation !== repoOpenGeneration || get().currentRepoPath !== path
     try {
       // Keeps a deeper load (from focusing an old commit) instead of shrinking back.
-      const limit = Math.max(GRAPH_LOG_LIMIT, get().log.length)
+      const limit = Math.max(GRAPH_LOG_LIMIT, get().log.length, get().repoViewContext[path]?.history?.limit ?? 0)
       const { logPath, logScope, logBranch } = get()
       const log = await window.api.git.graphLog(
         path,
@@ -823,7 +894,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (view === 'stash') get().refreshStashes()
     // Files edited in another program show up now, not at the next poll tick
     // (the Stash view also gates its button on there being changes).
-    if (view === 'changes' || view === 'stash') void get().refreshStatus()
+    if (view === 'changes' || view === 'stash') void get().refreshStatus({ background: true })
   },
 
   selectFile: async (path: string, staged: boolean) => {
@@ -913,10 +984,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   stagePaths: async (paths: string[]) => {
-    const { currentRepoPath } = get()
+    const { currentRepoPath, lockedFiles } = get()
     if (!currentRepoPath) return
+    const locked = new Set(lockedFiles)
+    const allowed = paths.filter((p) => !locked.has(p))
+    if (allowed.length === 0) return
     try {
-      await window.api.git.stage(paths, currentRepoPath)
+      await window.api.git.stage(allowed, currentRepoPath)
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -932,6 +1006,33 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     } catch (err) {
       set({ error: describeError(err) })
     }
+  },
+
+  lockFiles: async (paths: string[]) => {
+    const { currentRepoPath, lockedFiles, status } = get()
+    if (!currentRepoPath || paths.length === 0) return
+    const next = Array.from(new Set([...lockedFiles, ...paths]))
+    saveLockedFiles(currentRepoPath, next)
+    set({ lockedFiles: next })
+    const stagedSet = new Set(splitStatus(status).staged.map((e) => e.path))
+    const toUnstage = paths.filter((p) => stagedSet.has(p))
+    if (toUnstage.length > 0) {
+      try {
+        await window.api.git.unstage(toUnstage, currentRepoPath)
+        await get().refreshStatus()
+      } catch (err) {
+        set({ error: describeError(err) })
+      }
+    }
+  },
+
+  unlockFiles: (paths: string[]) => {
+    const { currentRepoPath, lockedFiles } = get()
+    if (!currentRepoPath || paths.length === 0) return
+    const removing = new Set(paths)
+    const next = lockedFiles.filter((p) => !removing.has(p))
+    saveLockedFiles(currentRepoPath, next)
+    set({ lockedFiles: next })
   },
 
   discardPaths: async (paths: string[]) => {
@@ -1010,7 +1111,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // would be stranded locally, ahead of a remote it can never reach.
       // An approved commit asks git for the branch: the store's copy can lag
       // a checkout made in a terminal while the card waited.
-      const block = await directPushBlock(expected ? await window.api.git.status(currentRepoPath) : get().status)
+      const liveStatus = expected ? await window.api.git.status(currentRepoPath) : get().status
+      const lockedSet = new Set(get().lockedFiles)
+      if (lockedSet.size > 0) {
+        const candidatePaths = expected?.paths ?? splitStatus(liveStatus).staged.map((e) => e.path)
+        const lockedInCommit = candidatePaths.filter((p) => lockedSet.has(p))
+        if (lockedInCommit.length > 0) {
+          set({ error: getT().stores.lockedFilesBlocked(lockedInCommit.join(', ')) })
+          return
+        }
+      }
+
+      const block = await directPushBlock(liveStatus)
       if (block) {
         const { branch, rules } = block
         set({ error: getT().stores.protectedBranchBlocked(branch, rules.requiresPullRequest, (rules.requiredChecks ?? []).join(', ')) })
@@ -1078,24 +1190,25 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   applyHunk: async (path, hunkIndex, action) => {
-    const { currentRepoPath, selectedFile, isHunkBusy } = get()
+    const { currentRepoPath, selectedFile, isHunkBusy, lockedFiles } = get()
     if (!currentRepoPath) return
+    if (action === 'stage' && lockedFiles.includes(path)) return
     // hunkIndex refers to the diff the user is looking at. While a previous apply
     // is still refreshing, that diff is about to change — a second click would
     // resolve the index against the new diff and stage the wrong hunk.
     if (isHunkBusy) return
     const generation = repoOpenGeneration
+    // 只校验点击时看到的差异，切换选择不能绕过校验。
+    const stagedDiff = action === 'unstage'
+    const expectedDiffText = get().diffText
+    const hadMatchingSelection = selectedFile?.path === path && selectedFile.staged === stagedDiff
     set({ isHunkBusy: true })
     try {
-      const stagedDiff = action === 'unstage'
       const diffText = await window.api.git.diff(path, currentRepoPath, stagedDiff)
-      // hunkIndex points into the diff on screen. If the file changed on disk
-      // since (editor save, background status poll does not refresh the diff),
-      // the same index can name a different hunk — show the new diff instead
-      // of applying something the user never saw.
-      const shown = get()
-      if (shown.selectedFile?.path === path && shown.selectedFile.staged === stagedDiff && shown.diffText !== diffText) {
-        await get().selectFile(path, stagedDiff)
+      if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath) return
+      if (hadMatchingSelection && expectedDiffText !== diffText) {
+        const current = get().selectedFile
+        if (current?.path === path && current.staged === stagedDiff) await get().selectFile(path, stagedDiff)
         throw new Error(getT().stores.fileChangedSinceDiff)
       }
       const parsed = parseFileDiff(diffText)
@@ -1117,7 +1230,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         action === 'stage' ? !stillUnstaged && stillStaged : action === 'unstage' ? stillStaged : Boolean(selectedFile?.staged && stillStaged)
       await get().selectFile(path, viewStaged)
     } catch (err) {
-      set({ error: describeError(err) })
+      if (generation === repoOpenGeneration) set({ error: describeError(err) })
+      throw err
     } finally {
       set({ isHunkBusy: false })
     }
@@ -1128,7 +1242,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       await window.api.git.fetch(path)
       const check = await checkRepoUpdate(path, false)
-      set((state) => ({ recentRepoChecks: { ...state.recentRepoChecks, [path]: check } }))
+      set((state) => checkedRepo(state, path, check))
       if (get().currentRepoPath === path) await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1146,7 +1260,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         throw new Error(result.stderr.trim() || getT().stores.pullFailed)
       }
       const check = await checkRepoUpdate(path, false)
-      set((state) => ({ recentRepoChecks: { ...state.recentRepoChecks, [path]: check } }))
+      set((state) => checkedRepo(state, path, check))
       if (get().currentRepoPath === path) {
         await Promise.all([get().refreshStatus(), get().refreshLog()])
       }
@@ -1202,7 +1316,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
         set((state) => ({
           batchUpdateResults: { ...state.batchUpdateResults, [path]: result },
-          recentRepoChecks: { ...state.recentRepoChecks, [path]: check },
+          ...checkedRepo(state, path, check),
           selectedRepoPaths: state.selectedRepoPaths.filter((p) => p !== path)
         }))
 

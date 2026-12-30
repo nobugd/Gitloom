@@ -13,6 +13,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use super::fast::{self, Kind};
 use super::{ref_exists, assert_not_option, auth_env, check, cwd_arg, exec, lock, queue_key, read, read_with, run, GitOptions, GitResult, FS};
 use crate::ctx::Ctx;
 use crate::error::{AppError, AppResult, Msg};
@@ -447,6 +448,9 @@ pub async fn sync_with_upstream(ctx: &Ctx, cwd: &Path) -> AppResult<UpstreamSync
 /// remembers the answer must not take for "no remote".
 pub async fn get_remote_url(cwd: &Path, remote_name: &str, strict: bool) -> AppResult<Option<String>> {
     assert_not_option(remote_name, msg!("git.optionLabel.remoteName"))?;
+    if let Some(url) = fast::resolve_git_dirs(cwd).and_then(|d| d.url(remote_name)) {
+        return Ok(Some(url));
+    }
     let result = read(&["remote", "get-url", remote_name], cwd).await?;
     if strict && !result.ok() && result.exit_code != Some(2) {
         let stderr = result.stderr.trim();
@@ -581,14 +585,17 @@ pub async fn pull(ctx: &Ctx, cwd: &Path) -> AppResult<GitResult> {
 // resolving it can cost a network round-trip, so successful answers are kept
 // for the life of the process (failures are not, so a repository checked while
 // offline can still resolve later).
-static DEFAULT_BRANCHES: Cache<String> = LazyLock::new(Default::default);
+static DEFAULT_BRANCHES: Cache<(Option<String>, String)> = LazyLock::new(Default::default);
 
-async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
-    let result = read(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd).await?;
-    if !result.ok() {
-        return Ok(None);
-    }
-    let value = result.stdout.trim(); // "origin/main"
+pub(super) async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
+    let value = if let Some(value) = fast::resolve_git_dirs(cwd).and_then(|d| d.origin_head()) {
+        value
+    } else {
+        let result = read(&["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd).await?;
+        if !result.ok() { return Ok(None); }
+        result.stdout.trim().to_owned()
+    };
+    let value = value.as_str();
     // The remote renamed its default branch: after a --prune this still names
     // the old one, which is gone.
     if !ref_exists(cwd, &format!("refs/remotes/{value}")).await? {
@@ -603,19 +610,23 @@ async fn read_origin_head(cwd: &Path) -> AppResult<Option<String>> {
 /// asking the remote, then to probing the conventional names.
 pub async fn resolve_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<Option<String>> {
     let key = queue_key(cwd);
+    let (url, mut name) = tokio::try_join!(get_remote_url_for_polling(cwd), read_origin_head(cwd))?;
     let cached = locked(&DEFAULT_BRANCHES).get(&key).cloned();
-    if let Some(cached) = cached {
-        if ref_exists(cwd, &format!("refs/remotes/origin/{cached}")).await? {
-            return Ok(Some(cached));
+    // set-url 会保留旧的 origin/HEAD 和跟踪引用，必须先向新远端确认。
+    let changed = cached.as_ref().is_some_and(|(old, _)| old != &url);
+    if changed {
+        name = None;
+    } else if name.is_none() {
+        if let Some((_, cached)) = cached {
+            if ref_exists(cwd, &format!("refs/remotes/origin/{cached}")).await? {
+                return Ok(Some(cached));
+            }
         }
     }
-
-    let mut name = read_origin_head(cwd).await?;
     if name.is_none() {
-        // Asks the remote and writes refs/remotes/origin/HEAD, so at most one
-        // network round-trip per repository per process.
         let env = origin_auth_env(ctx, cwd).await?;
-        run(&["remote", "set-head", "origin", "--auto"], cwd, GitOptions::env(env)).await?;
+        let result = run(&["remote", "set-head", "origin", "--auto"], cwd, GitOptions::env(env)).await?;
+        if changed && !result.ok() { return Ok(None); }
         name = read_origin_head(cwd).await?;
     }
     if name.is_none() {
@@ -627,7 +638,7 @@ pub async fn resolve_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<Option<S
         }
     }
     if let Some(name) = &name {
-        locked(&DEFAULT_BRANCHES).insert(key, name.clone());
+        locked(&DEFAULT_BRANCHES).insert(key, (url, name.clone()));
     }
     Ok(name)
 }
@@ -667,49 +678,22 @@ pub fn first_error_line(value: &str, fallback: Msg) -> Value {
 
 // --- Update status (the Start screen) -----------------------------------------------
 
-// The Start screen re-checks every recent repository every few seconds. Two of
-// its git calls rarely change between ticks, so they are kept briefly:
-// - the origin URL, until .git/config changes (adding, removing or re-pointing
-//   a remote always rewrites it; a worktree, whose .git is a file, is simply
-//   not cached);
-// - the ahead/behind counts, keyed by the exact commits compared and computed
-//   from those same object ids: one for-each-ref replaces three
-//   rev-list/rev-parse calls until any of those refs moves.
-// git status itself is never cached: it is what sees files edited elsewhere.
-/// Remote URL and the .git/config stamp it was read at.
-static REMOTE_URLS: Cache<(Option<String>, String)> = LazyLock::new(Default::default);
 /// Comparison and the ref fingerprint it was counted at.
 static COMPARISONS: Cache<(String, DefaultComparison)> = LazyLock::new(Default::default);
 
-#[derive(Clone, Copy, Debug)]
-struct DefaultComparison {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct DefaultComparison {
     vs_head: Option<Counts>,
     has_local_default: bool,
     vs_local_default: Option<Counts>,
 }
 
+// 轮询直接读取配置，避免仅按本地配置时间缓存而漏掉全局 URL 改写。
 pub async fn get_remote_url_for_polling(cwd: &Path) -> AppResult<Option<String>> {
-    let key = queue_key(cwd);
-    let stamp = std::fs::metadata(cwd.join(".git").join("config")).ok().map(|meta| {
-        let modified = meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).unwrap_or_default();
-        format!("{}:{}", modified.as_nanos(), meta.len())
-    });
-    if let Some(stamp) = &stamp {
-        if let Some((url, cached)) = locked(&REMOTE_URLS).get(&key) {
-            if cached == stamp {
-                return Ok(url.clone());
-            }
-        }
-    }
-    let url = get_remote_url(cwd, "origin", false).await?;
-    match stamp {
-        Some(stamp) => locked(&REMOTE_URLS).insert(key, (url.clone(), stamp)),
-        None => locked(&REMOTE_URLS).remove(&key),
-    };
-    Ok(url)
+    get_remote_url(cwd, "origin", false).await
 }
 
-async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_ref: &str, remote_ref: &str) -> AppResult<DefaultComparison> {
+pub(super) async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_ref: &str, remote_ref: &str) -> AppResult<DefaultComparison> {
     let cache_key = queue_key(cwd);
     let head_ref = current_branch.filter(|b| !b.is_empty() && *b != "HEAD").map(|b| format!("refs/heads/{b}"));
     let mut snapshot: Option<(HashMap<String, String>, String)> = None;
@@ -720,20 +704,18 @@ async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_re
                 refs.push(r);
             }
         }
-        let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
-        args.extend(&refs);
-        let listed = read(&args, cwd).await?;
-        if listed.ok() {
-            // for-each-ref matches by prefix, so keep exact names only.
-            let mut found = HashMap::new();
-            for line in listed.stdout.split('\n') {
-                let mut fields = line.trim().split(' ');
-                if let (Some(name), Some(id)) = (fields.next(), fields.next()) {
-                    if !name.is_empty() && !id.is_empty() && refs.contains(&name) {
-                        found.insert(name.to_string(), id.to_string());
-                    }
-                }
-            }
+        let found = if let Some(ids) = fast::resolve_refs_only(cwd).and_then(|d| d.ids(&refs)) {
+            Some(ids)
+        } else {
+            let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)"];
+            args.extend(&refs);
+            let listed = read(&args, cwd).await?;
+            listed.ok().then(|| listed.stdout.lines().filter_map(|line| {
+                let (name, id) = line.trim().split_once(' ')?;
+                (refs.contains(&name) && !id.is_empty()).then(|| (name.to_owned(), id.to_owned()))
+            }).collect::<HashMap<_, _>>())
+        };
+        if let Some(found) = found {
             // Unborn current branch: nothing stable to key on.
             if found.contains_key(head_ref) {
                 let fingerprint = [head_ref.as_str(), local_ref, remote_ref]
@@ -764,7 +746,9 @@ async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_re
             }
         })?;
         let result = DefaultComparison { vs_head, has_local_default: local.is_some(), vs_local_default };
-        locked(&COMPARISONS).insert(cache_key, (fingerprint.clone(), result));
+        if vs_head.is_some() {
+            locked(&COMPARISONS).insert(cache_key, (fingerprint.clone(), result));
+        }
         return Ok(result);
     }
 
@@ -779,7 +763,7 @@ async fn compare_with_default(cwd: &Path, current_branch: Option<&str>, local_re
     Ok(DefaultComparison { vs_head, has_local_default, vs_local_default: if has_local_default { vs_local_raw } else { None } })
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LastCommit {
     pub date: String,
@@ -787,15 +771,22 @@ pub struct LastCommit {
 }
 
 /// HEAD's subject and committer date, or None on an unborn branch.
-async fn read_last_commit(cwd: &Path) -> AppResult<Option<LastCommit>> {
-    let result = read(&["log", "-1", "--format=%cI%x00%s", "HEAD", "--"], cwd).await?;
+pub(super) async fn read_last_commit(cwd: &Path) -> AppResult<Option<LastCommit>> {
+    let key = fast::resolve_git_dirs(cwd).and_then(|d| d.last_key());
+    if let Some(last) = fast::get(Kind::Last, &key) { return Ok(Some(last)); }
+    // 用键中的提交号查询，避免切换分支时把新提交写入旧键。
+    let id = key.as_ref().map_or("HEAD", |k| k.revision.as_ref());
+    let result = read(&["log", "-1", "--format=%cI%x00%s", id, "--"], cwd).await?;
     if !result.ok() {
         return Ok(None);
     }
     let mut fields = result.stdout.trim().split('\0');
     let date = fields.next().unwrap_or_default();
     let subject = fields.next().unwrap_or_default();
-    Ok((!date.is_empty()).then(|| LastCommit { date: date.to_string(), subject: subject.to_string() }))
+    if date.is_empty() { return Ok(None); }
+    let last = LastCommit { date: date.to_string(), subject: subject.to_string() };
+    fast::put(Kind::Last, key, &last);
+    Ok(Some(last))
 }
 
 #[derive(Debug, Serialize)]
@@ -865,6 +856,12 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
             };
             return Ok(answer);
         }
+        // fetch 会移动上游引用，原先的分支计数已经过期。
+        let updated = super::repo::get_status(cwd).await?;
+        answer.branch = updated.branch;
+        answer.ahead = updated.ahead;
+        answer.behind = updated.behind;
+        answer.local_changes = updated.entries.len();
     }
 
     let Some(default_branch) = resolve_default_branch(ctx, cwd).await? else {
@@ -877,7 +874,12 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
     let local_ref = format!("refs/heads/{default_branch}");
     let comparison = compare_with_default(cwd, answer.branch.as_deref(), &local_ref, &remote_ref).await?;
 
-    let behind_default = comparison.vs_head.map_or(0, |c| c.behind);
+    let Some(Counts { ahead, behind: behind_default }) = comparison.vs_head else {
+        answer.state = "failed";
+        answer.message = json!(msg!("git.compareFailed", default_branch));
+        answer.default_branch = Some(default_branch);
+        return Ok(answer);
+    };
     let local_default_behind = comparison.vs_local_default.map_or(0, |c| c.behind);
     let local_default_ahead = comparison.vs_local_default.map_or(0, |c| c.ahead);
     let diverged = local_default_behind > 0 && local_default_ahead > 0;
@@ -902,7 +904,7 @@ pub async fn get_repo_update_status(ctx: &Ctx, cwd: &Path, fetch: bool) -> AppRe
     };
     answer.default_branch = Some(default_branch);
     answer.behind_default = behind_default;
-    answer.ahead_of_default = comparison.vs_head.map_or(0, |c| c.ahead);
+    answer.ahead_of_default = ahead;
     answer.has_local_default = comparison.has_local_default;
     answer.local_default_behind = local_default_behind;
     answer.local_default_ahead = local_default_ahead;
@@ -1450,7 +1452,7 @@ pub async fn update_to_default_branch(ctx: &Ctx, cwd: &Path) -> AppResult<RepoUp
         if !status.entries.is_empty() {
             return Ok(update_result("skippedDirty", json!(msg!("git.uncommittedChanges", status.entries.len())), 0));
         }
-        let result = run_pull(&["pull", "--ff-only"], cwd, &env).await?;
+        let result = run_pull(&["pull", "--ff-only", "origin", &default_branch], cwd, &env).await?;
         if !result.ok() {
             return Ok(update_result("failed", first_error_line(&result.stderr, msg!("git.pullFfOnlyFailed")), 0));
         }
@@ -1534,6 +1536,39 @@ async fn integrate_upstream_if_behind(cwd: &Path, env: &HashMap<String, String>)
     let _ = run(&["rebase", "--abort"], cwd, GitOptions::default()).await;
     let stderr = rebase.stderr.trim();
     bail!(if stderr.is_empty() { AppError::from(msg!("git.divergedRebaseFailed")) } else { AppError::raw(stderr) })
+}
+
+// 审核后的推送只允许发送指定对象。认证可能读取仓库配置，必须在进入队列前完成。
+async fn push_branch_checked(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool, head: &str, url: Option<&str>) -> AppResult<()> {
+    if !fast::is_full_sha(head) || branch.starts_with('-') { bail!(msg!("git.pushTargetChanged")); }
+    let env = origin_auth_env(ctx, cwd).await?;
+    let _turn = lock(cwd).await;
+    let remote = exec(&["remote", "get-url", "origin"], cwd, GitOptions::default()).await?;
+    if !remote.ok() || url.is_some_and(|expected| remote.stdout.trim() != expected) {
+        bail!(msg!("git.pushTargetChanged"));
+    }
+    // pushurl 和 URL 重写可能让实际推送目的地不同于审核时的地址。
+    if let Some(expected) = url {
+        let push = exec(&["remote", "get-url", "--push", "--all", "origin"], cwd, GitOptions::default()).await?;
+        if !push.ok() || push.stdout.trim() != expected { bail!(msg!("git.pushTargetChanged")); }
+    }
+    let target = if branch.is_empty() {
+        let current = exec(&["symbolic-ref", "--quiet", "HEAD"], cwd, GitOptions::default()).await?;
+        if !current.ok() || !current.stdout.starts_with("refs/heads/") { bail!(msg!("git.pushTargetChanged")); }
+        current.stdout.trim().to_owned()
+    } else {
+        format!("refs/heads/{branch}")
+    };
+    let local = exec(&["show-ref", "--verify", "--hash", &target], cwd, GitOptions::default()).await?;
+    if !local.ok() || local.stdout.trim() != head { bail!(msg!("git.pushTargetChanged")); }
+
+    // 锁内只用 exec，避免重复排队。远端拒绝时直接返回，不自动变基或重试。
+    let refspec = format!("{head}:{target}");
+    let mut args = vec!["push"];
+    if set_upstream { args.push("-u"); }
+    args.extend(["origin", &refspec]);
+    check(exec(&args, cwd, GitOptions::env(env)).await?, &args)?;
+    Ok(())
 }
 
 pub async fn push_branch(ctx: &Ctx, cwd: &Path, branch: &str, set_upstream: bool) -> AppResult<()> {
@@ -1627,6 +1662,9 @@ async fn read_config_value(cwd: &Path, key: &str, scope: &str) -> AppResult<Opti
 }
 
 pub async fn get_git_identity(cwd: &Path) -> AppResult<GitIdentities> {
+    if config_env().is_empty() {
+        if let Some(dirs) = fast::resolve_git_dirs(cwd) { return Ok(dirs.identities()); }
+    }
     let (local_name, local_email, global_name, global_email) = tokio::try_join!(
         read_config_value(cwd, "user.name", "local"),
         read_config_value(cwd, "user.email", "local"),
@@ -1747,10 +1785,10 @@ fn source_of(ctx: &Ctx, scope: &str, origin: &str) -> (&'static str, Option<Stri
     }
 }
 
-/// user.email with where it came from; falls back step by step on older Git.
-async fn read_email_with_origin(cwd: &Path) -> AppResult<Option<OriginRecord>> {
+/// Reads a git config key along with where it came from; falls back step by step on older Git.
+async fn read_config_with_origin(cwd: &Path, key: &str) -> AppResult<Option<OriginRecord>> {
     let env = || GitOptions::env(config_env());
-    let scoped = read_with(&["config", "--show-scope", "--show-origin", "-z", "--get", "user.email"], cwd, env()).await?;
+    let scoped = read_with(&["config", "--show-scope", "--show-origin", "-z", "--get", key], cwd, env()).await?;
     if scoped.ok() {
         return Ok(parse_origin_record(&scoped.stdout, true));
     }
@@ -1758,14 +1796,14 @@ async fn read_email_with_origin(cwd: &Path) -> AppResult<Option<OriginRecord>> {
     if scoped.exit_code == Some(1) {
         return Ok(None);
     }
-    let origin = read_with(&["config", "--show-origin", "-z", "--get", "user.email"], cwd, env()).await?;
+    let origin = read_with(&["config", "--show-origin", "-z", "--get", key], cwd, env()).await?;
     if origin.ok() {
         return Ok(parse_origin_record(&origin.stdout, false));
     }
     if origin.exit_code == Some(1) {
         return Ok(None);
     }
-    let plain = read_with(&["config", "--get", "user.email"], cwd, env()).await?;
+    let plain = read_with(&["config", "--get", key], cwd, env()).await?;
     Ok(plain.ok().then(|| OriginRecord { scope: String::new(), origin: String::new(), value: plain.stdout.trim().to_string() }))
 }
 
@@ -1786,18 +1824,38 @@ pub struct RepoIdentity {
 
 /// The identity a commit in this repository would carry, and where it comes from.
 pub async fn get_repo_identity(ctx: &Ctx, cwd: &Path) -> AppResult<RepoIdentity> {
-    let (parsed, name, remote_url) = tokio::try_join!(
-        read_email_with_origin(cwd),
-        read_with(&["config", "--get", "user.name"], cwd, GitOptions::env(config_env())),
+    let (parsed_email, parsed_name, remote_url) = tokio::try_join!(
+        read_config_with_origin(cwd, "user.email"),
+        read_config_with_origin(cwd, "user.name"),
         async { Ok(get_remote_url(cwd, "origin", false).await.unwrap_or(None)) }
     )?;
-    let email = parsed.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
-    let (source, profile_id) = match (&parsed, &email) {
-        (Some(parsed), Some(_)) => source_of(ctx, &parsed.scope, &parsed.origin),
-        _ => ("none", None),
+    let email = parsed_email.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
+    let name = parsed_name.as_ref().map(|p| p.value.clone()).filter(|value| !value.is_empty());
+    let email_src = match (&parsed_email, &email) {
+        (Some(parsed), Some(_)) => Some(source_of(ctx, &parsed.scope, &parsed.origin)),
+        _ => None,
+    };
+    let name_src = match (&parsed_name, &name) {
+        (Some(parsed), Some(_)) => Some(source_of(ctx, &parsed.scope, &parsed.origin)),
+        _ => None,
+    };
+    // If either user.name or user.email is overridden in `.git/config`, this
+    // repository is not purely using the global identity — report "local".
+    let (source, profile_id) = if matches!(email_src, Some(("local", _))) || matches!(name_src, Some(("local", _))) {
+        ("local", None)
+    } else if let Some(("profile", id)) = email_src.clone() {
+        ("profile", id)
+    } else if let Some(("profile", id)) = name_src.clone() {
+        ("profile", id)
+    } else if matches!(email_src, Some(("global", _))) || matches!(name_src, Some(("global", _))) {
+        ("global", None)
+    } else if email_src.is_some() || name_src.is_some() {
+        ("other", None)
+    } else {
+        ("none", None)
     };
     Ok(RepoIdentity {
-        name: if name.ok() { Some(name.stdout.trim().to_string()).filter(|n| !n.is_empty()) } else { None },
+        name,
         email,
         source,
         profile_id,
@@ -1869,6 +1927,27 @@ pub async fn set_global_identity(ctx: &Ctx, values: &NewIdentity) -> AppResult<I
     assert_identity(&name, &email)?;
     set_identity_keeping_profiles(ctx, &home(), "global", &GitIdentity { name: Some(name), email: Some(email) }).await?;
     get_identity_overview(ctx, None).await
+}
+
+/// Writes name & email directly into this repository's `.git/config` (`--local`).
+pub async fn set_repo_identity(ctx: &Ctx, cwd: &Path, values: &NewIdentity) -> AppResult<RepoIdentity> {
+    let (name, email) = (values.name.trim().to_string(), values.email.trim().to_string());
+    assert_identity(&name, &email)?;
+    set_git_identity(cwd, "local", &GitIdentity { name: Some(name), email: Some(email) }).await?;
+    get_repo_identity(ctx, cwd).await
+}
+
+/// Removes local `user.name` and `user.email` overrides from `.git/config` so the
+/// repository inherits its folder profile or global default identity again.
+pub async fn clear_repo_identity(ctx: &Ctx, cwd: &Path) -> AppResult<RepoIdentity> {
+    for key in ["user.name", "user.email"] {
+        let res = run(&["config", "--local", "--unset-all", key], cwd, GitOptions::env(config_env())).await?;
+        // Exit code 5 means the key was not present in the local config.
+        if !res.ok() && res.exit_code != Some(5) {
+            check(res, &["config"])?;
+        }
+    }
+    get_repo_identity(ctx, cwd).await
 }
 
 /// Writes the profile's values into this one repository (`git config --local`).
@@ -2151,7 +2230,16 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
         "git:push" => {
             let branch: Option<String> = args.get(1)?;
             let set_upstream: Option<bool> = args.get(2)?;
-            json(push_branch(ctx, &cwd_arg(args, 0)?, &branch.unwrap_or_default(), set_upstream.unwrap_or(false)).await?)?
+            let expected_head: Option<String> = args.get(3)?;
+            let expected_remote_url: Option<String> = args.get(4)?;
+            let cwd = cwd_arg(args, 0)?;
+            let branch = branch.unwrap_or_default();
+            let upstream = set_upstream.unwrap_or(false);
+            match expected_head {
+                Some(head) => push_branch_checked(ctx, &cwd, &branch, upstream, &head, expected_remote_url.as_deref()).await?,
+                None => push_branch(ctx, &cwd, &branch, upstream).await?,
+            }
+            json(())?
         }
         "git:forcePush" => json(force_push_branch(ctx, &cwd_arg(args, 0)?).await?)?,
         "git:repoUpdateStatus" => {
@@ -2176,6 +2264,8 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             json(get_identity_overview(ctx, cwd.as_deref().filter(|c| !c.is_empty()).map(Path::new)).await?)?
         }
         "identity:setGlobal" => json(set_global_identity(ctx, &args.get::<NewIdentity>(0)?).await?)?,
+        "identity:setRepo" => json(set_repo_identity(ctx, &cwd_arg(args, 0)?, &args.get::<NewIdentity>(1)?).await?)?,
+        "identity:clearRepo" => json(clear_repo_identity(ctx, &cwd_arg(args, 0)?).await?)?,
         "identity:saveProfiles" => json(save_identity_profiles(ctx, &args.get::<Value>(0)?).await?)?,
         "identity:applyProfile" => json(apply_profile_to_repo(ctx, &cwd_arg(args, 0)?, &args.get::<String>(1)?).await?)?,
         _ => return Ok(None),
@@ -2969,6 +3059,7 @@ mod tests {
         commit_as_test(&p.other, "c.txt", "pushed elsewhere");
         git(&p.other, &["push", "-q", "origin", "main"]);
         let fetched = poll(&p, true).await;
+        assert_eq!((fetched.ahead, fetched.behind, fetched.behind_default), (0, 1, 1));
         assert_eq!((fetched.state, fetched.behind_default, fetched.local_default_behind, fetched.can_fast_forward), ("behind", 1, 1, true));
         // Fetched refs stay put, so a local-only poll still reports it.
         let again = poll(&p, false).await;
@@ -3337,6 +3428,65 @@ mod tests {
         }
         git(&r.local, &["remote", "set-url", "origin", s(&r.root.0.join("gone.git"))]);
         fetch_remote(&test_ctx(&r.root), &r.local).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn default_update_pulls_origin_even_when_tracking_upstream() {
+        let r = remotes();
+        let ctx = test_ctx(&r.root);
+        git(&r.local, &["remote", "add", "upstream", s(&r.other)]);
+        git(&r.local, &["fetch", "upstream"]);
+        git(&r.local, &["branch", "--set-upstream-to=upstream/main"]);
+        commit_file(&r.other, "origin.txt", "origin", "origin");
+        git(&r.other, &["push", "origin", "main"]);
+        commit_file(&r.other, "fork.txt", "fork", "fork");
+        git(&r.local, &["fetch", "origin"]);
+        assert_eq!(update_to_default_branch(&ctx, &r.local).await.unwrap().outcome, "updated");
+        assert_eq!(git(&r.local, &["rev-parse", "HEAD"]), git(&r.remote, &["rev-parse", "main"]));
+    }
+
+    #[tokio::test]
+    async fn default_follows_symbolic_head_and_repointed_origin() {
+        let p = poll_setup();
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "main");
+        git(&p.repo, &["update-ref", "refs/remotes/origin/develop", "HEAD"]);
+        git(&p.repo, &["remote", "set-head", "origin", "develop"]);
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "develop");
+        assert!(ref_exists(&p.repo, "refs/remotes/origin/main").await.unwrap());
+        git(&p.repo, &["remote", "set-url", "origin", s(&p.other)]);
+        assert_eq!(resolve_default_branch(&p.ctx, &p.repo).await.unwrap().unwrap(), "main");
+    }
+
+    #[tokio::test]
+    async fn missing_remote_object_is_failed_and_uncached() {
+        let p = poll_setup();
+        git(&p.repo, &["branch", "--unset-upstream"]);
+        // 引用存在但对象缺失，rev-list 无法计算距离。
+        fs::write(p.repo.join(".git/refs/remotes/origin/main"), "a".repeat(40)).unwrap();
+        let status = poll(&p, false).await;
+        assert_eq!(status.state, "failed");
+        assert_eq!(status.message, json!(msg!("git.compareFailed", "main")));
+        assert!(!locked(&COMPARISONS).contains_key(&queue_key(&p.repo)));
+    }
+
+    #[tokio::test]
+    async fn checked_push_sends_only_the_reviewed_commit() {
+        let p = poll_setup();
+        commit_as_test(&p.repo, "reviewed", "reviewed");
+        let head = git(&p.repo, &["rev-parse", "HEAD"]);
+        let url = git(&p.repo, &["remote", "get-url", "origin"]);
+        let args = [json!(p.repo), json!("main"), json!(false), json!(head), json!(url)];
+        route(&p.ctx, "git:push", &Args(&args)).await.unwrap();
+        assert_eq!(git(&p.remote, &["rev-parse", "main"]), head);
+        commit_as_test(&p.repo, "later", "later");
+        let changed = AppError::from(msg!("git.pushTargetChanged"));
+        assert_eq!(route(&p.ctx, "git:push", &Args(&args)).await.unwrap_err(), changed);
+        assert_eq!(git(&p.remote, &["rev-parse", "main"]), head);
+
+        let mut args = args;
+        args[3] = json!(git(&p.repo, &["rev-parse", "HEAD"]));
+        git(&p.repo, &["remote", "set-url", "origin", s(&p.other)]);
+        assert_eq!(route(&p.ctx, "git:push", &Args(&args)).await.unwrap_err(), changed);
     }
 
     #[tokio::test]

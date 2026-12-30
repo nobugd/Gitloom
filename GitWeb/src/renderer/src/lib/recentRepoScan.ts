@@ -38,6 +38,19 @@ export async function runWithConcurrency<T>(
 const LOCAL_CHECK_CONCURRENCY = 8
 const FETCH_CONCURRENCY = 6
 
+export const OFFSCREEN_RECONCILE_MS = 45_000
+
+// 屏幕内和最近打开的仓库先入队，其他仓库只在首次检查或过期后补查。
+export function localCheckPaths(paths: string[], visible: ReadonlySet<string>, checked: Record<string, number>, now: number): string[] {
+  const priority: string[] = []
+  const overdue: string[] = []
+  paths.forEach((path, index) => {
+    if (index < 8 || visible.has(path)) priority.push(path)
+    else if (checked[path] == null || now - checked[path] >= OFFSCREEN_RECONCILE_MS) overdue.push(path)
+  })
+  return priority.concat(overdue)
+}
+
 /**
  * The repositories that still need a `git fetch`: GitHub says in one request
  * where the rest point, and they already match. All of them if that fails.

@@ -6,15 +6,18 @@
  */
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { effectiveLocale, getMessages, resolveLocale, type LanguagePreference, type Locale, type Messages } from '../shared/i18n'
+import { effectiveLocale, resolveLocale, type LanguagePreference, type Locale } from '../shared/i18n/locales'
+import { getMainMessages } from '../shared/i18n/mainOnly'
+import type { MainMessages } from '../shared/i18n/messages/main'
 import type { AppSettings } from '../shared/settings'
 
 // --- Language ------------------------------------------------------------------
 
 let locale: Locale = 'zh-CN'
+let languageEpoch = 0
 
-function tMain(): Messages['main'] {
-  return getMessages(locale).main
+function tMain(): MainMessages {
+  return getMainMessages(locale)
 }
 
 /** The OS language list first; navigator.language covers platforms that give none. */
@@ -60,7 +63,7 @@ export function renderMessages<T>(value: T): T {
  * message, what replaces a secret sent to an AI provider): the argument index
  * the Rust side reads it from (src-tauri/src/git/repo.rs, src-tauri/src/ai/mod.rs).
  */
-const LOCALIZED_ARGS: Record<string, [number, (t: Messages['main']) => string]> = {
+const LOCALIZED_ARGS: Record<string, [number, (t: MainMessages) => string]> = {
   'git:initialCommit': [1, (t) => t.publish.initialCommitMessage],
   'ai:sendChatRequest': [5, (t) => t.ai.sensitiveOmitted],
   'ai:sendToolAwareChatRequest': [5, (t) => t.ai.sensitiveOmitted]
@@ -99,14 +102,18 @@ async function callRust<T>(channel: string, args: unknown[], byAssistant: boolea
 async function invokeChannel(channel: string, args: unknown[], byAssistant = false): Promise<unknown> {
   // listen() is asynchronous: a listener added just before this call (the
   // progress of the work it starts) is in place before the backend emits.
+  // 进入异步等待前确定顺序，普通偏好写入不应取消语言同步。
+  const syncLanguage = channel === 'settings:get' ||
+    (channel === 'settings:setAppSettings' && (args[0] as Partial<AppSettings>).language)
+  const epoch = syncLanguage ? ++languageEpoch : 0
   await Promise.allSettled(subscriptions.values())
   switch (channel) {
     case 'settings:getSystemLocale':
       return systemLocale()
+    case 'settings:get':
     case 'settings:setAppSettings': {
-      const partial = args[0] as Partial<AppSettings>
-      const next = await invokeRust<AppSettings>(channel, partial)
-      if (partial.language) applyLanguagePreference(next.language)
+      const next = await callRust<AppSettings>(channel, args, byAssistant)
+      if (syncLanguage && epoch === languageEpoch) applyLanguagePreference(next.language)
       return next
     }
     default:
@@ -157,7 +164,7 @@ export const contextBridge = {
 /** Before any message is rendered: the language the user picked. */
 export async function startBridge(): Promise<void> {
   try {
-    applyLanguagePreference((await invokeRust<AppSettings>('settings:get')).language)
+    await ipcRenderer.invoke('settings:get')
   } catch (err) {
     console.error('Failed to load the language preference:', err)
   }

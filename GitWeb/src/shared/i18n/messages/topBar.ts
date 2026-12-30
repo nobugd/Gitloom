@@ -1,4 +1,16 @@
 const ptBR = {
+  shortcuts: {
+    title: 'Atalhos de teclado',
+    navigation: 'Navegação',
+    changes: 'Alterações e commit',
+    review: 'Diff e revisão',
+    overlays: 'Janelas e menus',
+    search: 'Buscar no diff',
+    commit: 'Commit ou confirmar push',
+    unstage: 'Retirar tudo do stage',
+    dismiss: 'Fechar diálogo ou busca',
+    toggle: 'Alternar seleção ou stage do arquivo'
+  },
   neverFetched: 'Nunca buscado',
   justNow: 'Agora mesmo',
   minutesAgo: (minutes: number) => `Há ${minutes} min`,
@@ -67,6 +79,25 @@ const ptBR = {
     filesCount: (n: number) => (n === 1 ? '1 arquivo' : `${n} arquivos`),
     selectCommitHint: 'Selecione um commit à esquerda para revisar seus arquivos.'
   },
+  commandPalette: {
+    trigger: 'Comandos',
+    placeholder: 'Buscar comandos, branches, repositórios ou configurações…',
+    empty: 'Nenhum resultado encontrado.',
+    groupActions: 'Ações rápidas',
+    groupBranches: 'Trocar de branch',
+    groupRepos: 'Abrir repositório',
+    groupViews: 'Ir para',
+    groupSettings: 'Configurações',
+    pushOrSync: 'Enviar / Sincronizar branch atual',
+    refreshStatus: 'Atualizar status e histórico',
+    unlockAllLocked: (n: number) => `Desbloquear todos os arquivos (${n})`,
+    toggleTheme: 'Alternar tema claro / escuro',
+    currentBadge: 'atual',
+    navHint: 'navegar',
+    runHint: 'executar',
+    closeHint: 'fechar'
+  },
+  toggleThemeTitle: 'Alternar tema claro / escuro',
   showInExplorer: 'Mostrar na pasta',
   openFileDefault: 'Abrir no aplicativo padrão',
   fileTimeline: 'Histórico do arquivo',
@@ -197,6 +228,18 @@ const ptBR = {
 type M = typeof ptBR
 
 const en: M = {
+  shortcuts: {
+    title: 'Keyboard shortcuts',
+    navigation: 'Navigation',
+    changes: 'Changes & commit',
+    review: 'Diff & review',
+    overlays: 'Overlays',
+    search: 'Search in diff',
+    commit: 'Commit or confirm push',
+    unstage: 'Unstage all',
+    dismiss: 'Close active dialog or search',
+    toggle: 'Toggle file selection or staging'
+  },
   neverFetched: 'Never fetched',
   justNow: 'Just now',
   minutesAgo: (minutes) => `${minutes} min ago`,
@@ -265,6 +308,25 @@ const en: M = {
     filesCount: (n) => (n === 1 ? '1 file' : `${n} files`),
     selectCommitHint: 'Select a commit on the left to inspect its changed files.'
   },
+  commandPalette: {
+    trigger: 'Commands',
+    placeholder: 'Search commands, branches, repositories, or settings…',
+    empty: 'No matching commands.',
+    groupActions: 'Quick actions',
+    groupBranches: 'Switch branch',
+    groupRepos: 'Open repository',
+    groupViews: 'Go to view',
+    groupSettings: 'Settings',
+    pushOrSync: 'Push / Sync current branch',
+    refreshStatus: 'Refresh status & history',
+    unlockAllLocked: (n) => `Unlock all locked files (${n})`,
+    toggleTheme: 'Toggle light / dark theme',
+    currentBadge: 'current',
+    navHint: 'navigate',
+    runHint: 'run',
+    closeHint: 'close'
+  },
+  toggleThemeTitle: 'Toggle light / dark theme',
   showInExplorer: 'Reveal in folder',
   openFileDefault: 'Open in default app',
   fileTimeline: 'File timeline',
@@ -384,6 +446,18 @@ const en: M = {
 }
 
 const es: M = {
+  shortcuts: {
+    title: 'Atajos de teclado',
+    navigation: 'Navegación',
+    changes: 'Cambios y commit',
+    review: 'Diff y revisión',
+    overlays: 'Ventanas y menús',
+    search: 'Buscar en el diff',
+    commit: 'Commit o confirmar push',
+    unstage: 'Quitar todo del stage',
+    dismiss: 'Cerrar diálogo o búsqueda',
+    toggle: 'Alternar selección o stage del archivo'
+  },
   neverFetched: 'Nunca obtenido',
   justNow: 'Ahora mismo',
   minutesAgo: (minutes) => `Hace ${minutes} min`,
@@ -452,6 +526,25 @@ const es: M = {
     filesCount: (n) => (n === 1 ? '1 archivo' : `${n} archivos`),
     selectCommitHint: 'Selecciona un commit a la izquierda para revisar sus archivos.'
   },
+  commandPalette: {
+    trigger: 'Comandos',
+    placeholder: 'Buscar comandos, ramas, repositorios o ajustes…',
+    empty: 'Sin resultados.',
+    groupActions: 'Acciones rápidas',
+    groupBranches: 'Cambiar de rama',
+    groupRepos: 'Abrir repositorio',
+    groupViews: 'Ir a',
+    groupSettings: 'Configuración',
+    pushOrSync: 'Enviar / Sincronizar rama actual',
+    refreshStatus: 'Actualizar estado e historial',
+    unlockAllLocked: (n) => `Desbloquear todos los archivos (${n})`,
+    toggleTheme: 'Cambiar tema claro / oscuro',
+    currentBadge: 'actual',
+    navHint: 'navegar',
+    runHint: 'ejecutar',
+    closeHint: 'cerrar'
+  },
+  toggleThemeTitle: 'Cambiar tema claro / oscuro',
   showInExplorer: 'Mostrar en carpeta',
   openFileDefault: 'Abrir con app predeterminada',
   fileTimeline: 'Historial del archivo',
@@ -571,6 +664,18 @@ const es: M = {
 }
 
 const zhCN: M = {
+  shortcuts: {
+    title: '快捷键',
+    navigation: '导航',
+    changes: '更改与提交',
+    review: '差异与审查',
+    overlays: '弹窗与搜索',
+    search: '在差异中搜索',
+    commit: '提交或确认推送',
+    unstage: '全部取消暂存',
+    dismiss: '关闭当前弹窗或搜索',
+    toggle: '切换文件选中或暂存状态'
+  },
   neverFetched: '尚未抓取',
   justNow: '刚刚',
   minutesAgo: (minutes) => `${minutes} 分钟前`,
@@ -639,6 +744,25 @@ const zhCN: M = {
     filesCount: (n) => `${n} 个文件`,
     selectCommitHint: '选择左侧任意提交以检视具体改动文件。'
   },
+  commandPalette: {
+    trigger: '命令面板',
+    placeholder: '搜索命令、分支、仓库或设置项…',
+    empty: '没有找到匹配的命令或项目。',
+    groupActions: '快捷操作',
+    groupBranches: '切换分支',
+    groupRepos: '切换仓库',
+    groupViews: '前往视图',
+    groupSettings: '直达设置',
+    pushOrSync: '推送 / 同步当前分支',
+    refreshStatus: '刷新状态与提交记录',
+    unlockAllLocked: (n) => `解除全部锁定文件 (${n})`,
+    toggleTheme: '切换浅色 / 深色主题',
+    currentBadge: '当前',
+    navHint: '选择',
+    runHint: '执行',
+    closeHint: '关闭'
+  },
+  toggleThemeTitle: '切换浅色 / 深色主题',
   showInExplorer: '在文件夹中显示',
   openFileDefault: '用默认应用打开',
   fileTimeline: '查看文件历史',
@@ -749,4 +873,5 @@ const zhCN: M = {
     `已将上游的 ${count} 个提交整合到 ${branch}。此仓库未配置 origin，无法推送。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

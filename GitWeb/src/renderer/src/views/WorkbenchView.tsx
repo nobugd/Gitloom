@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Archive,
   ChevronDown,
@@ -21,8 +21,7 @@ import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import { useT } from '../lib/i18n'
 import ChangesView from './ChangesView'
-import HistoryView from './HistoryView'
-import StashesView from './StashesView'
+import { HistoryView, StashesView } from './workbenchTabs'
 import DiffViewer from '../components/DiffViewer'
 import EmptyState from '../components/EmptyState'
 import ProjectExplorer from '../components/ProjectExplorer'
@@ -160,6 +159,17 @@ function ProjectFilePreview({ repoPath, filePath }: { repoPath: string; filePath
     </>
   )
 }
+
+// 骨架只占用待加载面板的空间，减少动态效果时保持静止。
+export const panelSkeleton = (
+  <div className="h-full min-h-0 w-full flex-1 overflow-hidden bg-midnight-base p-4" aria-busy="true">
+    <div className="space-y-3 motion-safe:animate-pulse" aria-hidden>
+      {['w-1/4', 'w-2/3', 'w-1/2', 'w-3/5', 'w-1/3'].map((width) => (
+        <div key={width} className={`h-3 rounded bg-coal-raised/50 ${width}`} />
+      ))}
+    </div>
+  </div>
+)
 
 function WorkbenchView(): JSX.Element {
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
@@ -434,7 +444,7 @@ function WorkbenchView(): JSX.Element {
     activeTool === 'project' ? (
       <ProjectExplorer key={currentRepoPath ?? ''} />
     ) : activeTool === 'stash' ? (
-      <StashesView key={currentRepoPath ?? ''} embedded />
+      <Suspense fallback={panelSkeleton}><StashesView key={currentRepoPath ?? ''} embedded /></Suspense>
     ) : undefined
 
   const overrideDiffNode = showStashDiff ? (
@@ -619,14 +629,17 @@ function WorkbenchView(): JSX.Element {
             )}
 
             {/* Bottom-Center + Bottom-Right: Commit Log/Graph + Selected Commit Details */}
-            <HistoryView
-              workbench={{
-                detailWidth: panes.detailWidth,
-                onDetailWidthChange: (detailWidth) => updatePanes({ detailWidth }),
-                detailCollapsed: panes.detailCollapsed,
-                onOpenCommitFile: () => setActiveDiffSource('commit')
-              }}
-            />
+            <Suspense fallback={panelSkeleton}>
+              <HistoryView
+                key={currentRepoPath}
+                workbench={{
+                  detailWidth: panes.detailWidth,
+                  onDetailWidthChange: (detailWidth) => updatePanes({ detailWidth }),
+                  detailCollapsed: panes.detailCollapsed,
+                  onOpenCommitFile: () => setActiveDiffSource('commit')
+                }}
+              />
+            </Suspense>
           </div>
         )}
       </section>

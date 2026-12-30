@@ -515,4 +515,5 @@ const zhCN: M = {
   keepEditing: '继续编辑'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN } as const

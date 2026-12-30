@@ -60,6 +60,8 @@ it('keeps the PR default and raw AI draft independent of commit preferences', as
 })
 
 it.each(['M', '?'])('approves and executes the same locally rendered message for index %s', async (index) => {
+  const approved = index === 'M'
+  useAppSettingsStore.setState({ settings: { ...app, commitAndPush: approved } })
   git.status.mockResolvedValue({ branch: 'feature', entries: [{ index, worktree: 'M', path: 'a.ts' }] })
   const { preview, resolvedArgs } = await prepareToolCall(call)
   expect(git.scanSensitive).toHaveBeenCalledWith('C:/repo', index === '?' ? 'all' : 'staged')
@@ -70,11 +72,19 @@ it.each(['M', '?'])('approves and executes the same locally rendered message for
   expect(prompt).not.toContain('PRIVATE')
   expect(resolvedArgs).toMatchObject({ summary: 'PRIVATE [feature] Fix {{branch}}', description: 'Details\na.ts' })
   expect(preview.fields.slice(-2).map((field) => field.value)).toEqual([resolvedArgs.summary, resolvedArgs.description])
-  useAppSettingsStore.setState({ settings: { ...app, commitTemplate: 'Changed {{summary}}' } })
+  expect(resolvedArgs.commit_and_push).toBe(String(approved))
+  useAppSettingsStore.setState({ settings: { ...app, commitAndPush: !approved, commitTemplate: 'Changed {{summary}}' } })
   git.log.mockResolvedValueOnce([]).mockResolvedValueOnce([{ hash: 'new' }])
   await executeToolCall({ ...call, arguments: resolvedArgs })
-  expect(commitChanges).toHaveBeenCalledWith(resolvedArgs.summary, resolvedArgs.description, expect.objectContaining({ tree: 'tree' }), window.assistantApi)
+  expect(commitChanges).toHaveBeenCalledWith(resolvedArgs.summary, resolvedArgs.description, expect.objectContaining({ tree: 'tree' }), window.assistantApi, approved)
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('审批字段完整保留超过二十个文件和 Markdown 特殊字符', async () => {
+  const paths = [...Array.from({ length: 20 }, (_, i) => String(i)), '[notes](other).txt']
+  git.status.mockResolvedValue({ branch: 'feature', entries: paths.map((path) => ({ index: 'M', worktree: ' ', path })) })
+  const { preview } = await prepareToolCall(call)
+  expect(preview.fields.map((field) => field.value)).toContain(paths.map((path) => `• ${path}`).join('\n'))
 })
 
 it('uses the repository provider and local preferences until global inheritance is restored', async () => {

@@ -5,6 +5,7 @@ const ptBR = {
   fileTruncated: '… (arquivo truncado)',
   emptyNewFile: '(arquivo novo vazio)',
   pushFailedAfterCommit: (error: string) => `Commit criado, mas o push falhou: ${error}`,
+  lockedFilesBlocked: (files: string) => `Commit bloqueado: há arquivos bloqueados na área de stage (${files}). Remova-os do stage ou desbloqueie antes de commitar.`,
   protectedBranchBlocked: (branch: string, requiresPullRequest: boolean, checks: string) => {
     const reasons =
       requiresPullRequest && checks
@@ -89,6 +90,7 @@ const en: M = {
   fileTruncated: '… (file truncated)',
   emptyNewFile: '(empty new file)',
   pushFailedAfterCommit: (error) => `Commit created, but the push failed: ${error}`,
+  lockedFilesBlocked: (files) => `Commit blocked: locked files are staged (${files}). Unstage or unlock them before committing.`,
   protectedBranchBlocked: (branch, requiresPullRequest, checks) => {
     const reasons =
       requiresPullRequest && checks
@@ -170,6 +172,7 @@ const es: M = {
   fileTruncated: '… (archivo truncado)',
   emptyNewFile: '(archivo nuevo vacío)',
   pushFailedAfterCommit: (error) => `Commit creado, pero el push falló: ${error}`,
+  lockedFilesBlocked: (files) => `Commit bloqueado: hay archivos bloqueados en el área de stage (${files}). Quítalos del stage o desbloquéalos antes de hacer commit.`,
   protectedBranchBlocked: (branch, requiresPullRequest, checks) => {
     const reasons =
       requiresPullRequest && checks
@@ -252,6 +255,7 @@ const zhCN: M = {
   fileTruncated: '…（文件内容已截断）',
   emptyNewFile: '（空白新文件）',
   pushFailedAfterCommit: (error) => `已创建提交，但推送失败：${error}`,
+  lockedFilesBlocked: (files) => `已阻止提交：暂存区包含已锁定的本地文件（${files}）。请先取消暂存或解除锁定后再提交。`,
   protectedBranchBlocked: (branch, requiresPullRequest, checks) => {
     const reasons =
       requiresPullRequest && checks
@@ -327,4 +331,5 @@ const zhCN: M = {
     `分支“${branch}”所在的工作树已锁定，无法访问其文件夹（${path}）。git worktree prune 会跳过已锁定的工作树。请重新连接该文件夹所在的驱动器。如果驱动器不再可用，请运行 git worktree unlock "${path}"。`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

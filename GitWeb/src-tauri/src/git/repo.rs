@@ -179,6 +179,7 @@ fn with_env(env: Option<&HashMap<String, String>>) -> GitOptions<'static> {
 }
 
 pub async fn is_git_repository(cwd: &Path) -> AppResult<bool> {
+    if super::fast::resolve_worktree_only(cwd).is_some() { return Ok(true); }
     let result = read(&["rev-parse", "--is-inside-work-tree"], cwd).await?;
     Ok(result.ok() && result.stdout.trim() == "true")
 }
@@ -187,6 +188,9 @@ pub async fn is_git_repository(cwd: &Path) -> AppResult<bool> {
 /// so a subfolder cannot stand for the repository. `cwd` as given when it is
 /// already the top one; None outside a repository.
 pub async fn repository_root(cwd: &Path) -> AppResult<Option<String>> {
+    if let Some(dirs) = super::fast::resolve_worktree_only(cwd) {
+        return Ok(Some(if dirs.root == cwd { paths::text(cwd) } else { paths::normalize(&paths::text(&dirs.root)) }));
+    }
     if !is_git_repository(cwd).await? {
         return Ok(None);
     }
@@ -326,8 +330,16 @@ type CaseGroups = Vec<Vec<IndexEntry>>;
 /// the listing is cached until the index file changes.
 async fn case_collision_groups(cwd: &Path) -> AppResult<CaseGroups> {
     static CACHE: LazyLock<Mutex<HashMap<String, (String, CaseGroups)>>> = LazyLock::new(Default::default);
+    let dirs = super::fast::resolve_git_dirs(cwd);
+    let ignore_case = match &dirs {
+        Some(d) => d.ignore_case(),
+        None => read(&["config", "--bool", "core.ignorecase"], cwd).await?.stdout.trim() == "true",
+    };
+    if !ignore_case { return Ok(Vec::new()); }
     let key = queue_key(cwd);
-    let stamp = tokio::fs::metadata(cwd.join(".git").join("index")).await.ok().map(|info| {
+    // 全局 includeIf 只影响 ignorecase 的读取，索引仍可按工作树独立缓存。
+    let stamp = dirs.or_else(|| super::fast::resolve_worktree_only(cwd))
+        .and_then(|d| std::fs::metadata(d.git_dir.join("index")).ok()).map(|info| {
         let modified = info.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0, |at| at.as_nanos());
         format!("{modified}:{}", info.len())
     });
@@ -338,15 +350,8 @@ async fn case_collision_groups(cwd: &Path) -> AppResult<CaseGroups> {
         }
     }
 
-    let mut groups = Vec::new();
-    // Only where the disk folds case: elsewhere the paths are separate files.
-    let ignore_case = read(&["config", "--bool", "core.ignorecase"], cwd).await?;
-    if ignore_case.stdout.trim() == "true" {
-        let listed = read(&["ls-files", "-s", "-z"], cwd).await?;
-        if listed.ok() {
-            groups = group_case_collisions(&parse_ls_files_stage(&listed.stdout));
-        }
-    }
+    let listed = read(&["ls-files", "-s", "-z"], cwd).await?;
+    let groups = if listed.ok() { group_case_collisions(&parse_ls_files_stage(&listed.stdout)) } else { Vec::new() };
     if let Some(stamp) = stamp {
         CACHE.lock().unwrap_or_else(|p| p.into_inner()).insert(key, (stamp, groups.clone()));
     }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Check, CircleDot, Palette, Pipette, Smile } from 'lucide-react'
 import { GitinFace } from '../Gitin'
+import { bloubPalette, bloubShape, isPale, useBloubTheme } from '../BloubFace'
 import { GitinLookPicker } from './ChoicePickers'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { useT } from '../../lib/i18n'
@@ -92,31 +93,26 @@ function ColorRow({
   )
 }
 
-/** A light colour, which needs a dark check mark. Only #rrggbb; anything else counts as dark. */
-function isPale(color: string): boolean {
-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color)
-  if (!hex) return false
-  const [r, g, b] = hex.slice(1).map((h) => parseInt(h, 16))
-  return 0.299 * r + 0.587 * g + 0.114 * b > 170
-}
-
 /** Gitin's own tab: how it looks and the colour of its light, previewed on both themes. */
 export default function GitinPanel(): JSX.Element {
   const t = useT().settings.gitin
   const settings = useAppSettingsStore((s) => s.settings)
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
   const look = settings?.gitinLook ?? DEFAULT_APP_SETTINGS.gitinLook
+  const bloub = bloubShape(look)
+  const theme = useBloubTheme()
+  const palette = bloub && bloubPalette(bloub, theme, settings?.gitinBodyColor ?? null)
   const color = settings?.gitinColor ?? null
 
   return (
     <>
       <div className="gitin-preview" aria-hidden>
         <span className="gitin-preview-half is-dark">
-          <GitinFace size={64} gaze live />
+          <GitinFace size={64} theme="dark" gaze live />
           <span>{t.previewDark}</span>
         </span>
         <span className="gitin-preview-half is-light">
-          <GitinFace size={64} gaze live />
+          <GitinFace size={64} theme="light" gaze live />
           <span>{t.previewLight}</span>
         </span>
       </div>
@@ -132,11 +128,11 @@ export default function GitinPanel(): JSX.Element {
         icon={<Palette size={14} aria-hidden />}
         heading={t.color}
         aria={t.colorAria}
-        hint={t.colorHint}
+        hint={bloub ? t.bloubColorHint : t.colorHint}
         options={COLORS}
-        names={t.colors}
+        names={bloub ? { ...t.colors, default: t.auto } : t.colors}
         value={color}
-        fallback="var(--color-command-blue)"
+        fallback={palette?.eyes ?? 'var(--color-command-blue)'}
         onChange={(value) => void updateSettings({ gitinColor: value })}
       />
       <ColorRow
@@ -147,7 +143,7 @@ export default function GitinPanel(): JSX.Element {
         options={BODY_COLORS}
         names={t.bodyColors}
         value={settings?.gitinBodyColor ?? null}
-        fallback={look === 'glass' ? '#171c27' : '#eef1f7'}
+        fallback={palette?.original ?? (look === 'glass' ? '#171c27' : '#eef1f7')}
         onChange={(value) => void updateSettings({ gitinBodyColor: value })}
       />
     </>

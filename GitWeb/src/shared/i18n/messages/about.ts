@@ -154,4 +154,5 @@ const zhCN: M = {
   badgeReady: (version) => `版本 ${version} 已就绪，可以安装`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

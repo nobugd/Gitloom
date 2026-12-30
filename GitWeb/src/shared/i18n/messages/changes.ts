@@ -21,6 +21,22 @@ const ptBR = {
   stashSelected: (count: number) => `Guardar ${count} selecionado(s) em stash`,
   stashFile: 'Guardar alterações em stash',
   stashedCount: (count: number) => `${count} arquivo(s) guardado(s) em stash.`,
+  locked: 'Bloqueados (sem commit)',
+  lockedHint: 'Alterações locais protegidas contra commit acidental: ignoradas por "Preparar todos" e bloqueadas no commit.',
+  lockedRow: (count: number) => `Arquivos bloqueados: ${count}`,
+  lockFile: 'Bloquear arquivo (impedir commit)',
+  lockSelected: (count: number) => `Bloquear ${count} selecionado(s) (impedir commit)`,
+  unlockFile: 'Desbloquear arquivo (permitir commit)',
+  unlockAll: 'Desbloquear todos',
+  lockedCountMsg: (count: number) => `${count} arquivo(s) bloqueado(s) contra commit.`,
+  unlockedCountMsg: (count: number) => `${count} arquivo(s) desbloqueado(s).`,
+  lockedStagedBanner: (count: number) =>
+    count === 1
+      ? '1 arquivo bloqueado está na área de stage. Commit impedido até removê-lo do stage.'
+      : `${count} arquivos bloqueados estão na área de stage. Commit impedido até removê-los do stage.`,
+  unstageLocked: 'Remover bloqueados do stage',
+  commitBlockedByLocked: (count: number) =>
+    count === 1 ? 'Remova o arquivo bloqueado do stage antes de commitar' : `Remova os ${count} arquivos bloqueados do stage antes de commitar`,
   committedAndPushed: (branch: string) => `Commit criado e enviado em ${branch}.`,
   committed: (branch: string) => `Commit criado em ${branch}.`,
   aiSummaryGenerated: 'Resumo do commit gerado com IA.',
@@ -194,6 +210,22 @@ const en: M = {
   stashSelected: (count) => `Stash ${count} selected`,
   stashFile: 'Stash changes',
   stashedCount: (count) => `${count} file(s) stashed.`,
+  locked: 'Locked (no commit)',
+  lockedHint: 'Local changes protected from accidental commits: skipped by Stage all and blocked at commit time.',
+  lockedRow: (count) => `Locked files: ${count}`,
+  lockFile: 'Lock file (exclude from commit)',
+  lockSelected: (count) => `Lock ${count} selected (exclude from commit)`,
+  unlockFile: 'Unlock file (allow commit)',
+  unlockAll: 'Unlock all',
+  lockedCountMsg: (count) => `${count} file(s) locked from commit.`,
+  unlockedCountMsg: (count) => `${count} file(s) unlocked.`,
+  lockedStagedBanner: (count) =>
+    count === 1
+      ? '1 locked file is currently staged. Commit is blocked until it is unstaged.'
+      : `${count} locked files are currently staged. Commit is blocked until they are unstaged.`,
+  unstageLocked: 'Unstage locked',
+  commitBlockedByLocked: (count) =>
+    count === 1 ? 'Unstage the locked file before committing' : `Unstage ${count} locked files before committing`,
   committedAndPushed: (branch) => `Commit created and pushed to ${branch}.`,
   committed: (branch) => `Commit created on ${branch}.`,
   aiSummaryGenerated: 'Commit summary generated with AI.',
@@ -366,6 +398,22 @@ const es: M = {
   stashSelected: (count) => `Guardar ${count} seleccionado(s) en stash`,
   stashFile: 'Guardar cambios en stash',
   stashedCount: (count) => `${count} archivo(s) guardado(s) en stash.`,
+  locked: 'Bloqueados (sin commit)',
+  lockedHint: 'Cambios locales protegidos contra commits accidentales: omitidos al preparar todo y bloqueados al hacer commit.',
+  lockedRow: (count) => `Archivos bloqueados: ${count}`,
+  lockFile: 'Bloquear archivo (excluir de commit)',
+  lockSelected: (count) => `Bloquear ${count} seleccionado(s) (excluir de commit)`,
+  unlockFile: 'Desbloquear archivo (permitir commit)',
+  unlockAll: 'Desbloquear todos',
+  lockedCountMsg: (count) => `${count} archivo(s) bloqueado(s) para commit.`,
+  unlockedCountMsg: (count) => `${count} archivo(s) desbloqueado(s).`,
+  lockedStagedBanner: (count) =>
+    count === 1
+      ? '1 archivo bloqueado está en el stage. El commit está bloqueado hasta quitarlo del stage.'
+      : `${count} archivos bloqueados están en el stage. El commit está bloqueado hasta quitarlos del stage.`,
+  unstageLocked: 'Quitar bloqueados del stage',
+  commitBlockedByLocked: (count) =>
+    count === 1 ? 'Quita el archivo bloqueado del stage antes de hacer commit' : `Quita los ${count} archivos bloqueados del stage antes de hacer commit`,
   committedAndPushed: (branch) => `Commit creado y enviado a ${branch}.`,
   committed: (branch) => `Commit creado en ${branch}.`,
   aiSummaryGenerated: 'Resumen del commit generado con IA.',
@@ -537,6 +585,18 @@ const zhCN: M = {
   stashSelected: (count) => `贮藏所选 (${count})`,
   stashFile: '贮藏此文件更改',
   stashedCount: (count) => `已将 ${count} 个文件存入贮藏。`,
+  locked: '已锁定（禁止提交）',
+  lockedHint: '本地锁定的临时改动：自动跳过全部暂存并阻止提交，点击仍可查看差异。',
+  lockedRow: (count) => `已锁定文件：${count}`,
+  lockFile: '锁定文件（禁止提交）',
+  lockSelected: (count) => `锁定所选文件 (${count})（禁止提交）`,
+  unlockFile: '解除锁定（允许提交）',
+  unlockAll: '全部解除锁定',
+  lockedCountMsg: (count) => `已锁定 ${count} 个文件，提交时将自动跳过。`,
+  unlockedCountMsg: (count) => `已解除 ${count} 个文件的锁定。`,
+  lockedStagedBanner: (count) => `暂存区包含 ${count} 个已锁定文件，已阻止提交以防误提。`,
+  unstageLocked: '取消暂存已锁定文件',
+  commitBlockedByLocked: (count) => `请先将暂存区中 ${count} 个已锁定文件取消暂存`,
   committedAndPushed: (branch) => `已创建提交并推送到 ${branch}。`,
   committed: (branch) => `已在 ${branch} 上创建提交。`,
   aiSummaryGenerated: 'Gitin 已生成提交摘要。',
@@ -684,4 +744,5 @@ const zhCN: M = {
   lastCommitLine: (summary, when) => `最近一次提交：${summary} · ${when}`
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

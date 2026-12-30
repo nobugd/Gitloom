@@ -42,6 +42,22 @@ const empty: Project = { path: null, provider: 'git', webUrl: null, host: null, 
 const useHosting = create<Project>(() => empty)
 let generation = 0
 
+// 顶栏与命令面板在操作时重新确认 origin，避免外部添加或移除远程后走错流程。
+export async function activatePushOrSync(): Promise<void> {
+  const path = useRepoStore.getState().currentRepoPath
+  if (!path) return
+  const found = await refreshProject(path)
+  const { currentRepoPath, status, openPushPreview, sync } = useRepoStore.getState()
+  if (found === undefined || currentRepoPath !== path) return
+  if (!found) {
+    useRepoStore.setState({ publishPrompt: true })
+  } else if (status?.branch && (!status.upstream || status.ahead > 0)) {
+    openPushPreview(status.branch, !status.upstream ? 'publish' : status.behind > 0 ? 'sync' : 'push')
+  } else {
+    await sync()
+  }
+}
+
 export async function refreshProject(path: string | null): Promise<boolean | undefined> {
   const request = ++generation
   if (useHosting.getState().path !== path) useHosting.setState(empty, true)

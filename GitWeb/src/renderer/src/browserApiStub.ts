@@ -597,8 +597,12 @@ const okGit = (): GitResult => ({ exitCode: 0, stdout: '', stderr: '' })
 
 // Demo data for Settings › Identidade, Ações da IA and Diagnóstico.
 let demoGlobalIdentity: GitIdentityValues = { name: 'Demo Dev', email: 'demo@example.com' }
+let demoLocalIdentity: GitIdentityValues | null = null
 
 function demoRepoIdentity(profiles: IdentityProfile[]): RepoIdentity {
+  if (demoLocalIdentity) {
+    return { ...demoLocalIdentity, source: 'local', profileId: null, remoteOwner: 'demo-dev' }
+  }
   // localStorage.demoIdentityMismatch = '1' shows the commit-box warning.
   const mismatch = localStorage.getItem('demoIdentityMismatch') === '1'
   const profile = profiles.find((p) => p.account?.toLowerCase() === 'demo-dev')
@@ -728,7 +732,10 @@ function installBrowserApiStub(): void {
       commitDetails: async () => ({ ...demoGraph[0], parents: demoGraph[0].parents }),
       commitPatch: async () => DEMO_COMMIT_DIFFS['src/renderer/src/views/HistoryView.tsx'] ?? '',
       remoteUrl: async () => 'https://github.com/demo/gitloom.git',
-      getIdentity: async () => ({ local: { name: 'Demo', email: 'demo@example.com' }, global: { name: null, email: null } }),
+      getIdentity: async () => ({
+        local: demoLocalIdentity ? { ...demoLocalIdentity } : { name: null, email: null },
+        global: { ...demoGlobalIdentity }
+      }),
       setIdentity: async () => undefined,
       listFiles: async () =>
         demoGithub()
@@ -746,7 +753,7 @@ function installBrowserApiStub(): void {
       fetch: async () => undefined,
       fetchDryRun: async () => okGit(),
       pull: async () => okGit(),
-      push: async () => undefined,
+      push: async (_cwd: string, _branch: string, _setUpstream: boolean, _expectedHead?: string, _expectedRemoteUrl?: string) => undefined,
       forcePush: async () => undefined,
       stashPatch: async () => '',
       revertCommit: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
@@ -1167,6 +1174,14 @@ function installBrowserApiStub(): void {
       setGlobal: async (values) => {
         demoGlobalIdentity = { name: values.name, email: values.email }
         return { global: { ...demoGlobalIdentity }, profiles: appSettings.identityProfiles, repo: null }
+      },
+      setRepo: async (_cwd, values) => {
+        demoLocalIdentity = { name: values.name, email: values.email }
+        return demoRepoIdentity(appSettings.identityProfiles)
+      },
+      clearRepo: async () => {
+        demoLocalIdentity = null
+        return demoRepoIdentity(appSettings.identityProfiles)
       },
       saveProfiles: async (profiles) => {
         appSettings = { ...appSettings, identityProfiles: profiles }

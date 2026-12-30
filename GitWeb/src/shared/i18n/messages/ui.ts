@@ -31,6 +31,10 @@ const ptBR = {
   showInExplorer: 'Mostrar no Explorer',
   openDefault: 'Abrir com o programa padrão',
 
+  findInDiff: 'Pesquisar no diff',
+  prevMatch: 'Correspondência anterior',
+  nextMatch: 'Próxima correspondência',
+  closeSearch: 'Fechar pesquisa',
   commentLine: (line: number) => `Comentar na linha ${line}`,
   stageHunk: 'Incluir hunk',
   discardHunk: 'Descartar hunk',
@@ -112,6 +116,10 @@ const en: M = {
   showInExplorer: 'Show in Explorer',
   openDefault: 'Open with default program',
 
+  findInDiff: 'Find in diff',
+  prevMatch: 'Previous match',
+  nextMatch: 'Next match',
+  closeSearch: 'Close search',
   commentLine: (line) => `Comment on line ${line}`,
   stageHunk: 'Stage hunk',
   discardHunk: 'Discard hunk',
@@ -191,6 +199,10 @@ const es: M = {
   showInExplorer: 'Mostrar en el Explorador',
   openDefault: 'Abrir con el programa predeterminado',
 
+  findInDiff: 'Buscar en el diff',
+  prevMatch: 'Coincidencia anterior',
+  nextMatch: 'Coincidencia siguiente',
+  closeSearch: 'Cerrar búsqueda',
   commentLine: (line) => `Comentar en la línea ${line}`,
   stageHunk: 'Incluir hunk',
   discardHunk: 'Descartar hunk',
@@ -270,6 +282,10 @@ const zhCN: M = {
   showInExplorer: '在文件资源管理器中显示',
   openDefault: '使用默认程序打开',
 
+  findInDiff: '在差异中查找',
+  prevMatch: '上一个匹配项',
+  nextMatch: '下一个匹配项',
+  closeSearch: '关闭查找',
   commentLine: (line) => `评论第 ${line} 行`,
   stageHunk: '暂存此区块',
   discardHunk: '丢弃此区块',
@@ -317,4 +333,5 @@ const zhCN: M = {
   reloadUi: '重新加载界面'
 }
 
+export { ptBR, en, es, zhCN }
 export default { 'pt-BR': ptBR, en, es, 'zh-CN': zhCN }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '../src/shared/settings'
 import type * as ProjectHostingStore from '../src/renderer/src/store/projectHostingStore'
 import { looksLikeToolCall, parseTextualToolCall } from '../src/shared/aiChat'
@@ -306,6 +306,38 @@ describe('parseTextualToolCall', () => {
   })
 })
 
+it('推送审批绑定本地分支的完整 SHA 和 origin', async () => {
+  const { prepareToolCall } = await import('../src/renderer/src/lib/ai/tools')
+  const hash = 'a'.repeat(40)
+  const commitDetails = vi.fn().mockResolvedValueOnce({ hash }).mockResolvedValueOnce(null)
+  const push = vi.fn()
+  Object.assign(api.git, { commitDetails, push, commitRange: vi.fn(async () => null) })
+  const call = { id: 'p', name: 'push', arguments: {} } as const
+  const { resolvedArgs } = await prepareToolCall(call)
+  expect(commitDetails).toHaveBeenCalledWith('C:/b', 'refs/heads/feature')
+  await executeToolCall({ ...call, arguments: resolvedArgs })
+  expect(push).toHaveBeenCalledWith('C:/b', 'feature', true, hash, 'https://github.com/acme/site.git')
+  await expect(prepareToolCall(call)).rejects.toThrow(/commits/)
+})
+
+it.each(['loadSettings', 'saveSettings'] as const)('迟到的 %s 凭据不覆盖新提供商', async (method) => {
+  const original = useAiStore.getState()
+  onTestFinished(() => useAiStore.setState(original))
+  let finish!: (key: string) => void
+  const first = { activeProvider: 'claude', maxDiffChars: 2000 } as never
+  const get = vi.fn().mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve }))
+    .mockResolvedValueOnce('new')
+  Object.assign(api.ai, { getSettings: async () => first, setSettings: async () => undefined })
+  Object.assign(api, { secrets: { get } })
+  const store = useAiStore.getState()
+  const old = method === 'loadSettings' ? store.loadSettings() : store.saveSettings(first)
+  await vi.waitFor(() => expect(get).toHaveBeenCalled())
+  await store.saveSettings({ activeProvider: 'openai', maxDiffChars: 2000 } as never)
+  finish('old')
+  await old
+  expect(useAiStore.getState()).toMatchObject({ settings: { activeProvider: 'openai' }, apiKey: 'new' })
+})
+
 describe('commit during a merge with nothing left to stage', () => {
   it('offers to conclude the merge with the message git prepared', async () => {
     const { prepareToolCall } = await import('../src/renderer/src/lib/ai/tools')
@@ -317,6 +349,7 @@ describe('commit during a merge with nothing left to stage', () => {
     })
     const { preview, resolvedArgs } = await prepareToolCall({ id: 'c', name: 'commit', arguments: {} })
     expect(preview.headline).toBe('Concluir o merge')
+    expect(resolvedArgs.commit_and_push).toBe(String(DEFAULT_APP_SETTINGS.commitAndPush))
     expect(resolvedArgs.summary).toBe('')
     // The card remembers the exact commit, for main to compare at approval.
     expect(resolvedArgs).toMatchObject({ paths: '[]', expected_branch: 'feature', expected_head: 'h1', expected_tree: 't1' })

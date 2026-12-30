@@ -1,6 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 
+// 弹层按打开顺序接管键盘，底层弹窗仍保留自己的焦点恢复记录。
+const activeStack: HTMLElement[] = []
+
+export function isOverlayActive(): boolean {
+  return activeStack.length > 0
+}
+
+export function isTopOverlay(container: HTMLElement | null): boolean {
+  return activeStack.at(-1) === container
+}
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -37,12 +48,14 @@ export function useFocusTrap(
     const container = containerRef.current
     if (!container) return
 
+    activeStack.push(container)
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
 
     const initial = initialFocusRef?.current ?? listFocusable(container)[0]
     initial?.focus()
 
     function onKeyDown(e: KeyboardEvent): void {
+      if (e.defaultPrevented || e.isComposing || !isTopOverlay(containerRef.current)) return
       if (e.key === 'Escape' && onEscapeRef.current) {
         e.preventDefault()
         onEscapeRef.current()
@@ -70,7 +83,9 @@ export function useFocusTrap(
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      previouslyFocused?.focus()
+      const top = isTopOverlay(container)
+      activeStack.splice(activeStack.lastIndexOf(container), 1)
+      if (top) previouslyFocused?.focus()
     }
   }, [active, containerRef, initialFocusRef])
 }

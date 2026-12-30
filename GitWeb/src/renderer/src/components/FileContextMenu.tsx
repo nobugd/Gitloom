@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Archive, ChevronRight, ExternalLink, FileClock, FolderOpen, Trash2 } from 'lucide-react'
+import { Archive, ChevronRight, ExternalLink, FileClock, FolderOpen, Lock, LockOpen, Trash2 } from 'lucide-react'
 import { useT } from '../lib/i18n'
 import { toIgnorePattern } from '../lib/path'
 
@@ -19,7 +19,10 @@ interface FileContextMenuProps {
   discardPaths?: string[]
   discardLabel?: string
   stashLabel?: string
+  isLocked?: boolean
+  lockLabel?: string
   onClose: () => void
+  onToggleLock?: (paths: string[], lock: boolean) => void
   onStash?: (paths: string[]) => void
   onDiscard: (paths: string | string[]) => void
   onIgnore: (patterns: string[], paths: string[], stopTracking: boolean) => void
@@ -72,7 +75,10 @@ function FileContextMenu({
   discardPaths,
   discardLabel,
   stashLabel,
+  isLocked = false,
+  lockLabel,
   onClose,
+  onToggleLock,
   onStash,
   onDiscard,
   onIgnore,
@@ -219,6 +225,21 @@ function FileContextMenu({
       className={`fixed z-50 min-w-[268px] ${PANEL}`}
       style={{ left: pos.left, top: pos.top }}
     >
+      {onToggleLock && !target.conflicted && (
+        <button
+          type="button"
+          role="menuitem"
+          className={ITEM}
+          onClick={() => run(() => onToggleLock(stashTargets, !isLocked))}
+        >
+          {isLocked ? (
+            <LockOpen size={14} className="shrink-0 text-warning-amber" aria-hidden />
+          ) : (
+            <Lock size={14} className="shrink-0 text-warning-amber" aria-hidden />
+          )}
+          <span>{lockLabel ?? target.path}</span>
+        </button>
+      )}
       {onStash && !target.conflicted && (
         <button
           type="button"

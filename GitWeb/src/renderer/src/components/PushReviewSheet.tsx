@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { AnimatePresence, m } from 'motion/react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,6 +13,7 @@ import {
   UploadCloud,
   X
 } from 'lucide-react'
+import { isTopOverlay, useFocusTrap } from '../lib/useFocusTrap'
 import { useRepoStore } from '../store/repoStore'
 import DiffViewer from './DiffViewer'
 import { commitTimestamp } from '../lib/commitTimestamp'
@@ -73,6 +75,7 @@ function PushReviewSheet(): JSX.Element | null {
   const [total, setTotal] = useState(0)
   const [loadingCommits, setLoadingCommits] = useState(false)
   const [selectedHash, setSelectedHash] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<{ hash: string; message: string } | null>(null)
   const [fileCache, setFileCache] = useState<Record<string, CachedCommitFiles>>({})
   const [expandedFile, setExpandedFile] = useState<{ path: string; diff: string; loading: boolean } | null>(null)
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null)
@@ -90,6 +93,7 @@ function PushReviewSheet(): JSX.Element | null {
     setLoadingCommits(Boolean(openKey))
     setSelectedHash(null)
     setFileCache({})
+    setFileError(null)
     setExpandedFile(null)
     setPhase('idle')
     setLocalError(null)
@@ -139,7 +143,7 @@ function PushReviewSheet(): JSX.Element | null {
 
   // Load changed files & +/- line stats for the selected commit (cached per hash).
   useEffect(() => {
-    if (!pushPreview || !currentRepoPath || !selectedHash || fileCache[selectedHash]) return
+    if (!pushPreview || !currentRepoPath || !selectedHash || fileCache[selectedHash] || fileError?.hash === selectedHash) return
     let alive = true
     Promise.all([
       window.api.git.commitFiles(selectedHash, currentRepoPath),
@@ -157,17 +161,14 @@ function PushReviewSheet(): JSX.Element | null {
         }
         setFileCache((prev) => ({ ...prev, [selectedHash]: { files, stats, additions, deletions } }))
       })
-      .catch(() => {
-        if (!alive) return
-        setFileCache((prev) => ({
-          ...prev,
-          [selectedHash]: { files: [], stats: new Map(), additions: 0, deletions: 0 }
-        }))
+      .catch((err) => {
+        // 失败不能缓存为空列表，清除错误后由同一个 effect 重试。
+        if (alive) setFileError({ hash: selectedHash, message: err instanceof Error ? err.message : String(err) })
       })
     return () => {
       alive = false
     }
-  }, [pushPreview, currentRepoPath, selectedHash, fileCache])
+  }, [pushPreview, currentRepoPath, selectedHash, fileCache, fileError])
 
   const selectedCommit = commits.find((c) => c.hash === selectedHash) ?? null
   const selectedDetails = selectedHash ? fileCache[selectedHash] : undefined
@@ -201,13 +202,15 @@ function PushReviewSheet(): JSX.Element | null {
     }
   }, [pushPreview, canLaunch, status?.branch, sync, pushBranch, closePushPreview])
 
+  const panel = useRef<HTMLDivElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useFocusTrap(panel, Boolean(pushPreview), { onEscape: handleClose, initialFocusRef: closeButton })
+
   useEffect(() => {
     if (!pushPreview) return
     function onKeyDown(e: KeyboardEvent): void {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        handleClose()
-      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      if (e.defaultPrevented || e.isComposing || !isTopOverlay(panel.current)) return
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         void handleLaunch()
       } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && commits.length > 1) {
@@ -225,7 +228,7 @@ function PushReviewSheet(): JSX.Element | null {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pushPreview, handleClose, handleLaunch, commits, selectedHash])
+  }, [pushPreview, handleLaunch, commits, selectedHash])
 
   function toggleInlineDiff(path: string): void {
     if (!selectedHash || !currentRepoPath) return
@@ -244,8 +247,6 @@ function PushReviewSheet(): JSX.Element | null {
       })
   }
 
-  if (!pushPreview) return null
-
   const heading = mode === 'publish' ? t.publishTitle : mode === 'sync' ? t.syncTitle : t.title
   const confirmLabel =
     phase === 'pushing'
@@ -261,20 +262,34 @@ function PushReviewSheet(): JSX.Element | null {
   const remoteHostLabel = cleanRemoteLabel(remoteUrl)
 
   return createPortal(
-    <div
-      className="push-sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose()
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={heading}
-        data-phase={phase}
-        className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
-      >
+    // 外层按需卸载弹窗时，仍让遮罩和面板完成退出动画。
+    <AnimatePresence propagate>
+      {pushPreview && (
+        <m.div
+          key="push-sheet-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose()
+          }}
+        >
+          <m.div
+            key="push-sheet-dialog"
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-label={heading}
+            data-phase={phase}
+            initial={{ opacity: 0, y: -14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
+            className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
+          >
         {/* Header: Title + Visual Route Trajectory (Local -> Remote) */}
         <header className="shrink-0 border-b border-default-border bg-coal-raised/45 px-5 pt-4 pb-3.5">
           <div className="flex items-center justify-between gap-3">
@@ -299,6 +314,7 @@ function PushReviewSheet(): JSX.Element | null {
             </div>
             <button
               type="button"
+              ref={closeButton}
               onClick={handleClose}
               disabled={phase === 'pushing'}
               aria-label={common.close}
@@ -472,7 +488,14 @@ function PushReviewSheet(): JSX.Element | null {
                       </div>
                     </div>
 
-                    {!selectedDetails ? (
+                    {fileError && fileError.hash === selectedHash ? (
+                      <div role="alert" className="flex items-center gap-2 text-caption text-danger-red">
+                        <span className="break-all">{fileError.message}</span>
+                        <button type="button" className="btn-ghost shrink-0" onClick={() => setFileError(null)}>
+                          {common.retry}
+                        </button>
+                      </div>
+                    ) : !selectedDetails ? (
                       <p className="flex items-center gap-1.5 text-caption text-tertiary-text">
                         <Loader2 size={12} className="animate-spin" aria-hidden />
                         {t.loadingFiles}
@@ -587,8 +610,10 @@ function PushReviewSheet(): JSX.Element | null {
             </button>
           </div>
         </footer>
-      </div>
-    </div>,
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>,
     document.body
   )
 }

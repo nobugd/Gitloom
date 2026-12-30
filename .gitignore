@@ -17,6 +17,7 @@ node_modules/
 .claude/
 .codex/
 .cursor/
+.openidea/
 .opencode/
 .github/agents/
 .github/hooks/

@@ -1332,14 +1332,6 @@
     flex-shrink: 0;
     max-width: 100%;
   }
-  .clean-tree {
-    container: clean-tree / size;
-  }
-  @container clean-tree (height < 162px) {
-    .empty-state-mark {
-      display: none;
-    }
-  }
   .empty-state[data-tone='success'] {
     --empty-tone: var(--color-success-green);
     --empty-tint: var(--color-success-green);

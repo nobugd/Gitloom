@@ -61,7 +61,6 @@ import FileContextMenu, { type FileContextMenuTarget } from '../components/FileC
 import { basename } from '../lib/path'
 import { ignoreSensitive, unstageSensitive } from '../lib/sensitive'
 import { isConflicted, type CaseCollision, type FileLineStat, type StatusEntry } from '../../../shared/git'
-import { relativeTime } from '../lib/relativeTime'
 import { useLocale, useT } from '../lib/i18n'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
@@ -1892,23 +1891,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         </div>
         )}
 
-        {totalCount === 0 && committing ? (
-          // The rows leave as soon as the commit lands, but their frozen dust
-          // snapshot stays until the whole operation (push included) is done.
-          // Hold the empty state until then so it arrives with the crumble.
+        {totalCount === 0 ? (
           <div className="min-h-0 flex-1" />
-        ) : totalCount === 0 ? (
-          <EmptyState icon={Check} tone="success" title={t.cleanTree} hint={t.cleanTreeHint} className="clean-tree min-h-0 flex-1 justify-center px-4 py-2">
-            {log[0] && (
-              <p
-                className="mt-2.5 inline-flex max-w-[260px] items-center gap-1.5 rounded-pill border border-default-border bg-hover-overlay px-2.5 py-1 text-meta text-tertiary-text"
-                title={log[0].summary}
-              >
-                <GitCommitHorizontal size={11} className="shrink-0 opacity-75" aria-hidden />
-                <span className="truncate">{t.lastCommitLine(log[0].summary, relativeTime(aiLanguage, log[0].date))}</span>
-              </p>
-            )}
-          </EmptyState>
         ) : (
           <div
             ref={listRef}

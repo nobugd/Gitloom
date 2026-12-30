@@ -87,9 +87,9 @@ gitin:
   kicker: AI 助手 · Gitin
   title: 有温度的桌面伙伴，17 种造型任你选。
   body: Gitin 常驻在工作台角落，能帮你起草提交信息、解读复杂差异或协助分支与 PR 操作。所有写入动作都会先展示清晰审批卡等你确认；它支持自由拖拽、右键快捷菜单，并在提交与推送成功时为你撒花庆祝。
-  meta: 3 款经典光球 + 14 款 Bloub 造型 · 平滑 / 毛绒 / 贴纸 / 点阵 4 种材质 · 支持 Ollama 本地模型，也可完全关闭
+  meta: 3 款经典光球（固定质感） + 14 款 Bloub 造型 · Bloub 支持扁平 / 毛绒 / 贴纸 / 点阵 4 种材质 · 支持 Ollama 本地模型，也可完全关闭
   show: 查看真实 AI 审批流截图
-  stage_hint: 移动鼠标看它跟着你，点击形象戳一下，或切换下方造型、材质与动作
+  stage_hint: 移动鼠标看它跟着你，点击形象戳一下，或切换下方造型、材质与动作（材质仅用于 Bloub 造型）
   looks_label: 形象
   materials_label: 材质
   actions_label: 动作
@@ -98,11 +98,23 @@ gitin:
     - { id: plush, label: 毛绒 }
     - { id: sticker, label: 贴纸 }
     - { id: matrix, label: 点阵 }
+  classic_material_note: 经典光球固定质感，材质仅用于 Bloub 造型
   looks:
-    - { id: pearl, label: 珍珠光球 }
-    - { id: glass, label: 深空玻璃 }
-    - { id: ghost, label: 幽灵 }
+    - { id: glass, label: 深色玻璃 }
+    - { id: pearl, label: 珍珠色 }
+    - { id: white, label: 白色 }
+    - { id: circle, label: 圆形 }
+    - { id: triangle, label: 三角形 }
+    - { id: diamond, label: 菱形 }
+    - { id: squircle, label: 圆角方块 }
+    - { id: capsule, label: 胶囊 }
+    - { id: hexagon, label: 六边形 }
+    - { id: pebble, label: 鹅卵石 }
     - { id: cloud, label: 云朵 }
+    - { id: droplet, label: 水滴 }
+    - { id: ghost, label: 幽灵 }
+    - { id: spark, label: 星芒 }
+    - { id: pentagon, label: 五边形 }
     - { id: octopus, label: 章鱼 }
     - { id: flower, label: 花朵 }
   actions:

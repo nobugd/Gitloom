@@ -87,9 +87,9 @@ gitin:
   kicker: Assistente IA · Gitin
   title: Um assistente Git expressivo com 17 visuais.
   body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos ou preparar ações de branch e PR sempre com cartão de aprovação. Arraste pela tela, personalize o visual e veja-o comemorar cada commit.
-  meta: 3 orbes clássicos + 14 formas Bloub · Plano / Pelúcia / Adesivo / Matriz · Ollama local ou chave API, opcional
+  meta: 3 orbes clássicos (acabamento fixo) + 14 formas Bloub com acabamentos Plano / Pelúcia / Adesivo / Matriz · Ollama local ou chave API, opcional
   show: Ver o fluxo de aprovação na captura
-  stage_hint: Mova o cursor, clique no Gitin ou teste visuais, acabamentos e ações abaixo
+  stage_hint: Mova o cursor, clique no Gitin ou teste visuais, acabamentos (só Bloub) e ações abaixo
   looks_label: Visual
   materials_label: Acabamento
   actions_label: Ações
@@ -98,11 +98,23 @@ gitin:
     - { id: plush, label: Pelúcia }
     - { id: sticker, label: Adesivo }
     - { id: matrix, label: Matriz }
+  classic_material_note: Os orbes clássicos mantêm o acabamento; os materiais valem só para as formas Bloub
   looks:
-    - { id: pearl, label: Pérola }
-    - { id: glass, label: Vidro }
-    - { id: ghost, label: Fantasma }
+    - { id: glass, label: Vidro escuro }
+    - { id: pearl, label: Perolado }
+    - { id: white, label: Branco }
+    - { id: circle, label: Círculo }
+    - { id: triangle, label: Triângulo }
+    - { id: diamond, label: Losango }
+    - { id: squircle, label: Superelipse }
+    - { id: capsule, label: Cápsula }
+    - { id: hexagon, label: Hexágono }
+    - { id: pebble, label: Seixo }
     - { id: cloud, label: Nuvem }
+    - { id: droplet, label: Gota }
+    - { id: ghost, label: Fantasma }
+    - { id: spark, label: Faísca }
+    - { id: pentagon, label: Pentágono }
     - { id: octopus, label: Polvo }
     - { id: flower, label: Flor }
   actions:

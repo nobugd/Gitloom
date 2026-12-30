@@ -187,41 +187,164 @@ const gitinMascot = document.querySelector('#gitin-mascot')
 const gitinStage = document.querySelector('#gitin-stage')
 const gitinStatus = document.querySelector('#gitin-status')
 if (gitinMascot && gitinStage) {
+  const CLASSIC_LOOKS = new Set(['glass', 'pearl', 'white'])
+  const MATERIAL_CANVAS_SCALE = { flat: 1.525, plush: 1.62, sticker: 1.48, matrix: 1.56 }
   const lookButtons = [...document.querySelectorAll('[data-pick-look]')]
   const materialButtons = [...document.querySelectorAll('[data-pick-material]')]
   const actionButtons = [...document.querySelectorAll('[data-pick-action]')]
+  const materialPills = document.querySelector('#gitin-material-pills')
+  const materialNote = document.querySelector('#gitin-material-note')
+  const canvas = document.querySelector('#gitin-bloub-canvas')
+  const fallbackSvg = document.querySelector('.gm-bloub-fallback')
   const statusesRaw = document.querySelector('#gitin-statuses-data')?.textContent
   const statusesMap = statusesRaw ? JSON.parse(statusesRaw) : {}
+  const shapesRaw = document.querySelector('#gitin-shapes-data')?.textContent
+  const shapes = shapesRaw ? JSON.parse(shapesRaw) : {}
+  const engine = window.GitinBloub
+  const bloub = engine && typeof engine.mountAvatar === 'function' ? engine : null
+  const MASCOT_BASE = 92
+  const poses = {
+    idle: { state: 'idle' },
+    thinking: { state: 'think' },
+    sleeping: { state: 'sleep' },
+    pending: { state: 'listen', expression: 'curious' },
+    cheer: { state: 'idle', expression: 'smile' },
+    wink: { state: 'idle' },
+    giggle: { state: 'idle' }
+  }
+  let currentLook = gitinMascot.dataset.look || 'pearl'
+  let currentMaterial = gitinMascot.dataset.material || 'flat'
+  let currentAction = gitinMascot.dataset.action || 'idle'
+  let player = null
   let oneshotTimer = 0
-
   let popTimer = 0
-  function popMascot() {
-    window.clearTimeout(popTimer)
-    gitinMascot.classList.remove('is-pop')
-    void gitinMascot.offsetWidth
-    gitinMascot.classList.add('is-pop')
-    popTimer = window.setTimeout(() => gitinMascot.classList.remove('is-pop'), 360)
+
+  function isPale(hex) {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+    if (!m) return false
+    const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16))
+    return 0.299 * r + 0.587 * g + 0.114 * b > 170
   }
 
-  function setLook(lookId) {
+  // Shape swatches use the engine's own silhouettes instead of colored dots.
+  for (const swatch of document.querySelectorAll('[data-shape-swatch]')) {
+    const data = shapes[swatch.dataset.shapeSwatch]
+    if (!data) continue
+    swatch.classList.add('is-shape')
+    swatch.style.setProperty('--swatch', data.dark)
+    const points = data.body
+      .map(([x, y]) => `${(50 + (x / 1.35) * 50).toFixed(1)}% ${(50 + (y / 1.35) * 50).toFixed(1)}%`)
+      .join(', ')
+    swatch.style.clipPath = `polygon(${points})`
+  }
+
+  function updateFallback() {
+    if (!fallbackSvg) return
+    const data = shapes[currentLook]
+    if (!data) return
+    const points = data.body.map(([x, y]) => `${x},${y}`).join(' ')
+    const eyes = data.eyes.map((eye) => eye.map(([x, y]) => `${x},${y}`).join(' '))
+    const eyeFill = isPale(data.dark) ? '#000000' : '#ffffff'
+    fallbackSvg.querySelectorAll('.gm-fallback-body, .gm-fallback-sheen').forEach((node) => node.setAttribute('points', points))
+    fallbackSvg.querySelectorAll('.gm-fallback-eye').forEach((node, i) => {
+      node.setAttribute('points', eyes[i] || '')
+      node.style.fill = eyeFill
+    })
+    gitinMascot.style.setProperty('--body-fill', data.dark)
+    gitinMascot.style.setProperty('--eye-fill', eyeFill)
+  }
+
+  function avatarOptions() {
+    const data = shapes[currentLook]
+    const pose = poses[currentAction] || poses.idle
+    const body = data ? data.dark : '#ffffff'
+    const eyes = data && isPale(data.dark) ? '#000000' : '#ffffff'
+    return {
+      state: pose.state,
+      ...(pose.expression ? { expression: pose.expression } : {}),
+      shape: currentLook,
+      theme: 'dark',
+      size: Math.round(MASCOT_BASE * (MATERIAL_CANVAS_SCALE[currentMaterial] || 1.525)),
+      color: engine.defineColor({ body, eyes }),
+      material: currentMaterial === 'plush' ? { type: 'plush', brush: !RM } : currentMaterial,
+      follow: !RM,
+      paused: RM,
+      onRenderStatus: (status) => {
+        if (status === 'ready') gitinMascot.removeAttribute('data-fallback')
+        else if (status === 'unavailable' || status === 'error') gitinMascot.setAttribute('data-fallback', '')
+      }
+    }
+  }
+
+  function destroyPlayer() {
+    if (player) {
+      player.destroy()
+      player = null
+    }
+  }
+
+  function syncPlayer() {
+    if (CLASSIC_LOOKS.has(currentLook) || !bloub || !canvas) {
+      destroyPlayer()
+      return
+    }
+    // The poster stands in until WebGL reports its first frame (or forever without WebGL 2).
+    const options = avatarOptions()
+    if (player) {
+      player.update(options)
+    } else {
+      gitinMascot.setAttribute('data-fallback', '')
+      player = bloub.mountAvatar(canvas, options)
+    }
+  }
+
+  function syncMaterialRow() {
+    const classic = CLASSIC_LOOKS.has(currentLook)
+    if (materialPills) materialPills.hidden = classic
+    if (materialNote) materialNote.hidden = !classic
+  }
+
+  function applyLook(lookId) {
+    const classic = CLASSIC_LOOKS.has(lookId)
     gitinMascot.dataset.look = lookId
+    if (classic) {
+      gitinMascot.removeAttribute('data-bloub')
+      gitinMascot.removeAttribute('data-fallback')
+      gitinMascot.style.removeProperty('--body-fill')
+      gitinMascot.style.removeProperty('--eye-fill')
+    } else {
+      gitinMascot.setAttribute('data-bloub', '')
+      updateFallback()
+      if (!bloub) gitinMascot.setAttribute('data-fallback', '')
+    }
     for (const btn of lookButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.pickLook === lookId))
     }
+    syncMaterialRow()
+    syncPlayer()
+  }
+
+  function setLook(lookId) {
+    currentLook = lookId
+    applyLook(lookId)
     popMascot()
   }
 
   function setMaterial(materialId) {
+    if (CLASSIC_LOOKS.has(currentLook)) return
+    currentMaterial = materialId
     gitinMascot.dataset.material = materialId
     gitinStage.dataset.material = materialId
     for (const btn of materialButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.pickMaterial === materialId))
     }
+    syncPlayer()
     popMascot()
   }
 
   function setAction(actionId) {
     window.clearTimeout(oneshotTimer)
+    currentAction = actionId
     gitinMascot.dataset.action = ''
     void gitinMascot.offsetWidth
     gitinMascot.dataset.action = actionId
@@ -232,10 +355,24 @@ if (gitinMascot && gitinStage) {
     if (gitinStatus && statusesMap[actionId]) {
       gitinStatus.textContent = statusesMap[actionId]
     }
+    if (!CLASSIC_LOOKS.has(currentLook) && player) {
+      if (actionId === 'wink') player.play('wink')
+      else if (actionId === 'giggle') player.play('laugh')
+      else if (actionId === 'cheer') player.play('nod')
+      syncPlayer()
+    }
     if (actionId === 'cheer' || actionId === 'wink' || actionId === 'giggle') {
       const ms = actionId === 'cheer' ? 1550 : 1150
       oneshotTimer = window.setTimeout(() => setAction('idle'), ms)
     }
+  }
+
+  function popMascot() {
+    window.clearTimeout(popTimer)
+    gitinMascot.classList.remove('is-pop')
+    void gitinMascot.offsetWidth
+    gitinMascot.classList.add('is-pop')
+    popTimer = window.setTimeout(() => gitinMascot.classList.remove('is-pop'), 360)
   }
 
   for (const btn of lookButtons) {
@@ -248,6 +385,8 @@ if (gitinMascot && gitinStage) {
     btn.addEventListener('click', () => setAction(btn.dataset.pickAction))
   }
   gitinMascot.addEventListener('click', () => setAction('giggle'))
+
+  applyLook(currentLook)
 
   if (FINE && !RM) {
     const studio = document.querySelector('#gitin-studio')

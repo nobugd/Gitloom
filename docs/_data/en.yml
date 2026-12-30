@@ -87,9 +87,9 @@ gitin:
   kicker: AI Companion · Gitin
   title: A living Git companion with 17 looks.
   body: Gitin stays quietly in the corner of your workbench to draft commit messages, explain complex diffs, or prepare branch and PR actions behind explicit approval cards. Drag it anywhere, customize its shape and finish, and watch it cheer when you commit.
-  meta: 3 classic orbs + 14 Bloub shapes · Flat / Plush / Sticker / Matrix finishes · Local Ollama or BYOK, 100% optional
+  meta: 3 classic orbs (fixed finish) + 14 Bloub shapes with Flat / Plush / Sticker / Matrix finishes · Local Ollama or BYOK, 100% optional
   show: See Gitin approval flow in the screenshot
-  stage_hint: Move your cursor to guide its gaze, click Gitin to poke it, or try looks, finishes and actions below
+  stage_hint: Move your cursor to guide its gaze, click Gitin to poke it, or try looks, finishes (Bloub only) and actions below
   looks_label: Looks
   materials_label: Finish
   actions_label: Actions
@@ -98,11 +98,23 @@ gitin:
     - { id: plush, label: Plush }
     - { id: sticker, label: Sticker }
     - { id: matrix, label: Matrix }
+  classic_material_note: Classic orbs keep their finish; materials apply to Bloub looks only
   looks:
+    - { id: glass, label: Dark glass }
     - { id: pearl, label: Pearl }
-    - { id: glass, label: Glass }
-    - { id: ghost, label: Ghost }
+    - { id: white, label: White }
+    - { id: circle, label: Circle }
+    - { id: triangle, label: Triangle }
+    - { id: diamond, label: Diamond }
+    - { id: squircle, label: Squircle }
+    - { id: capsule, label: Capsule }
+    - { id: hexagon, label: Hexagon }
+    - { id: pebble, label: Pebble }
     - { id: cloud, label: Cloud }
+    - { id: droplet, label: Droplet }
+    - { id: ghost, label: Ghost }
+    - { id: spark, label: Spark }
+    - { id: pentagon, label: Pentagon }
     - { id: octopus, label: Octopus }
     - { id: flower, label: Flower }
   actions:

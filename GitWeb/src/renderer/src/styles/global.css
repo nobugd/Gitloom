@@ -6631,3 +6631,205 @@
 :root[data-theme-transition='radial']::view-transition-new(root) {
   z-index: 9999;
 }
+
+/* Unified floating Ctrl+F search capsule (DiffViewer + App-level PageFindHost) */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: min(332px, calc(100% - 24px));
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--color-primary-text) 11%, var(--color-default-border));
+  background: color-mix(in oklab, var(--color-obsidian-panel) 90%, transparent);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  box-shadow:
+    0 10px 28px -10px rgb(0 0 0 / 0.55),
+    0 2px 6px -1px rgb(0 0 0 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.find-bar:focus-within {
+  border-color: color-mix(in oklab, var(--color-command-blue) 52%, var(--color-default-border));
+  box-shadow:
+    0 12px 30px -10px rgb(0 0 0 / 0.58),
+    0 0 0 2.5px var(--color-command-blue-soft),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.find-bar[data-no-matches] {
+  border-color: color-mix(in oklab, var(--color-danger-red) 55%, var(--color-default-border));
+}
+.find-bar[data-no-matches]:focus-within {
+  box-shadow:
+    0 12px 30px -10px rgb(0 0 0 / 0.58),
+    0 0 0 2.5px color-mix(in oklab, var(--color-danger-red) 18%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+:is([data-theme='light'], [data-theme='light-hc']) .find-bar {
+  background: color-mix(in oklab, var(--color-obsidian-panel) 94%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary-text) 12%, var(--color-default-border));
+  box-shadow:
+    0 10px 26px -10px rgb(15 23 42 / 0.18),
+    0 2px 6px -1px rgb(15 23 42 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.find-bar-input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 12.5px;
+  color: var(--color-primary-text);
+}
+.find-bar-input::placeholder {
+  color: var(--color-tertiary-text);
+}
+.find-bar-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  color: var(--color-tertiary-text);
+  background: color-mix(in oklab, var(--color-primary-text) 8%, transparent);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-clear:hover {
+  color: var(--color-primary-text);
+  background: color-mix(in oklab, var(--color-primary-text) 16%, transparent);
+}
+.find-bar-clear:active {
+  transform: scale(0.92);
+}
+.find-bar-count {
+  flex-shrink: 0;
+  padding: 0 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-tertiary-text);
+  white-space: nowrap;
+}
+.find-bar-count.is-empty {
+  color: var(--color-danger-red);
+}
+.find-bar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-tertiary-text);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-toggle:hover {
+  color: var(--color-primary-text);
+  background: var(--color-hover-overlay);
+}
+.find-bar-toggle[aria-pressed='true'] {
+  color: var(--color-command-blue);
+  background: var(--color-command-blue-soft);
+}
+.find-bar-toggle:active {
+  transform: scale(0.94);
+}
+.find-bar-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  background: var(--color-default-border);
+}
+.find-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--color-secondary-text);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+.find-bar-btn:hover:not(:disabled) {
+  color: var(--color-primary-text);
+  background: var(--color-hover-overlay);
+}
+.find-bar-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.find-bar-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.find-bar-btn:focus-visible,
+.find-bar-toggle:focus-visible,
+.find-bar-clear:focus-visible {
+  outline: 1.5px solid var(--color-command-blue);
+  outline-offset: 1px;
+}
+
+.diff-find-trigger {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, var(--color-default-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-obsidian-panel) 78%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--color-tertiary-text);
+  opacity: 0.55;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 120ms ease;
+}
+.diff-find-trigger:hover,
+.diff-find-trigger:focus-visible {
+  opacity: 1;
+  color: var(--color-primary-text);
+  background: var(--color-obsidian-panel);
+  border-color: color-mix(in oklab, var(--color-primary-text) 16%, var(--color-default-border));
+}
+.diff-find-trigger:active {
+  transform: scale(0.94);
+}
+
+/* Native CSS Custom Highlight API markers for zero-DOM-mutation Ctrl+F matches */
+::highlight(app-find) {
+  background-color: color-mix(in oklab, var(--color-warning-amber) 30%, transparent);
+  color: inherit;
+}
+::highlight(app-find-active) {
+  background-color: color-mix(in oklab, var(--color-warning-amber) 72%, transparent);
+  color: #111318;
+}

@@ -59,4 +59,10 @@ describe('findDiffMatches', () => {
     expect(matches).toHaveLength(5000)
     expect(matches.at(-1)).toEqual({ rowIndex: 1, start: 4999, end: 5000 })
   })
+
+  it('支持区分大小写匹配', () => {
+    const rows = [line('+Alpha alpha ALPHA')]
+    expect(findDiffMatches(rows, 'Alpha', false)).toHaveLength(3)
+    expect(findDiffMatches(rows, 'Alpha', true)).toEqual([{ rowIndex: 0, start: 1, end: 6 }])
+  })
 })

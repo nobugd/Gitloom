@@ -18,6 +18,7 @@ import ChangesView from './views/ChangesView'
 import AssistantEdge from './components/AssistantEdge'
 import TopBar, { WorkbenchIconRail } from './components/TopBar'
 import { FramelessTitleBar } from './components/WindowControls'
+import PageFindHost from './components/PageFindHost'
 import { isOverlayActive } from './lib/useFocusTrap'
 import WorkbenchView, { panelSkeleton as canvas } from './views/WorkbenchView'
 import UpdateBadge from './components/UpdateBadge'
@@ -172,6 +173,7 @@ function App(): JSX.Element {
   return (
     <>
       <AppContent />
+      <PageFindHost />
       {show && <Suspense fallback={null}><ShortcutsDialog close={() => setShow(false)} /></Suspense>}
     </>
   )

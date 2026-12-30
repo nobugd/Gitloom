@@ -32,6 +32,10 @@ const ptBR = {
   openDefault: 'Abrir com o programa padrão',
 
   findInDiff: 'Pesquisar no diff',
+  findInPage: 'Pesquisar na página',
+  matchCase: 'Diferenciar maiúsculas/minúsculas',
+  clearSearch: 'Limpar pesquisa',
+  noMatches: 'Sem resultados',
   prevMatch: 'Correspondência anterior',
   nextMatch: 'Próxima correspondência',
   closeSearch: 'Fechar pesquisa',
@@ -117,6 +121,10 @@ const en: M = {
   openDefault: 'Open with default program',
 
   findInDiff: 'Find in diff',
+  findInPage: 'Find on page',
+  matchCase: 'Match case',
+  clearSearch: 'Clear search',
+  noMatches: 'No matches',
   prevMatch: 'Previous match',
   nextMatch: 'Next match',
   closeSearch: 'Close search',
@@ -200,6 +208,10 @@ const es: M = {
   openDefault: 'Abrir con el programa predeterminado',
 
   findInDiff: 'Buscar en el diff',
+  findInPage: 'Buscar en la página',
+  matchCase: 'Distinguir mayúsculas',
+  clearSearch: 'Limpiar búsqueda',
+  noMatches: 'Sin coincidencias',
   prevMatch: 'Coincidencia anterior',
   nextMatch: 'Coincidencia siguiente',
   closeSearch: 'Cerrar búsqueda',
@@ -283,6 +295,10 @@ const zhCN: M = {
   openDefault: '使用默认程序打开',
 
   findInDiff: '在差异中查找',
+  findInPage: '在页面中查找',
+  matchCase: '区分大小写',
+  clearSearch: '清空查找',
+  noMatches: '无匹配',
   prevMatch: '上一个匹配项',
   nextMatch: '下一个匹配项',
   closeSearch: '关闭查找',

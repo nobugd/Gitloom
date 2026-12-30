@@ -12,6 +12,8 @@
  * independent — fine for a virtualized list that only renders what is on screen.
  */
 
+import type { GraphCommit } from '../../../shared/git'
+
 export interface GraphEdge {
   from: number
   to: number
@@ -117,4 +119,50 @@ export function computeGraphLayout(
   }
 
   return { rows, maxLanes }
+}
+
+export function isHeadCommit(commit: Pick<GraphCommit, 'refs'>): boolean {
+  return commit.refs.some((r) => r.current || r.kind === 'head')
+}
+
+/**
+ * Commits no remote-tracking ref reaches: walk parents from every commit that
+ * carries a remote ref; whatever is left was never pushed.
+ */
+export function computeLocalOnly(commits: GraphCommit[]): Set<string> {
+  // The main process asked git directly; the walk below is only a fallback.
+  if (commits.some((c) => c.unpublished !== undefined)) {
+    return new Set(commits.filter((c) => c.unpublished).map((c) => c.hash))
+  }
+  const byHash = new Map(commits.map((c) => [c.hash, c]))
+  const published = new Set<string>()
+  const stack = commits.filter((c) => c.refs.some((r) => r.kind === 'remote')).map((c) => c.hash)
+  while (stack.length > 0) {
+    const hash = stack.pop() as string
+    if (published.has(hash)) continue
+    published.add(hash)
+    for (const parent of byHash.get(hash)?.parents ?? []) if (!published.has(parent)) stack.push(parent)
+  }
+  // With no remote at all, "local only" would paint everything — say nothing then.
+  if (published.size === 0) return new Set()
+  return new Set(commits.filter((c) => !published.has(c.hash)).map((c) => c.hash))
+}
+
+/**
+ * Whether a commit in History can be undone back into uncommitted local changes:
+ * only the current HEAD commit, when no merge/rebase/revert/cherry-pick is in
+ * progress, and it has not been pushed to any remote.
+ */
+export function canUndoCommit(
+  commit: GraphCommit,
+  commits: GraphCommit[],
+  hasRemoteBranches: boolean,
+  operationInProgress?: string | null
+): boolean {
+  if (operationInProgress || !isHeadCommit(commit)) return false
+  if (commit.unpublished !== undefined) return commit.unpublished
+  const localOnly = computeLocalOnly(commits)
+  if (localOnly.size > 0) return localOnly.has(commit.hash)
+  // Repo with no remote refs at all has never pushed HEAD.
+  return !hasRemoteBranches && !commits.some((c) => c.refs.some((r) => r.kind === 'remote'))
 }

@@ -16,6 +16,7 @@ import {
   History,
   ListOrdered,
   Loader2,
+  RotateCcw,
   Search,
   Tag,
   Undo2,
@@ -37,7 +38,7 @@ import RefChips from '../components/RefChips'
 import EmptyState from '../components/EmptyState'
 import FileContextMenu, { type FileContextMenuTarget } from '../components/FileContextMenu'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
-import { computeGraphLayout, type GraphRow } from '../lib/commitGraph'
+import { canUndoCommit, computeGraphLayout, computeLocalOnly, isHeadCommit, type GraphRow } from '../lib/commitGraph'
 import { useElementWidth } from '../lib/useElementWidth'
 import { commitTimestamp } from '../lib/commitTimestamp'
 import { useFormatters, useLocale, useT } from '../lib/i18n'
@@ -59,33 +60,6 @@ function formatDate(fmt: Formatters, iso: string): string {
   } catch {
     return iso
   }
-}
-
-/**
- * Commits no remote-tracking ref reaches: walk parents from every commit that
- * carries a remote ref; whatever is left was never pushed.
- */
-function computeLocalOnly(commits: GraphCommit[]): Set<string> {
-  // The main process asked git directly; the walk below is only a fallback.
-  if (commits.some((c) => c.unpublished !== undefined)) {
-    return new Set(commits.filter((c) => c.unpublished).map((c) => c.hash))
-  }
-  const byHash = new Map(commits.map((c) => [c.hash, c]))
-  const published = new Set<string>()
-  const stack = commits.filter((c) => c.refs.some((r) => r.kind === 'remote')).map((c) => c.hash)
-  while (stack.length > 0) {
-    const hash = stack.pop() as string
-    if (published.has(hash)) continue
-    published.add(hash)
-    for (const parent of byHash.get(hash)?.parents ?? []) if (!published.has(parent)) stack.push(parent)
-  }
-  // With no remote at all, "local only" would paint everything — say nothing then.
-  if (published.size === 0) return new Set()
-  return new Set(commits.filter((c) => !published.has(c.hash)).map((c) => c.hash))
-}
-
-function isHeadCommit(commit: GraphCommit): boolean {
-  return commit.refs.some((r) => r.current || r.kind === 'head')
 }
 
 function CommitList({
@@ -327,9 +301,11 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const remoteBranches = useRepoStore((s) => s.remoteBranches)
   const createBranch = useRepoStore((s) => s.createBranch)
   const revertCommit = useRepoStore((s) => s.revertCommit)
+  const undoLastCommit = useRepoStore((s) => s.undoLastCommit)
   const repoBusy = useRepoStore((s) => s.isBusy)
   const [branchFrom, setBranchFrom] = useState<{ hash: string; shortHash: string } | null>(null)
   const [revertTarget, setRevertTarget] = useState<{ hash: string; shortHash: string; summary: string } | null>(null)
+  const [undoTarget, setUndoTarget] = useState<{ hash: string; shortHash: string; summary: string; body: string } | null>(null)
   const [tagTarget, setTagTarget] = useState<{ hash: string; shortHash: string } | null>(null)
   const [pushTagTarget, setPushTagTarget] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
@@ -1384,6 +1360,25 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           if (target) void revertCommit(target.hash)
         }}
       />
+      <ConfirmDialog
+        open={undoTarget !== null}
+        title={t.undoCommitDialogTitle}
+        message={undoTarget ? t.undoCommitDialogMessage(undoTarget.summary, undoTarget.shortHash) : ''}
+        confirmLabel={t.undoCommitConfirm}
+        onCancel={() => setUndoTarget(null)}
+        onConfirm={() => {
+          const target = undoTarget
+          setUndoTarget(null)
+          if (!target) return
+          void undoLastCommit(target.hash).then((ok) => {
+            if (!ok) return
+            const { commitSummary, commitDescription, setCommitDraft } = useRepoStore.getState()
+            if (!commitSummary.trim() && !commitDescription.trim()) {
+              setCommitDraft({ summary: target.summary, description: target.body })
+            }
+          })
+        }}
+      />
       {menu && createPortal(
         <div ref={menuRef} role="menu" aria-label={t.commitMenu} className="fixed z-50 min-w-[236px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating" style={{ left: menu.x, top: menu.y }}>
           <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyText(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
@@ -1403,6 +1398,21 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           <hr className="my-1 h-px border-0 bg-default-border" />
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setBranchFrom({ hash: commit.hash, shortHash: commit.shortHash }) }}><GitBranchPlus size={13} aria-hidden />{t.branchHere}</button>
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { const commit = menu.commit; setMenu(null); setTagTarget({ hash: commit.hash, shortHash: commit.shortHash }) }}><Tag size={13} aria-hidden />{t.createTagMenu}</button>
+          {canUndoCommit(menu.commit, log, remoteBranches.length > 0, status?.operation ?? (status?.mergeInProgress ? 'merge' : null)) && (
+            <button
+              type="button"
+              role="menuitem"
+              className="wb-history-menu-item"
+              disabled={repoBusy}
+              onClick={() => {
+                const commit = menu.commit
+                setMenu(null)
+                setUndoTarget({ hash: commit.hash, shortHash: commit.shortHash, summary: commit.summary, body: commit.body })
+              }}
+            >
+              <RotateCcw size={13} aria-hidden />{t.undoCommit}
+            </button>
+          )}
           <button type="button" role="menuitem" className="wb-history-menu-item" disabled={repoBusy} onClick={() => { setRevertTarget(menu.commit); setMenu(null) }}><Undo2 size={13} aria-hidden />{t.revert}</button>
         </div>, document.body)}
       <RevisionDiffModal

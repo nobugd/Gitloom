@@ -198,7 +198,7 @@ interface RepoState {
   /** Creates the repo on GitHub, sets origin and pushes; null (with `error` set) on failure. */
   publishRepository: (input: PublishRepositoryInput) => Promise<PublishRepositoryResult | null>
   /** With `expectedHash`, refuses unless HEAD is still that commit and unpublished. */
-  undoLastCommit: (expectedHash?: string, api?: Window['api']) => Promise<void>
+  undoLastCommit: (expectedHash?: string, api?: Window['api']) => Promise<boolean>
   amendCommit: (summary?: string, description?: string) => Promise<void>
   applyHunk: (path: string, hunkIndex: number, action: 'stage' | 'unstage' | 'discard') => Promise<void>
   fetchRecentRepo: (path: string) => Promise<void>
@@ -1236,15 +1236,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   undoLastCommit: async (expectedHash?: string, api = window.api) => {
     const { currentRepoPath } = get()
-    if (!currentRepoPath) return
+    if (!currentRepoPath) return false
     set({ isBusy: true, error: null })
     try {
       if (expectedHash) await api.git.undoUnpublishedCommit(currentRepoPath, expectedHash)
       else await api.git.resetSoftHead(currentRepoPath)
-      set({ selectedFile: null, diffText: '' })
+      selectCommitSeq++
+      set({ selectedFile: null, diffText: '', selectedCommit: null, commitDiffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
+      return true
     } catch (err) {
       set({ error: describeError(err) })
+      return false
     } finally {
       set({ isBusy: false })
     }

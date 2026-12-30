@@ -27,6 +27,11 @@ const ptBR = {
   revertDialogMessage: (summary: string, hash: string) =>
     `Cria um novo commit que desfaz "${summary}" (${hash}). O histórico não é reescrito, então é seguro mesmo que ele já esteja no remoto.`,
   revertConfirm: 'Reverter',
+  undoCommit: 'Desfazer commit…',
+  undoCommitDialogTitle: 'Desfazer commit?',
+  undoCommitDialogMessage: (summary: string, hash: string) =>
+    `Desfaz o commit não enviado "${summary}" (${hash}) e devolve suas alterações para o estado não commitado.`,
+  undoCommitConfirm: 'Desfazer commit',
   stopWorkTitle: 'Parar o trabalho atual?',
   stopWorkMessage: 'Já há uma análise em andamento. Parar e explorar este commit, ou deixar a atual terminar?',
   stopAndStart: 'Parar e começar',
@@ -105,6 +110,11 @@ const en: M = {
   revertDialogMessage: (summary, hash) =>
     `Creates a new commit that undoes "${summary}" (${hash}). History is not rewritten, so it is safe even if the commit is already on the remote.`,
   revertConfirm: 'Revert',
+  undoCommit: 'Undo Commit…',
+  undoCommitDialogTitle: 'Undo commit?',
+  undoCommitDialogMessage: (summary, hash) =>
+    `Undoes the unpushed commit "${summary}" (${hash}) and moves its changes back to uncommitted local changes.`,
+  undoCommitConfirm: 'Undo commit',
   stopWorkTitle: 'Stop the current work?',
   stopWorkMessage: 'An analysis is already running. Stop it and explore this commit, or let the current one finish?',
   stopAndStart: 'Stop and start',
@@ -181,6 +191,11 @@ const es: M = {
   revertDialogMessage: (summary, hash) =>
     `Crea un nuevo commit que deshace "${summary}" (${hash}). El historial no se reescribe, así que es seguro aunque ya esté en el remoto.`,
   revertConfirm: 'Revertir',
+  undoCommit: 'Deshacer commit…',
+  undoCommitDialogTitle: '¿Deshacer commit?',
+  undoCommitDialogMessage: (summary, hash) =>
+    `Deshace el commit sin enviar "${summary}" (${hash}) y devuelve sus cambios al estado sin commitear.`,
+  undoCommitConfirm: 'Deshacer commit',
   stopWorkTitle: '¿Detener el trabajo actual?',
   stopWorkMessage: 'Ya hay un análisis en curso. ¿Detenerlo y explorar este commit, o dejar que termine el actual?',
   stopAndStart: 'Detener y empezar',
@@ -256,6 +271,10 @@ const zhCN: M = {
   revertDialogTitle: '还原提交？',
   revertDialogMessage: (summary, hash) => `将创建一次新提交来撤销“${summary}”（${hash}）的更改。此操作保留原有历史，即使该提交已推送到远程仓库，也可以安全还原。`,
   revertConfirm: '还原',
+  undoCommit: '撤销提交…',
+  undoCommitDialogTitle: '撤销此提交？',
+  undoCommitDialogMessage: (summary, hash) => `将撤销未推送的提交“${summary}”（${hash}），其代码改动会回到未提交状态。`,
+  undoCommitConfirm: '撤销提交',
   stopWorkTitle: '停止当前任务？',
   stopWorkMessage: '正在进行一项分析。要停止分析并查看这次提交，还是等待分析完成？',
   stopAndStart: '停止并开始新分析',

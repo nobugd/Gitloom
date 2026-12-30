@@ -101,9 +101,15 @@ gitin:
     - 实时视线跟随、提交推送撒花庆祝、空闲自动打盹、戳一下会咯咯笑
     - 支持 Ollama / LM Studio 本地模型与主流 API，也可完全关闭纯离线使用 Git
   show: 在真实截图中查看 AI 审批对话
-  stage_hint: 移动鼠标看它跟着你，点它一下或切换下方造型与动作
+  stage_hint: 移动鼠标看它跟着你，点它一下或切换下方形象、质感与动作
   looks_label: 切换形象
+  materials_label: 质感
   actions_label: 互动与状态
+  materials:
+    - { id: flat, label: 扁平 }
+    - { id: plush, label: 毛绒 }
+    - { id: sticker, label: 贴纸 }
+    - { id: matrix, label: 点阵 }
   looks:
     - { id: pearl, label: 珍珠光球 }
     - { id: glass, label: 深空玻璃 }

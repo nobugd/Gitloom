@@ -162,18 +162,27 @@ function onScroll() {
 window.addEventListener('scroll', onScroll, { passive: true })
 onScroll()
 
-if (screenFrame && FINE && !RM) {
-  screenFrame.addEventListener('pointermove', (e) => {
-    const r = screenFrame.getBoundingClientRect()
-    const nx = (e.clientX - r.left) / r.width
-    const ny = (e.clientY - r.top) / r.height
+const stage3d = screenFrame?.parentElement
+if (screenFrame && stage3d && FINE && !RM) {
+  // Measure the untransformed stage, not the tilted frame: using the frame's
+  // own transformed rect creates a feedback loop that makes the card jitter.
+  let tiltQueued = 0
+  const paintTilt = () => {
+    tiltQueued = 0
+    paintStage()
+  }
+  stage3d.addEventListener('pointermove', (e) => {
+    const r = stage3d.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+    const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))
     pointerRy = (nx - 0.5) * 4.2
     pointerRx = (0.5 - ny) * 3.0
     screenFrame.style.setProperty('--glare-x', `${(nx * 100).toFixed(1)}%`)
     screenFrame.style.setProperty('--glare-y', `${(ny * 100).toFixed(1)}%`)
-    paintStage()
+    if (!tiltQueued) tiltQueued = requestAnimationFrame(paintTilt)
   }, { passive: true })
-  screenFrame.addEventListener('pointerleave', () => {
+  stage3d.addEventListener('pointerleave', () => {
     pointerRx = 0
     pointerRy = 0
     paintStage()
@@ -183,10 +192,13 @@ if (screenFrame && FINE && !RM) {
 /* Bento cursor-tracking spotlight borders & size-bar draw-in */
 if (FINE && !RM) {
   for (const card of document.querySelectorAll('.bento-card')) {
+    let rect = card.getBoundingClientRect()
+    card.addEventListener('pointerenter', () => {
+      rect = card.getBoundingClientRect()
+    }, { passive: true })
     card.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect()
-      card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`)
-      card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`)
+      card.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(0)}px`)
+      card.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(0)}px`)
     }, { passive: true })
   }
 }
@@ -210,15 +222,37 @@ const views = [...document.querySelectorAll('.switches a')]
 const lightbox = document.querySelector('#lightbox')
 const lightboxImg = document.querySelector('#lightbox-img')
 const lightboxCaption = document.querySelector('#lightbox-caption')
+const showcase = document.querySelector('.showcase')
+let currentView = views[0] ?? null
+let showcaseHovered = false
+let autoHoldUntil = 0
+let showcaseInView = true
 
-function showView(view) {
+if (showcase) {
+  showcase.addEventListener('pointerenter', () => {
+    showcaseHovered = true
+  }, { passive: true })
+  showcase.addEventListener('pointerleave', () => {
+    showcaseHovered = false
+  }, { passive: true })
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      showcaseInView = entries[0]?.isIntersecting ?? true
+    }, { threshold: 0.2 }).observe(showcase)
+  }
+}
+
+function showView(view, manual = false) {
   if (!view || !shot || !screenFrame) return
+  currentView = view
+  if (manual) autoHoldUntil = Date.now() + 15000
   for (const item of views) {
     item.removeAttribute('aria-current')
     item.setAttribute('aria-selected', 'false')
   }
   view.setAttribute('aria-current', 'true')
   view.setAttribute('aria-selected', 'true')
+  screenFrame.dataset.view = view.dataset.view || 'workbench'
 
   const nextSrc = view.href
   const nextAlt = view.dataset.alt ?? ''
@@ -238,18 +272,38 @@ for (const view of views) {
   view.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    showView(view)
+    showView(view, true)
   })
+  view.addEventListener('focus', () => {
+    autoHoldUntil = Date.now() + 15000
+  })
+}
+
+if (views.length > 1) {
+  window.addEventListener('load', () => {
+    for (const view of views) {
+      const preload = new Image()
+      preload.src = view.href
+    }
+  }, { once: true })
+}
+
+if (!RM && views.length > 1) {
+  window.setInterval(() => {
+    if (document.hidden || showcaseHovered || !showcaseInView || lightbox?.open || Date.now() < autoHoldUntil) return
+    const index = Math.max(0, views.indexOf(currentView))
+    showView(views[(index + 1) % views.length])
+  }, 5200)
 }
 
 document.querySelector('#see-lock')?.addEventListener('click', () => {
   const lockTab = views.find((v) => v.dataset.view === 'context') ?? views[1]
-  if (lockTab) showView(lockTab)
+  if (lockTab) showView(lockTab, true)
 })
 
 document.querySelector('#see-ai')?.addEventListener('click', () => {
   const aiTab = views.find((v) => v.dataset.view === 'assistant') ?? views[3]
-  if (aiTab) showView(aiTab)
+  if (aiTab) showView(aiTab, true)
 })
 
 /* ── Interactive Gitin AI Companion Studio ──────────────────────────────── */
@@ -258,6 +312,7 @@ const gitinStage = document.querySelector('#gitin-stage')
 const gitinStatus = document.querySelector('#gitin-status')
 if (gitinMascot && gitinStage) {
   const lookButtons = [...document.querySelectorAll('[data-pick-look]')]
+  const materialButtons = [...document.querySelectorAll('[data-pick-material]')]
   const actionButtons = [...document.querySelectorAll('[data-pick-action]')]
   const statusesRaw = document.querySelector('#gitin-statuses-data')?.textContent
   const statusesMap = statusesRaw ? JSON.parse(statusesRaw) : {}
@@ -267,6 +322,13 @@ if (gitinMascot && gitinStage) {
     gitinMascot.dataset.look = lookId
     for (const btn of lookButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.pickLook === lookId))
+    }
+  }
+
+  function setMaterial(materialId) {
+    gitinMascot.dataset.material = materialId
+    for (const btn of materialButtons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.pickMaterial === materialId))
     }
   }
 
@@ -291,6 +353,9 @@ if (gitinMascot && gitinStage) {
 
   for (const btn of lookButtons) {
     btn.addEventListener('click', () => setLook(btn.dataset.pickLook))
+  }
+  for (const btn of materialButtons) {
+    btn.addEventListener('click', () => setMaterial(btn.dataset.pickMaterial))
   }
   for (const btn of actionButtons) {
     btn.addEventListener('click', () => setAction(btn.dataset.pickAction))

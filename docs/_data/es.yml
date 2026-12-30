@@ -101,9 +101,15 @@ gitin:
     - Seguimiento de mirada en vivo, confeti al hacer commit o push, siestas en reposo y risas al tocarlo
     - Compatible con Ollama / LM Studio locales o claves API—y totalmente desactivable para uso sin conexión
   show: Ver el flujo de aprobación de Gitin en captura
-  stage_hint: Mueve el cursor, haz clic en Gitin o prueba formas y gestos abajo
+  stage_hint: Mueve el cursor, haz clic en Gitin o prueba formas, acabados y gestos abajo
   looks_label: Aspecto
+  materials_label: Acabado
   actions_label: Gestos y estados
+  materials:
+    - { id: flat, label: Plano }
+    - { id: plush, label: Peluche }
+    - { id: sticker, label: Pegatina }
+    - { id: matrix, label: Matriz }
   looks:
     - { id: pearl, label: Perla }
     - { id: glass, label: Cristal }

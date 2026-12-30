@@ -101,9 +101,15 @@ gitin:
     - Live cursor eye-tracking, commit & push confetti cheers, idle naps, and playful poke reactions
     - Works with local Ollama / LM Studio or OpenAI / Claude keys—or stays 100% off for offline Git
   show: See Gitin approval flow in the screenshot
-  stage_hint: Move your cursor, click Gitin to poke it, or try looks and actions below
+  stage_hint: Move your cursor, click Gitin to poke it, or try looks, finishes and actions below
   looks_label: Looks
+  materials_label: Finish
   actions_label: Actions & moods
+  materials:
+    - { id: flat, label: Flat }
+    - { id: plush, label: Plush }
+    - { id: sticker, label: Sticker }
+    - { id: matrix, label: Matrix }
   looks:
     - { id: pearl, label: Pearl }
     - { id: glass, label: Glass }

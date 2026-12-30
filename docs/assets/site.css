@@ -436,6 +436,7 @@ svg {
     0 42px 110px -18px rgb(2 5 14 / 0.92),
     0 0 80px -28px rgb(0 201 255 / 0.28),
     inset 0 1px 0 rgb(255 255 255 / 0.24);
+  overflow: hidden;
   cursor: zoom-in;
   transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--scale));
   transform-origin: center 20%;
@@ -463,9 +464,17 @@ svg {
   width: 100%;
   border-radius: 11px;
   background: #141820;
-  transition: opacity 180ms ease;
+  transform: scale(var(--focus-scale, 1));
+  transform-origin: var(--focus-x, 50%) var(--focus-y, 50%);
+  transition: opacity 180ms ease, transform 680ms var(--ease-expo);
+  will-change: transform;
 }
-.screen-frame img.is-swapping { opacity: 0.35; }
+.screen-frame img.is-swapping { opacity: 0.45; }
+.screen-frame[data-view="workbench"] img { --focus-scale: 1.16; --focus-x: 50%; --focus-y: 50%; }
+.screen-frame[data-view="context"] img { --focus-scale: 1.55; --focus-x: 29%; --focus-y: 51%; }
+.screen-frame[data-view="branch"] img { --focus-scale: 1.62; --focus-x: 61%; --focus-y: 36%; }
+.screen-frame[data-view="assistant"] img { --focus-scale: 1.45; --focus-x: 84%; --focus-y: 48%; }
+.screen-frame[data-view="light"] img { --focus-scale: 1.25; --focus-x: 50%; --focus-y: 50%; }
 .zoom-pill {
   position: absolute;
   right: 18px;
@@ -590,11 +599,11 @@ h2:lang(zh) { line-height: 1.26; letter-spacing: -0.025em; }
     linear-gradient(165deg, rgb(17 24 38 / 0.9), rgb(10 14 23 / 0.96));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 50px -24px rgb(0 0 0 / 0.7);
   overflow: hidden;
-  transition: border-color 220ms ease, transform 240ms var(--ease-expo);
+  transition: border-color 220ms ease, box-shadow 240ms ease;
 }
 .bento-card:hover {
   border-color: rgb(128 252 227 / 0.28);
-  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 24px 56px -24px rgb(0 0 0 / 0.78);
 }
 .bento-wide { grid-column: span 7; }
 .bento-compact { grid-column: span 5; }
@@ -950,6 +959,66 @@ h2:lang(zh) { line-height: 1.26; letter-spacing: -0.025em; }
   --glow-rgb: 255 202 107;
 }
 
+/* Material finishes: Flat, Plush, Sticker & Matrix */
+.gitin-mascot[data-material="plush"] .gm-sheen-overlay { fill: url(#gm-plush-pattern); }
+.gitin-mascot[data-material="matrix"] .gm-sheen-overlay { fill: url(#gm-matrix-pattern); }
+.gitin-mascot:is([data-look="ghost"], [data-look="cloud"], [data-look="octopus"], [data-look="flower"]):is([data-material="plush"], [data-material="matrix"]) .gm-sheen-overlay {
+  display: block !important;
+}
+.gitin-mascot[data-material="sticker"] .gm-shape {
+  stroke: #f8fbff;
+  stroke-width: 5;
+  paint-order: stroke fill;
+}
+.gitin-mascot[data-material="flat"] .gm-bloub {
+  filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.45));
+}
+.gitin-mascot[data-material="plush"] .gm-bloub {
+  filter:
+    drop-shadow(0 14px 20px rgb(0 0 0 / 0.5))
+    drop-shadow(0 0 9px rgb(var(--glow-rgb) / 0.55));
+}
+.gitin-mascot[data-material="sticker"] .gm-bloub {
+  filter:
+    drop-shadow(0 10px 12px rgb(0 0 0 / 0.52))
+    drop-shadow(0 0 1px rgb(255 255 255 / 0.95));
+}
+.gitin-mascot[data-material="matrix"] .gm-bloub {
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.45));
+}
+.gm-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.gitin-mascot[data-material="plush"] .gm-orb {
+  filter: saturate(1.1) contrast(0.95) drop-shadow(0 0 4px rgb(255 255 255 / 0.24));
+}
+.gitin-mascot[data-material="plush"] .gm-orb::after {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle, rgb(255 255 255 / 0.3) 0 1.4px, transparent 1.6px),
+    radial-gradient(circle, rgb(0 0 0 / 0.1) 0 1.2px, transparent 1.4px);
+  background-size: 7px 7px, 7px 7px;
+  background-position: 0 0, 3.5px 3.5px;
+}
+.gitin-mascot[data-material="matrix"] .gm-orb::after {
+  opacity: 1;
+  background-image:
+    radial-gradient(circle, rgb(255 255 255 / 0.4) 0 1.2px, transparent 1.4px),
+    radial-gradient(circle, rgb(0 0 0 / 0.22) 0 1px, transparent 1.2px);
+  background-size: 7px 7px, 7px 7px;
+  background-position: 0 0, 3px 3px;
+}
+.gitin-mascot[data-material="sticker"] .gm-orb {
+  outline: 4px solid #f8fbff;
+  outline-offset: -1px;
+}
+
 .gm-aura {
   position: absolute;
   inset: -26px;
@@ -1028,6 +1097,7 @@ h2:lang(zh) { line-height: 1.26; letter-spacing: -0.025em; }
 .gitin-mascot:not([data-look="pearl"]):not([data-look="glass"]) .gm-bloub { opacity: 1; }
 .gm-shape,
 .gm-sheen-overlay { display: none; stroke: none; }
+.gm-sheen-overlay { display: none !important; }
 .gm-shape { fill: var(--body-fill); }
 .gitin-mascot[data-look="ghost"] .gm-shape-ghost,
 .gitin-mascot[data-look="cloud"] .gm-shape-cloud,
@@ -1189,6 +1259,29 @@ h2:lang(zh) { line-height: 1.26; letter-spacing: -0.025em; }
 .gm-swatch.is-cloud { background: #1f87fc; }
 .gm-swatch.is-octopus { background: #fd690d; }
 .gm-swatch.is-flower { background: #f79411; }
+.gm-material-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.gm-material-dot.is-flat { background: #5aa7ff; }
+.gm-material-dot.is-plush {
+  background: radial-gradient(circle at 35% 30%, #e3f2ff, #5aa7ff 58%, #2e6fd8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+.gm-material-dot.is-sticker {
+  border-radius: 50%;
+  background: #5aa7ff;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+}
+.gm-material-dot.is-matrix {
+  background:
+    radial-gradient(circle, #fff 0 1.1px, transparent 1.3px) 0 0 / 4px 4px,
+    #5aa7ff;
+}
 
 .gitin-extra {
   padding-top: 10px;
@@ -1487,12 +1580,12 @@ kbd { font-size: 10.5px; opacity: 0.72; }
   border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: rgb(14 19 30 / 0.84);
-  transition: border-color 180ms ease, background-color 180ms ease, transform 200ms var(--ease-expo), box-shadow 220ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 220ms ease;
 }
 .dl-card:hover {
   border-color: rgb(128 252 227 / 0.42);
   background: rgb(19 26 40 / 0.94);
-  transform: translateY(-2px);
+  box-shadow: 0 14px 34px -20px rgb(0 0 0 / 0.7);
 }
 .dl-card.is-recommended {
   border-color: rgb(0 201 255 / 0.45);

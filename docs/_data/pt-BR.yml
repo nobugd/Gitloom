@@ -101,9 +101,15 @@ gitin:
     - Olhos que acompanham o cursor, confete no commit e push, cochilo ocioso e risadinha ao cutucar
     - Funciona com Ollama / LM Studio locais ou sua chave API—e pode ficar 100% desligado offline
   show: Ver o fluxo de aprovação do Gitin na captura
-  stage_hint: Mova o cursor, clique no Gitin ou teste visuais e reações abaixo
+  stage_hint: Mova o cursor, clique no Gitin ou teste visuais, acabamentos e reações abaixo
   looks_label: Visual
+  materials_label: Acabamento
   actions_label: Ações e estados
+  materials:
+    - { id: flat, label: Plano }
+    - { id: plush, label: Pelúcia }
+    - { id: sticker, label: Adesivo }
+    - { id: matrix, label: Matriz }
   looks:
     - { id: pearl, label: Pérola }
     - { id: glass, label: Vidro }

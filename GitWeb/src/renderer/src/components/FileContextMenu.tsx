@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Archive, ChevronRight, ExternalLink, FileClock, FolderOpen, Lock, LockOpen, Trash2 } from 'lucide-react'
+import { Archive, ChevronRight, ExternalLink, FileClock, FileCode2, FolderOpen, Lock, LockOpen, Trash2 } from 'lucide-react'
 import { useT } from '../lib/i18n'
 import { toIgnorePattern } from '../lib/path'
 
@@ -24,11 +24,13 @@ interface FileContextMenuProps {
   onClose: () => void
   onToggleLock?: (paths: string[], lock: boolean) => void
   onStash?: (paths: string[]) => void
-  onDiscard: (paths: string | string[]) => void
-  onIgnore: (patterns: string[], paths: string[], stopTracking: boolean) => void
+  onDiscard?: (paths: string | string[]) => void
+  onIgnore?: (patterns: string[], paths: string[], stopTracking: boolean) => void
   onCopy: (text: string) => void
-  onShowInExplorer: (path: string) => void
-  onOpenDefault: (path: string) => void
+  onShowInExplorer?: (path: string) => void
+  onOpenDefault?: (path: string) => void
+  /** Opens the working-tree source of the file in the workbench preview. */
+  onOpenSource?: (path: string) => void
   fullPath: string | null
   fileExists: boolean
   /** Opens the file's timeline and line-by-line authorship. Not offered for new files. */
@@ -85,6 +87,7 @@ function FileContextMenu({
   onCopy,
   onShowInExplorer,
   onOpenDefault,
+  onOpenSource,
   fullPath,
   fileExists,
   onShowTimeline
@@ -217,6 +220,10 @@ function FileContextMenu({
 
   const batchDiscard = discardPaths && discardPaths.length > 1 ? discardPaths : null
   const stashTargets = batchDiscard ?? [target.path]
+  const showLock = Boolean(onToggleLock && !target.conflicted)
+  const showStash = Boolean(onStash && !target.conflicted)
+  const hasTopActions = showLock || showStash || Boolean(onDiscard)
+  const hasFileActions = Boolean(fileExists && (onOpenSource || onShowInExplorer || onOpenDefault))
 
   return (
     <div
@@ -225,7 +232,7 @@ function FileContextMenu({
       className={`fixed z-50 min-w-[268px] ${PANEL}`}
       style={{ left: pos.left, top: pos.top }}
     >
-      {onToggleLock && !target.conflicted && (
+      {showLock && onToggleLock && (
         <button
           type="button"
           role="menuitem"
@@ -240,7 +247,7 @@ function FileContextMenu({
           <span>{lockLabel ?? target.path}</span>
         </button>
       )}
-      {onStash && !target.conflicted && (
+      {showStash && onStash && (
         <button
           type="button"
           role="menuitem"
@@ -251,19 +258,21 @@ function FileContextMenu({
           <span>{stashLabel ?? target.path}</span>
         </button>
       )}
-      <button
-        type="button"
-        role="menuitem"
-        className={ITEM_DANGER}
-        onClick={() => run(() => onDiscard(batchDiscard ?? target.path))}
-      >
-        <Trash2 size={14} className="shrink-0 opacity-90" aria-hidden />
-        <span>{batchDiscard && discardLabel ? discardLabel : t.discardChanges}</span>
-      </button>
+      {onDiscard && (
+        <button
+          type="button"
+          role="menuitem"
+          className={ITEM_DANGER}
+          onClick={() => run(() => onDiscard(batchDiscard ?? target.path))}
+        >
+          <Trash2 size={14} className="shrink-0 opacity-90" aria-hidden />
+          <span>{batchDiscard && discardLabel ? discardLabel : t.discardChanges}</span>
+        </button>
+      )}
 
       {onShowTimeline && !target.untracked && !isDirectory && (
         <>
-          <Separator />
+          {hasTopActions && <Separator />}
           <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onShowTimeline(target.path))}>
             <FileClock size={14} className="shrink-0 text-secondary-text" aria-hidden />
             <span>{g.fileInsight}</span>
@@ -271,7 +280,7 @@ function FileContextMenu({
         </>
       )}
 
-      {canIgnore && (
+      {canIgnore && onIgnore && (
         <>
           <Separator />
           <button
@@ -353,27 +362,42 @@ function FileContextMenu({
         {t.copyRelativePath}
       </button>
 
-      {fileExists && (
+      {hasFileActions && (
         <>
           <Separator />
-          <button
-            type="button"
-            role="menuitem"
-            className={ITEM}
-            onClick={() => run(() => onShowInExplorer(target.path))}
-          >
-            <FolderOpen size={14} className="shrink-0 text-secondary-text" aria-hidden />
-            <span>{t.showInExplorer}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={ITEM}
-            onClick={() => run(() => onOpenDefault(target.path))}
-          >
-            <ExternalLink size={14} className="shrink-0 text-secondary-text" aria-hidden />
-            <span>{t.openDefault}</span>
-          </button>
+          {onOpenSource && !isDirectory && (
+            <button
+              type="button"
+              role="menuitem"
+              className={ITEM}
+              onClick={() => run(() => onOpenSource(target.path))}
+            >
+              <FileCode2 size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.openSourceFile}</span>
+            </button>
+          )}
+          {onShowInExplorer && (
+            <button
+              type="button"
+              role="menuitem"
+              className={ITEM}
+              onClick={() => run(() => onShowInExplorer(target.path))}
+            >
+              <FolderOpen size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.showInExplorer}</span>
+            </button>
+          )}
+          {onOpenDefault && (
+            <button
+              type="button"
+              role="menuitem"
+              className={ITEM}
+              onClick={() => run(() => onOpenDefault(target.path))}
+            >
+              <ExternalLink size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.openDefault}</span>
+            </button>
+          )}
         </>
       )}
     </div>

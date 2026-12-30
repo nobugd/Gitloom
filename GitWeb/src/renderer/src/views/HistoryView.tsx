@@ -35,6 +35,8 @@ import Pagination from '../components/Pagination'
 import CommitGraphCell, { graphColumnWidth } from '../components/CommitGraphCell'
 import RefChips from '../components/RefChips'
 import EmptyState from '../components/EmptyState'
+import FileContextMenu, { type FileContextMenuTarget } from '../components/FileContextMenu'
+import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { computeGraphLayout, type GraphRow } from '../lib/commitGraph'
 import { useElementWidth } from '../lib/useElementWidth'
 import { commitTimestamp } from '../lib/commitTimestamp'
@@ -331,6 +333,13 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const [tagTarget, setTagTarget] = useState<{ hash: string; shortHash: string } | null>(null)
   const [pushTagTarget, setPushTagTarget] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
+  const [fileMenu, setFileMenu] = useState<{
+    x: number
+    y: number
+    target: FileContextMenuTarget
+    fullPath: string | null
+    fileExists: boolean
+  } | null>(null)
   const [diffWithWorking, setDiffWithWorking] = useState<GraphCommit | null>(null)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -388,6 +397,25 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     setMenu({ x: Math.max(8, Math.min(event.clientX, window.innerWidth - 264)), y: Math.max(8, Math.min(event.clientY, window.innerHeight - 340)), commit })
   }
 
+  async function openCommitFileMenu(event: React.MouseEvent, path: string): Promise<void> {
+    event.preventDefault()
+    event.stopPropagation()
+    const x = event.clientX
+    const y = event.clientY
+    let fullPath: string | null = null
+    let fileExists = false
+    if (currentRepoPath) {
+      try {
+        fullPath = await window.api.fs.resolveRepoPath(currentRepoPath, path)
+        fileExists = await window.api.fs.pathExists(fullPath)
+      } catch {
+        fullPath = null
+        fileExists = false
+      }
+    }
+    setFileMenu({ x, y, target: { path }, fullPath, fileExists })
+  }
+
   async function createPatch(commit: GraphCommit): Promise<void> {
     if (!currentRepoPath) return
     try {
@@ -399,9 +427,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
     }
   }
 
-  async function copyHash(hash: string): Promise<void> {
+  async function copyText(text: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(hash)
+      await navigator.clipboard.writeText(text)
     } catch {
       // clipboard unavailable: nothing useful to report
     }
@@ -1223,7 +1251,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
               const filePath = file.path
               const shownPath = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
               return (
-                <li key={file.path} className="group/file flex items-center gap-0.5">
+                // Right-click anywhere on the row opens the file menu.
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                <li key={file.path} className="group/file flex items-center gap-0.5" onContextMenu={(e) => void openCommitFileMenu(e, filePath)}>
                   <button
                     type="button"
                     onClick={() => selectCommitFile(file.path)}
@@ -1356,7 +1386,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       />
       {menu && createPortal(
         <div ref={menuRef} role="menu" aria-label={t.commitMenu} className="fixed z-50 min-w-[236px] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating" style={{ left: menu.x, top: menu.y }}>
-          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyHash(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
+          <button type="button" role="menuitem" className="wb-history-menu-item" onClick={() => { void copyText(menu.commit.hash); setMenu(null) }}><Copy size={13} aria-hidden />{t.copyHash}</button>
           <button
             type="button"
             role="menuitem"
@@ -1380,6 +1410,24 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         revision={diffWithWorking?.hash ?? null}
         subtitle={diffWithWorking ? `${diffWithWorking.shortHash} · ${diffWithWorking.summary}` : undefined}
         onClose={() => setDiffWithWorking(null)}
+      />
+      <FileContextMenu
+        open={fileMenu !== null}
+        x={fileMenu?.x ?? 0}
+        y={fileMenu?.y ?? 0}
+        target={fileMenu?.target ?? null}
+        fullPath={fileMenu?.fullPath ?? null}
+        fileExists={fileMenu?.fileExists ?? false}
+        onClose={() => setFileMenu(null)}
+        onCopy={(text) => void copyText(text)}
+        onShowInExplorer={(path) => {
+          if (currentRepoPath) void window.api.shell.showItemInFolder(currentRepoPath, path).catch(() => undefined)
+        }}
+        onOpenDefault={(path) => {
+          if (currentRepoPath) void window.api.shell.openPath(currentRepoPath, path).catch(() => undefined)
+        }}
+        onOpenSource={workbench ? (path) => useWorkbenchLayoutStore.getState().setSelectedProjectFile(path) : undefined}
+        onShowTimeline={(path) => openFileInsight(path)}
       />
       <ConfirmDialog
         open={pendingExplore !== null}
@@ -1444,7 +1492,9 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                         const filePath = file.path
                         const shownPath = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
                         return (
-                          <li key={file.path} className="group/file flex items-center gap-0.5">
+                          // Right-click anywhere on the row opens the file menu.
+                          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                          <li key={file.path} className="group/file flex items-center gap-0.5" onContextMenu={(e) => void openCommitFileMenu(e, filePath)}>
                             <button
                               type="button"
                               onClick={() => {

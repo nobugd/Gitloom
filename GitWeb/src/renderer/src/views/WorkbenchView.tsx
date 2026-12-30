@@ -470,7 +470,7 @@ function WorkbenchView(): JSX.Element {
 
   const leftOverrideNode =
     activeTool === 'project' ? (
-      <ProjectExplorer key={currentRepoPath ?? ''} />
+      <ProjectExplorer key={currentRepoPath ?? ''} onCollapsePane={() => updatePanes({ commitCollapsed: true })} />
     ) : activeTool === 'stash' ? (
       <Suspense fallback={panelSkeleton}><StashesView key={currentRepoPath ?? ''} embedded /></Suspense>
     ) : undefined
@@ -526,7 +526,7 @@ function WorkbenchView(): JSX.Element {
             width: panes.commitWidth,
             onWidthChange: (commitWidth) => updatePanes({ commitWidth }),
             collapsed: panes.commitCollapsed,
-            leftHeader,
+            leftHeader: activeTool === 'project' ? undefined : leftHeader,
             leftOverride: leftOverrideNode,
             rightTopBar,
             overrideDiff: overrideDiffNode,

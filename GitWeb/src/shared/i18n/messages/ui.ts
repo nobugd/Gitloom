@@ -30,6 +30,7 @@ const ptBR = {
   copyRelativePath: 'Copiar caminho relativo',
   showInExplorer: 'Mostrar no Explorer',
   openDefault: 'Abrir com o programa padrão',
+  openSourceFile: 'Abrir arquivo-fonte',
 
   findInDiff: 'Pesquisar no diff',
   findInPage: 'Pesquisar na página',
@@ -119,6 +120,7 @@ const en: M = {
   copyRelativePath: 'Copy relative path',
   showInExplorer: 'Show in Explorer',
   openDefault: 'Open with default program',
+  openSourceFile: 'Open source file',
 
   findInDiff: 'Find in diff',
   findInPage: 'Find on page',
@@ -206,6 +208,7 @@ const es: M = {
   copyRelativePath: 'Copiar ruta relativa',
   showInExplorer: 'Mostrar en el Explorador',
   openDefault: 'Abrir con el programa predeterminado',
+  openSourceFile: 'Abrir archivo fuente',
 
   findInDiff: 'Buscar en el diff',
   findInPage: 'Buscar en la página',
@@ -293,6 +296,7 @@ const zhCN: M = {
   copyRelativePath: '复制相对路径',
   showInExplorer: '在文件资源管理器中显示',
   openDefault: '使用默认程序打开',
+  openSourceFile: '打开源文件',
 
   findInDiff: '在差异中查找',
   findInPage: '在页面中查找',

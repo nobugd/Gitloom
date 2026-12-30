@@ -62,7 +62,7 @@ import { basename } from '../lib/path'
 import { ignoreSensitive, unstageSensitive } from '../lib/sensitive'
 import { isConflicted, type CaseCollision, type FileLineStat, type StatusEntry } from '../../../shared/git'
 import { useLocale, useT } from '../lib/i18n'
-import { WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
+import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
 
@@ -2355,6 +2355,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         onCopy={(text) => void handleCopyPath(text)}
         onShowInExplorer={(path) => void handleShowInExplorer(path)}
         onOpenDefault={(path) => void handleOpenDefault(path)}
+        onOpenSource={inWorkbench ? (path) => useWorkbenchLayoutStore.getState().setSelectedProjectFile(path) : undefined}
         onShowTimeline={(path) => useRepoStore.getState().openFileInsight(path)}
       />
     </div>

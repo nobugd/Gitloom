@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -8,6 +8,8 @@ import {
   Folder,
   FolderOpen,
   Loader2,
+  LocateFixed,
+  PanelLeftClose,
   RefreshCw,
   Search
 } from 'lucide-react'
@@ -17,6 +19,8 @@ import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
 import { basename } from '../lib/path'
 import { isConflicted, type StatusEntry } from '../../../shared/git'
 import { useT } from '../lib/i18n'
+import { ancestorFolders } from './FileContextMenu'
+import { prefersReducedMotion } from '../lib/disintegrate'
 
 const CODE_EXTENSIONS = new Set([
   'ts',
@@ -74,7 +78,7 @@ function statusInkClass(code?: string): string {
 const DEPTH_STEP = 18
 const BASE_PAD = 8
 
-export default function ProjectExplorer(): JSX.Element {
+export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: () => void }): JSX.Element {
   const repoPath = useRepoStore((s) => s.currentRepoPath)
   const status = useRepoStore((s) => s.status)
   const selectedFile = useWorkbenchLayoutStore((s) => s.selectedProjectFile)
@@ -84,8 +88,14 @@ export default function ProjectExplorer(): JSX.Element {
   const [files, setFiles] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set())
   const requestIdRef = useRef(0)
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const pendingRevealRef = useRef<string | null>(null)
+  const [revealNonce, setRevealNonce] = useState(0)
 
   const loadFiles = useCallback(async () => {
     if (!repoPath) return
@@ -143,6 +153,36 @@ export default function ProjectExplorer(): JSX.Element {
   )
 
   const repoName = repoPath ? basename(repoPath) : t.projectFiles
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus()
+  }, [searchOpen])
+
+  useLayoutEffect(() => {
+    const pending = pendingRevealRef.current
+    if (!pending || !listRef.current) return
+    const row = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-project-file]')).find(
+      (el) => el.dataset.projectFile === pending
+    )
+    if (!row) return
+    pendingRevealRef.current = null
+    row.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    // files, query and expandedFolders are the render triggers that make the target row available.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [revealNonce, selectedFile, files, query, expandedFolders])
+
+  function revealSelectedFile(): void {
+    if (!selectedFile) return
+    const target = selectedFile.replace(/\\/g, '/')
+    setQuery('')
+    setExpandedFolders((prev) => {
+      const next = new Set(prev)
+      for (const folder of ancestorFolders(target)) next.add(folder)
+      return next
+    })
+    pendingRevealRef.current = target
+    setRevealNonce((n) => n + 1)
+  }
 
   function toggleFolder(path: string): void {
     setExpandedFolders((prev) => {
@@ -203,6 +243,7 @@ export default function ProjectExplorer(): JSX.Element {
           <button
             type="button"
             onClick={() => setSelectedFile(filePath)}
+            data-project-file={filePath.replace(/\\/g, '/')}
             style={{ paddingLeft: padLeft }}
             title={filePath}
             aria-current={active ? 'true' : undefined}
@@ -227,41 +268,90 @@ export default function ProjectExplorer(): JSX.Element {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-1 border-b border-default-border px-2 py-1.5">
-        <label className="field flex h-[26px] min-w-0 flex-1 items-center gap-1.5 px-2 py-0">
-          <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.filterProjectFiles}
-            aria-label={t.filterProjectFiles}
-            className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => setExpandedFolders(new Set())}
-          disabled={expandedFolders.size === 0}
-          title={t.collapseAllFolders}
-          aria-label={t.collapseAllFolders}
-          className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-35"
-        >
-          <ChevronsDownUp size={13} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={() => void loadFiles()}
-          disabled={loading}
-          title={t.refreshFiles}
-          aria-label={t.refreshFiles}
-          className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} aria-hidden />
-        </button>
+      <div className="wb-pane-header flex h-10 shrink-0 items-center gap-1 border-b border-default-border px-3 select-none">
+        <h2 className="flex min-w-0 items-baseline gap-1.5 text-[12px] font-semibold leading-4 text-primary-text">
+          <span className="min-w-0 truncate">{t.projectFiles}</span>
+        </h2>
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-0.5">
+          {searchOpen ? (
+            <label className="field flex h-[26px] min-w-0 flex-1 items-center gap-1.5 px-2 py-0">
+              <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onBlur={() => { if (!query) setSearchOpen(false) }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return
+                  e.preventDefault()
+                  setQuery('')
+                  setSearchOpen(false)
+                  requestAnimationFrame(() => searchButtonRef.current?.focus())
+                }}
+                placeholder={t.filterProjectFiles}
+                aria-label={t.filterProjectFiles}
+                className="min-w-0 flex-1 bg-transparent text-caption text-primary-text outline-none placeholder:text-tertiary-text"
+              />
+            </label>
+          ) : (
+            <button
+              ref={searchButtonRef}
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              title={t.filterProjectFiles}
+              aria-label={t.filterProjectFiles}
+              aria-expanded={searchOpen}
+              className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+            >
+              <Search size={14} aria-hidden />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={revealSelectedFile}
+            disabled={!selectedFile}
+            title={t.selectOpenedFile}
+            aria-label={t.selectOpenedFile}
+            className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-35"
+          >
+            <LocateFixed size={14} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpandedFolders(new Set())}
+            disabled={expandedFolders.size === 0}
+            title={t.collapseAllFolders}
+            aria-label={t.collapseAllFolders}
+            className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-35"
+          >
+            <ChevronsDownUp size={13} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadFiles()}
+            disabled={loading}
+            title={t.refreshFiles}
+            aria-label={t.refreshFiles}
+            className="flex size-[26px] shrink-0 items-center justify-center rounded-sm text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} aria-hidden />
+          </button>
+        </div>
+        {onCollapsePane && (
+          <button
+            type="button"
+            onClick={onCollapsePane}
+            title={t.toggleCommitPane}
+            aria-label={t.toggleCommitPane}
+            className="btn-ghost size-6 shrink-0 px-0 text-tertiary-text"
+          >
+            <PanelLeftClose size={14} aria-hidden />
+          </button>
+        )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
         {loading && files.length === 0 ? (
           <div className="flex items-center justify-center gap-1.5 py-8 text-caption text-tertiary-text">
             <Loader2 size={13} className="animate-spin" aria-hidden />

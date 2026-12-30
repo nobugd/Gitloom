@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Clock,
+  Copy,
   DownloadCloud,
   ExternalLink,
   FileDiff,
@@ -34,6 +35,7 @@ import {
   Star,
   Tag,
   Trash2,
+  Undo2,
   UploadCloud,
   Users
 } from 'lucide-react'
@@ -47,6 +49,7 @@ import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { updateStatusLabel, useUpdateStatus } from '../lib/useUpdateStatus'
 import { useRepoStore, type ViewName } from '../store/repoStore'
 import { activatePushOrSync, destination, refreshProject, useProjectHosting, usePublicGithub } from '../store/projectHostingStore'
+import { projectLink } from '../lib/projectHosting'
 import { hostingMessages } from '../lib/projectHostingMessages'
 import { useGithubAuthStore } from '../store/githubAuthStore'
 import { usePullRequestStore } from '../store/pullRequestStore'
@@ -67,7 +70,7 @@ import RollingNumber from './RollingNumber'
 import ThemeToggleButton from './ThemeToggleButton'
 import { WindowControls } from './WindowControls'
 import { LaneMark } from './RepoLane'
-import { isConflicted } from '../../../shared/git'
+import { isConflicted, isValidTagName } from '../../../shared/git'
 
 function timeAgo(t: Messages['topBar'], timestamp: number | null): string {
   if (!timestamp) return t.neverFetched
@@ -347,14 +350,30 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   const setLogBranch = useRepoStore((s) => s.setLogBranch)
   const updateBranch = useRepoStore((s) => s.updateBranch)
   const openPushPreview = useRepoStore((s) => s.openPushPreview)
+  const createTag = useRepoStore((s) => s.createTag)
+  const revertCommit = useRepoStore((s) => s.revertCommit)
+  const setError = useRepoStore((s) => s.setError)
+  const log = useRepoStore((s) => s.log)
+  const hosting = useProjectHosting()
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
-  const { topBar: t, initial } = useT()
+  const { topBar: t, initial, history: h, graph: g } = useT()
   const [mergeTarget, setMergeTarget] = useState<string | null>(null)
   const [newBranchOpen, setNewBranchOpen] = useState(false)
   const [newBranchFrom, setNewBranchFrom] = useState<string | null>(null)
   const [diffBranchTarget, setDiffBranchTarget] = useState<string | null>(null)
   const [renameTarget, setRenameTarget] = useState<string | null>(null)
+  const [commitAction, setCommitAction] = useState<{
+    kind: 'branch' | 'tag' | 'revert'
+    hash: string
+    shortHash: string
+    summary: string
+  } | null>(null)
+  const tagNames = useMemo(
+    () => new Set(log.flatMap((c) => c.refs.filter((r) => r.kind === 'tag').map((r) => r.name))),
+    [log]
+  )
+  const canOpenCommit = Boolean(hosting.commitUrl || (hosting.provider !== 'git' && hosting.webUrl))
   // The checked delete (compared with main) comes first; deleteTarget is git's
   // own -d / -D flow, kept as the fallback when that comparison cannot run.
   const [checkTarget, setCheckTarget] = useState<string | null>(null)
@@ -503,6 +522,70 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     setCheckTarget(name)
   }
 
+  async function resolveBranchTip(refName: string): Promise<{ hash: string; shortHash: string; summary: string } | null> {
+    if (!repoPath) return null
+    try {
+      const details = await window.api.git.commitDetails(repoPath, refName)
+      return details ? { hash: details.hash, shortHash: details.shortHash, summary: details.summary } : null
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      return null
+    }
+  }
+
+  async function runCommitAction(kind: 'copy' | 'open' | 'branch' | 'tag' | 'revert', refName: string): Promise<void> {
+    setOpen(false)
+    setRowMenu(null)
+    const details = await resolveBranchTip(refName)
+    if (!details) return
+    if (kind === 'copy') {
+      try {
+        await navigator.clipboard.writeText(details.hash)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      }
+      return
+    }
+    if (kind === 'open') {
+      const url = projectLink(hosting, 'commit', details.hash)
+      if (url) window.open(url, '_blank', 'noopener,noreferrer')
+      return
+    }
+    setCommitAction({ kind, ...details })
+  }
+
+  function renderCommitActions(refName: string): JSX.Element {
+    const itemClass = `${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`
+    const run = (kind: 'copy' | 'open' | 'branch' | 'tag' | 'revert'): void => {
+      void runCommitAction(kind, refName)
+    }
+    return (
+      <>
+        <DropdownMenu.Separator className="my-1 h-px bg-default-border" />
+        <DropdownMenu.Item disabled={isBusy} className={itemClass} onSelect={() => run('copy')}>
+          <Copy size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          <span className="truncate">{h.copyHash}</span>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item disabled={isBusy || !canOpenCommit} className={itemClass} onSelect={() => run('open')}>
+          <ExternalLink size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          <span className="truncate">{h.openCommit}</span>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item disabled={isBusy} className={itemClass} onSelect={() => run('branch')}>
+          <GitBranchPlus size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          <span className="truncate">{h.branchHere}</span>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item disabled={isBusy} className={itemClass} onSelect={() => run('tag')}>
+          <Tag size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          <span className="truncate">{h.createTagMenu}</span>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item disabled={isBusy} className={itemClass} onSelect={() => run('revert')}>
+          <Undo2 size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+          <span className="truncate">{h.revert}</span>
+        </DropdownMenu.Item>
+      </>
+    )
+  }
+
   function clampBranchMenu(x: number, y: number, estimatedHeight: number): { top: number; left: number } {
     const menuWidth = 248
     return {
@@ -518,22 +601,22 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     }
     const rect = buttonEl.getBoundingClientRect()
     const pos = rail
-      ? clampBranchMenu(rect.right - 248, rect.bottom + 4, 290)
-      : clampBranchMenu(rect.right + 256 <= window.innerWidth ? rect.right + 6 : rect.left - 254, rect.top, 290)
+      ? clampBranchMenu(rect.right - 248, rect.bottom + 4, 460)
+      : clampBranchMenu(rect.right + 256 <= window.innerWidth ? rect.right + 6 : rect.left - 254, rect.top, 460)
     setRowMenu({ kind: 'local', branch, ...pos })
   }
 
   function openLocalContextMenu(e: React.MouseEvent, branch: (typeof branches)[number]): void {
     e.preventDefault()
     e.stopPropagation()
-    const pos = clampBranchMenu(e.clientX, e.clientY, 290)
+    const pos = clampBranchMenu(e.clientX, e.clientY, 460)
     setRowMenu({ kind: 'local', branch, ...pos })
   }
 
   function openRemoteContextMenu(e: React.MouseEvent, remote: string): void {
     e.preventDefault()
     e.stopPropagation()
-    const pos = clampBranchMenu(e.clientX, e.clientY, 140)
+    const pos = clampBranchMenu(e.clientX, e.clientY, 340)
     setRowMenu({ kind: 'remote', remote, ...pos })
   }
 
@@ -999,6 +1082,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                       )}
                     </>
                   )}
+                  {renderCommitActions(`refs/heads/${rowMenu.branch.name}`)}
                 </>
               ) : (
                 <>
@@ -1038,6 +1122,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                     <FileDiff size={13} className="shrink-0 text-tertiary-text" aria-hidden />
                     <span className="truncate">{t.diffWithWorkingTree}</span>
                   </DropdownMenu.Item>
+                  {renderCommitActions(`refs/remotes/${rowMenu.remote}`)}
                 </>
               )}
             </DropdownMenu.Content>
@@ -1183,6 +1268,52 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
           const oldName = renameTarget
           setRenameTarget(null)
           if (oldName) void renameBranch(oldName, name)
+        }}
+      />
+      <PromptDialog
+        open={commitAction?.kind === 'branch'}
+        title={h.branchFromTitle}
+        message={commitAction ? h.branchFromMessage(commitAction.shortHash) : undefined}
+        label={h.branchName}
+        placeholder="feature/…"
+        confirmLabel={h.createBranch}
+        transform={sanitizeBranchInput}
+        validate={(name) => validateBranchName(name, branches.map((b) => b.name))}
+        onCancel={() => setCommitAction(null)}
+        onConfirm={(name) => {
+          const target = commitAction
+          setCommitAction(null)
+          if (target) void createBranch(name, true, target.hash)
+        }}
+      />
+      <PromptDialog
+        open={commitAction?.kind === 'tag'}
+        title={g.tagDialogTitle}
+        message={commitAction ? g.tagDialogMessage(commitAction.shortHash) : undefined}
+        label={g.tagName}
+        placeholder="v1.0.0"
+        confirmLabel={g.createTag}
+        transform={(value) => value.replace(/\s+/g, '-')}
+        validate={(name) =>
+          tagNames.has(name) ? g.tagNameTaken : isValidTagName(name) ? null : g.tagNameInvalid
+        }
+        onCancel={() => setCommitAction(null)}
+        onConfirm={(name) => {
+          const target = commitAction
+          setCommitAction(null)
+          if (target) void createTag(name, target.hash)
+        }}
+      />
+      <ConfirmDialog
+        open={commitAction?.kind === 'revert'}
+        title={h.revertDialogTitle}
+        message={commitAction ? h.revertDialogMessage(commitAction.summary, commitAction.shortHash) : ''}
+        confirmLabel={h.revertConfirm}
+        onCancel={() => setCommitAction(null)}
+        onConfirm={() => {
+          const target = commitAction
+          setCommitAction(null)
+          if (target) void revertCommit(target.hash)
         }}
       />
     </div>

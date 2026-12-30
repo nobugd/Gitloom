@@ -17,6 +17,8 @@ export interface WorkbenchPaneSizes {
   bottomHeight: number
   branchesWidth: number
   detailWidth: number
+  /** Height share (%) of the changed-files list inside the commit detail pane. */
+  detailFilesPercent: number
   commitCollapsed: boolean
   bottomCollapsed: boolean
   branchesCollapsed: boolean
@@ -27,8 +29,12 @@ export const WORKBENCH_BOUNDS = {
   commitWidth: { min: 220, max: 560, fallback: 308 },
   bottomHeight: { min: 150, max: 560, fallback: 300 },
   branchesWidth: { min: 160, max: 400, fallback: 220 },
-  detailWidth: { min: 210, max: 520, fallback: 300 }
+  detailWidth: { min: 210, max: 520, fallback: 300 },
+  detailFilesPercent: { min: 25, max: 80, fallback: 62 }
 } as const
+
+/** Keep the commit list usable no matter how far its neighbours are dragged. */
+export const WORKBENCH_MIN_COMMIT_LIST_WIDTH = 400
 
 const LAYOUT_MODE_KEY = 'gitloom:layout-mode'
 const WORKBENCH_PANES_KEY = 'gitloom:workbench-panes'
@@ -38,6 +44,7 @@ const DEFAULT_PANES: WorkbenchPaneSizes = {
   bottomHeight: WORKBENCH_BOUNDS.bottomHeight.fallback,
   branchesWidth: WORKBENCH_BOUNDS.branchesWidth.fallback,
   detailWidth: WORKBENCH_BOUNDS.detailWidth.fallback,
+  detailFilesPercent: WORKBENCH_BOUNDS.detailFilesPercent.fallback,
   commitCollapsed: false,
   bottomCollapsed: false,
   branchesCollapsed: false,
@@ -68,6 +75,12 @@ function loadPaneSizes(): WorkbenchPaneSizes {
       bottomHeight: clamp(parsed.bottomHeight, WORKBENCH_BOUNDS.bottomHeight.min, WORKBENCH_BOUNDS.bottomHeight.max, DEFAULT_PANES.bottomHeight),
       branchesWidth: clamp(parsed.branchesWidth, WORKBENCH_BOUNDS.branchesWidth.min, WORKBENCH_BOUNDS.branchesWidth.max, DEFAULT_PANES.branchesWidth),
       detailWidth: clamp(parsed.detailWidth, WORKBENCH_BOUNDS.detailWidth.min, WORKBENCH_BOUNDS.detailWidth.max, DEFAULT_PANES.detailWidth),
+      detailFilesPercent: clamp(
+        parsed.detailFilesPercent,
+        WORKBENCH_BOUNDS.detailFilesPercent.min,
+        WORKBENCH_BOUNDS.detailFilesPercent.max,
+        DEFAULT_PANES.detailFilesPercent
+      ),
       commitCollapsed: Boolean(parsed.commitCollapsed),
       bottomCollapsed: Boolean(parsed.bottomCollapsed),
       branchesCollapsed: Boolean(parsed.branchesCollapsed),

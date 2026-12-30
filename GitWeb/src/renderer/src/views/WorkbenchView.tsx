@@ -18,7 +18,7 @@ import {
   X
 } from 'lucide-react'
 import { useRepoStore } from '../store/repoStore'
-import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
+import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS, WORKBENCH_MIN_COMMIT_LIST_WIDTH } from '../store/workbenchLayoutStore'
 import { useT } from '../lib/i18n'
 import ChangesView from './ChangesView'
 import { HistoryView, StashesView } from './workbenchTabs'
@@ -194,6 +194,7 @@ function WorkbenchView(): JSX.Element {
   const t = useT().topBar
   const containerRef = useRef<HTMLDivElement>(null)
   const [maxBottomHeight, setMaxBottomHeight] = useState<number>(WORKBENCH_BOUNDS.bottomHeight.max)
+  const [stageWidth, setStageWidth] = useState(0)
 
   // Clear project file and stash diff selections when switching repositories.
   const prevRepoRef = useRef(currentRepoPath)
@@ -211,6 +212,8 @@ function WorkbenchView(): JSX.Element {
     const el = containerRef.current
     if (!el) return
     function syncBounds(): void {
+      const w = el?.clientWidth ?? 0
+      if (w > 0) setStageWidth(w)
       const h = el?.clientHeight ?? 0
       if (h <= 0) return
       const allowed = Math.min(WORKBENCH_BOUNDS.bottomHeight.max, Math.max(WORKBENCH_BOUNDS.bottomHeight.min, h - MIN_UPPER_HEIGHT - DOCK_GAP))
@@ -235,6 +238,31 @@ function WorkbenchView(): JSX.Element {
   }, [toggleLeftTool])
 
   const effectiveBottomHeight = Math.min(panes.bottomHeight, maxBottomHeight)
+
+  // The bottom dock's side panes share one row with the commit list: cap each
+  // by what is actually available so neither can starve the list next to it.
+  const branchesMaxWidth =
+    stageWidth > 0
+      ? Math.min(
+          WORKBENCH_BOUNDS.branchesWidth.max,
+          Math.max(
+            WORKBENCH_BOUNDS.branchesWidth.min,
+            stageWidth - (panes.detailCollapsed ? 0 : panes.detailWidth) - WORKBENCH_MIN_COMMIT_LIST_WIDTH - 12
+          )
+        )
+      : WORKBENCH_BOUNDS.branchesWidth.max
+  const detailMaxWidth =
+    stageWidth > 0
+      ? Math.min(
+          WORKBENCH_BOUNDS.detailWidth.max,
+          Math.max(
+            WORKBENCH_BOUNDS.detailWidth.min,
+            stageWidth - (panes.branchesCollapsed ? 0 : panes.branchesWidth) - WORKBENCH_MIN_COMMIT_LIST_WIDTH - 12
+          )
+        )
+      : WORKBENCH_BOUNDS.detailWidth.max
+  const effectiveBranchesWidth = Math.min(panes.branchesWidth, branchesMaxWidth)
+  const effectiveDetailWidth = Math.min(panes.detailWidth, detailMaxWidth)
 
   // Vertical resize: top half vs bottom Git dock.
   const bottomDraggingRef = useRef(false)
@@ -275,14 +303,14 @@ function WorkbenchView(): JSX.Element {
       e.preventDefault()
       branchesDraggingRef.current = true
       const startX = e.clientX
-      const startWidth = panes.branchesWidth
+      const startWidth = effectiveBranchesWidth
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'
 
       function onMove(moveEvent: PointerEvent): void {
         if (!branchesDraggingRef.current) return
         const next = Math.min(
-          WORKBENCH_BOUNDS.branchesWidth.max,
+          branchesMaxWidth,
           Math.max(WORKBENCH_BOUNDS.branchesWidth.min, startWidth + (moveEvent.clientX - startX))
         )
         updatePanes({ branchesWidth: next })
@@ -299,7 +327,7 @@ function WorkbenchView(): JSX.Element {
       document.addEventListener('pointerup', onUp)
       document.addEventListener('pointercancel', onUp)
     },
-    [panes.branchesWidth, updatePanes]
+    [effectiveBranchesWidth, branchesMaxWidth, updatePanes]
   )
 
   const currentBranch = status?.branch ?? 'HEAD'
@@ -600,7 +628,7 @@ function WorkbenchView(): JSX.Element {
               <>
                 <div
                   className="wb-branches flex h-full shrink-0 flex-col overflow-hidden"
-                  style={{ width: panes.branchesWidth }}
+                  style={{ width: effectiveBranchesWidth }}
                 >
                   <BranchCard compact={false} rail />
                 </div>
@@ -609,18 +637,18 @@ function WorkbenchView(): JSX.Element {
                   aria-orientation="vertical"
                   aria-label={t.toggleBranchesPane}
                   aria-valuemin={WORKBENCH_BOUNDS.branchesWidth.min}
-                  aria-valuemax={WORKBENCH_BOUNDS.branchesWidth.max}
-                  aria-valuenow={panes.branchesWidth}
+                  aria-valuemax={branchesMaxWidth}
+                  aria-valuenow={effectiveBranchesWidth}
                   // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ARIA window splitter
                   tabIndex={0}
                   onPointerDown={handleBranchesResizeStart}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowLeft') {
                       e.preventDefault()
-                      updatePanes({ branchesWidth: Math.max(WORKBENCH_BOUNDS.branchesWidth.min, panes.branchesWidth - 16) })
+                      updatePanes({ branchesWidth: Math.max(WORKBENCH_BOUNDS.branchesWidth.min, effectiveBranchesWidth - 16) })
                     } else if (e.key === 'ArrowRight') {
                       e.preventDefault()
-                      updatePanes({ branchesWidth: Math.min(WORKBENCH_BOUNDS.branchesWidth.max, panes.branchesWidth + 16) })
+                      updatePanes({ branchesWidth: Math.min(branchesMaxWidth, effectiveBranchesWidth + 16) })
                     }
                   }}
                   className="relative z-10 -mx-0.5 w-[5px] touch-none shrink-0 cursor-col-resize bg-transparent before:absolute before:inset-y-0 before:left-0.5 before:w-px before:bg-default-border transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
@@ -633,8 +661,11 @@ function WorkbenchView(): JSX.Element {
               <HistoryView
                 key={currentRepoPath}
                 workbench={{
-                  detailWidth: panes.detailWidth,
+                  detailWidth: effectiveDetailWidth,
+                  detailMaxWidth,
                   onDetailWidthChange: (detailWidth) => updatePanes({ detailWidth }),
+                  detailFilesPercent: panes.detailFilesPercent,
+                  onDetailFilesPercentChange: (detailFilesPercent) => updatePanes({ detailFilesPercent }),
                   detailCollapsed: panes.detailCollapsed,
                   onOpenCommitFile: () => setActiveDiffSource('commit')
                 }}

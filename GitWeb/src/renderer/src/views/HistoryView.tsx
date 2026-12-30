@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  ExternalLink,
   FileClock,
   FileDiff,
   GitBranch,
@@ -24,8 +23,6 @@ import {
   X
 } from 'lucide-react'
 import { useRepoStore } from '../store/repoStore'
-import { useProjectHosting } from '../store/projectHostingStore'
-import { projectLink } from '../lib/projectHosting'
 import { aiNotConfiguredMessage } from '../../../shared/aiPrompts'
 import { isAiConfigured, useAiStore } from '../store/aiStore'
 import { useAiUi } from '../lib/useAiUi'
@@ -43,7 +40,7 @@ import { useElementWidth } from '../lib/useElementWidth'
 import { commitTimestamp } from '../lib/commitTimestamp'
 import { useFormatters, useLocale, useT } from '../lib/i18n'
 import type { Formatters } from '../../../shared/i18n'
-import type { CommitRef, GraphCommit } from '../../../shared/git'
+import { isValidTagName, type CommitRef, type GraphCommit } from '../../../shared/git'
 
 const MIN_FILES_WIDTH = 172
 const MAX_FILES_WIDTH = 560
@@ -51,7 +48,6 @@ const DEFAULT_FILES_WIDTH = 236
 const LOG_FILTER_KINDS = ['branch', 'user', 'date', 'paths'] as const
 type LogFilterKind = (typeof LOG_FILTER_KINDS)[number]
 const LOG_ROW_HEIGHT = 26
-const STACKED_ROW_HEIGHT = 42
 const HISTORY_PAGE_SIZE = 18
 const MAX_GRAPH_LANES_SHOWN = 10
 
@@ -93,13 +89,11 @@ function isHeadCommit(commit: GraphCommit): boolean {
 function CommitList({
   commits,
   graph,
-  singleLine = false,
   onSelect,
   onMenu
 }: {
   commits: GraphCommit[]
   graph: { rows: Map<string, GraphRow>; width: number; localOnly: Set<string> } | null
-  singleLine?: boolean
   onSelect: (hash: string) => void
   onMenu: (event: React.MouseEvent, commit: GraphCommit) => void
 }): JSX.Element {
@@ -108,15 +102,15 @@ function CommitList({
   const status = useRepoStore((s) => s.status)
   const [parentRef, width] = useElementWidth<HTMLDivElement>()
   const textWidth = width - Math.min(graph?.width ?? 0, graphColumnWidth(3))
-  const stacked = !singleLine && textWidth < 460
-  const compactSingleLine = !stacked && textWidth > 0 && textWidth < 440
-  const showAuthor = stacked || textWidth === 0 || textWidth >= 200
-  const showDate = stacked || textWidth === 0 || textWidth >= 285
+  // Rows stay on one line at every width: the summary truncates first while
+  // author and date stay visible — never a two-line stacked row, and the
+  // date never suddenly drops out when the pane narrows.
+  const compactSingleLine = textWidth > 0 && textWidth < 440
   const authorColumn = compactSingleLine
-    ? Math.min(84, Math.max(58, Math.round(textWidth * 0.22)))
+    ? Math.min(84, Math.max(48, Math.round(textWidth * 0.22)))
     : Math.min(140, Math.max(76, Math.round(width * 0.15)))
   const dateColumn = compactSingleLine ? 88 : 106
-  const rowHeight = stacked ? STACKED_ROW_HEIGHT : LOG_ROW_HEIGHT
+  const rowHeight = LOG_ROW_HEIGHT
   const t = useT().history
   const g = useT().graph
   const fmt = useFormatters()
@@ -135,16 +129,6 @@ function CommitList({
     getItemKey: (index) => commits[index]?.hash ?? index,
     overscan: 12
   })
-
-  // Preserve the top commit when a pane resize changes the row density.
-  const previousHeight = useRef(rowHeight)
-  useLayoutEffect(() => {
-    if (previousHeight.current === rowHeight) return
-    const top = (parentRef.current?.scrollTop ?? 0) / previousHeight.current
-    previousHeight.current = rowHeight
-    virtualizer.measure()
-    virtualizer.scrollToOffset(top * rowHeight)
-  }, [parentRef, rowHeight, virtualizer])
 
   // The agent (show_in_history) or a card asked to see a commit: bring it to
   // the middle of the list and let it glow for a moment.
@@ -204,9 +188,9 @@ function CommitList({
                     focused={flashing}
                   />
                 ) : <span className="w-2 shrink-0" />}
-                <span className={`flex min-w-0 flex-1 pl-1 ${stacked ? 'flex-col gap-px' : compactSingleLine ? 'items-center gap-2' : 'items-center gap-3'}`}>
+                <span className={`flex min-w-0 flex-1 pl-1 ${compactSingleLine ? 'items-center gap-2' : 'items-center gap-3'}`}>
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className={`min-w-0 flex-1 truncate text-[12px] leading-[18px] text-primary-text ${head ? 'font-medium' : ''}`}>
+                    <span className={`min-w-0 flex-1 truncate text-[12px] leading-5 text-primary-text ${head ? 'font-medium' : ''}`}>
                       {commit.summary}
                     </span>
                     {localOnly && <span title={g.localOnly} className="shrink-0 text-meta text-warning-amber">●</span>}
@@ -216,30 +200,19 @@ function CommitList({
                       </span>
                     )}
                   </span>
-                  {(showAuthor || showDate) && (
-                    <span className={`flex items-center text-caption leading-5 ${stacked ? 'min-w-0 gap-3 text-secondary-text' : compactSingleLine ? 'shrink-0 gap-2 text-primary-text' : 'shrink-0 gap-3 text-primary-text'}`}>
-                      {showAuthor && (
-                        <span
-                          className={`truncate ${stacked ? 'min-w-0 flex-1' : 'font-semibold'}`}
-                          style={stacked ? undefined : { width: authorColumn }}
-                          title={commit.authorName}
-                        >
-                          {commit.authorName}
-                        </span>
-                      )}
-                      {stacked && textWidth >= 300 && <span className="font-mono text-meta text-tertiary-text">{commit.shortHash}</span>}
-                      {showDate && (
-                        <time
-                          className={`truncate tabular-nums text-secondary-text ${stacked ? 'max-w-[58%]' : ''}`}
-                          style={stacked ? undefined : { width: dateColumn }}
-                          dateTime={commit.date}
-                          title={formatDate(fmt, commit.date)}
-                        >
-                          {commitTimestamp(commit.date, now, days, calendar)}
-                        </time>
-                      )}
+                  <span className={`flex shrink-0 items-center text-caption leading-5 ${compactSingleLine ? 'gap-2 text-primary-text' : 'gap-3 text-primary-text'}`}>
+                    <span className="min-w-0 truncate font-semibold" style={{ width: authorColumn }} title={commit.authorName}>
+                      {commit.authorName}
                     </span>
-                  )}
+                    <time
+                      className="shrink-0 tabular-nums text-secondary-text"
+                      style={{ width: dateColumn }}
+                      dateTime={commit.date}
+                      title={formatDate(fmt, commit.date)}
+                    >
+                      {commitTimestamp(commit.date, now, days, calendar)}
+                    </time>
+                  </span>
                 </span>
               </button>
             </li>
@@ -288,7 +261,10 @@ function ContainedIn({ hash }: { hash: string }): JSX.Element {
 
 export interface HistoryWorkbenchProps {
   detailWidth: number
+  detailMaxWidth?: number
   onDetailWidthChange: (width: number) => void
+  detailFilesPercent?: number
+  onDetailFilesPercentChange?: (percent: number) => void
   detailCollapsed: boolean
   onOpenCommitFile?: () => void
 }
@@ -335,14 +311,6 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const fmt = useFormatters()
 
   const selectedCommitInfo = selectedCommit ? log.find((c) => c.hash === selectedCommit.hash) : undefined
-  const hosting = useProjectHosting()
-  const commitUrl = selectedCommitInfo && projectLink(hosting, 'commit', selectedCommitInfo.hash)
-  const commitLink = commitUrl && (
-    <a href={commitUrl} target="_blank" rel="noreferrer" className="btn-ghost inline-flex h-6 items-center gap-1 px-1.5 text-meta">
-      <ExternalLink size={12} aria-hidden />
-      {t.openCommit}
-    </a>
-  )
 
   const aiSettings = useAiStore((s) => s.settings)
   const aiApiKey = useAiStore((s) => s.apiKey)
@@ -362,7 +330,6 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const [revertTarget, setRevertTarget] = useState<{ hash: string; shortHash: string; summary: string } | null>(null)
   const [tagTarget, setTagTarget] = useState<{ hash: string; shortHash: string } | null>(null)
   const [pushTagTarget, setPushTagTarget] = useState<string | null>(null)
-  const [copiedHash, setCopiedHash] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null)
   const [diffWithWorking, setDiffWithWorking] = useState<GraphCommit | null>(null)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
@@ -435,8 +402,6 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   async function copyHash(hash: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(hash)
-      setCopiedHash(hash)
-      window.setTimeout(() => setCopiedHash((h) => (h === hash ? null : h)), 1500)
     } catch {
       // clipboard unavailable: nothing useful to report
     }
@@ -591,6 +556,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
   const visibleLog = graphMode ? filteredLog : filteredLog.slice((page - 1) * HISTORY_PAGE_SIZE, page * HISTORY_PAGE_SIZE)
 
   const detailDraggingRef = useRef(false)
+  const detailMaxWidth = Math.max(210, Math.min(520, workbench?.detailMaxWidth ?? 520))
   const handleWorkbenchDetailResize = useCallback(
     (e: React.PointerEvent) => {
       if (!workbench) return
@@ -598,13 +564,14 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       detailDraggingRef.current = true
       const startX = e.clientX
       const startWidth = workbench.detailWidth
+      const maxWidth = detailMaxWidth
       document.body.style.cursor = 'col-resize'
       document.body.style.userSelect = 'none'
 
       function onMove(moveEvent: PointerEvent): void {
         if (!detailDraggingRef.current || !workbench) return
         // Dragging the left edge of the right detail pane: moving left grows it.
-        const next = Math.min(520, Math.max(210, startWidth - (moveEvent.clientX - startX)))
+        const next = Math.min(maxWidth, Math.max(210, startWidth - (moveEvent.clientX - startX)))
         workbench.onDetailWidthChange(next)
       }
       function onUp(): void {
@@ -619,7 +586,63 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
       document.addEventListener('pointerup', onUp)
       document.addEventListener('pointercancel', onUp)
     },
+    [workbench, detailMaxWidth]
+  )
+
+  const [localDetailFilesPercent, setLocalDetailFilesPercent] = useState(62)
+  const detailFilesPercent = Math.min(80, Math.max(25, Math.round(workbench?.detailFilesPercent ?? localDetailFilesPercent)))
+  const setDetailFilesPercent = useCallback(
+    (percent: number) => {
+      const next = Math.min(80, Math.max(25, Math.round(percent)))
+      setLocalDetailFilesPercent(next)
+      workbench?.onDetailFilesPercentChange?.(next)
+    },
     [workbench]
+  )
+  const detailFilesDraggingRef = useRef(false)
+  const detailPaneRef = useRef<HTMLDivElement>(null)
+  const detailInfoRef = useRef<HTMLDivElement>(null)
+  // On a new selection, give the commit info enough height to show in full
+  // when the pane allows it; manual divider drags stand until the next click.
+  useLayoutEffect(() => {
+    if (!workbench || !selectedCommitInfo) return
+    const container = detailPaneRef.current
+    const info = detailInfoRef.current
+    if (!container || !info || container.clientHeight <= 0) return
+    info.scrollTop = 0
+    if (info.scrollHeight <= info.clientHeight) return
+    const desired = Math.min(80, Math.max(25, Math.round(100 - (info.scrollHeight / container.clientHeight) * 100)))
+    if (desired !== detailFilesPercent) setDetailFilesPercent(desired)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fit once per selected commit, not on every percent change
+  }, [selectedCommitInfo?.hash])
+  const handleDetailFilesResizeStart = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault()
+      const containerHeight = e.currentTarget.parentElement?.clientHeight ?? 0
+      if (!containerHeight) return
+      detailFilesDraggingRef.current = true
+      const startY = e.clientY
+      const startPercent = detailFilesPercent
+      document.body.style.cursor = 'row-resize'
+      document.body.style.userSelect = 'none'
+
+      function onMove(moveEvent: PointerEvent): void {
+        if (!detailFilesDraggingRef.current) return
+        setDetailFilesPercent(startPercent + ((moveEvent.clientY - startY) / containerHeight) * 100)
+      }
+      function onUp(): void {
+        detailFilesDraggingRef.current = false
+        document.body.style.cursor = ''
+        document.body.style.userSelect = ''
+        document.removeEventListener('pointermove', onMove)
+        document.removeEventListener('pointerup', onUp)
+        document.removeEventListener('pointercancel', onUp)
+      }
+      document.addEventListener('pointermove', onMove)
+      document.addEventListener('pointerup', onUp)
+      document.addEventListener('pointercancel', onUp)
+    },
+    [detailFilesPercent, setDetailFilesPercent]
   )
 
   const listWidth = workbench || narrow ? undefined : Math.min(580, Math.max(380, 290 + (graph?.width ?? 0)))
@@ -1115,7 +1138,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           </div>,
           document.body
         )}
-      <CommitList commits={visibleLog} graph={graph} singleLine={Boolean(workbench)} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
+      <CommitList commits={visibleLog} graph={graph} onSelect={(hash) => void selectCommit(hash)} onMenu={openCommitMenu} />
       {!graphMode && <Pagination page={page} pageCount={pageCount} onChange={setPage} />}
     </div>
   )
@@ -1163,63 +1186,22 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
           {selectedCommitInfo.parents.length > 1 && <> · {g.mergeCommit}</>}
         </p>
         <ContainedIn hash={selectedCommitInfo.hash} />
-        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            className="btn-ghost h-6 gap-1 px-2 text-meta"
-            onClick={() => void copyHash(selectedCommitInfo.hash)}
-            title={t.copyHashTitle}
-          >
-            {copiedHash === selectedCommitInfo.hash ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
-            {copiedHash === selectedCommitInfo.hash ? t.copied : t.copyHash}
-          </button>
-          {commitLink}
-          <button
-            type="button"
-            className="btn-ghost h-6 gap-1 px-2 text-meta"
-            disabled={repoBusy}
-            onClick={() => setBranchFrom({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
-            title={t.branchHereTitle}
-          >
-            <GitBranchPlus size={12} aria-hidden /> {t.branchHere}
-          </button>
-          <button
-            type="button"
-            className="btn-ghost h-6 gap-1 px-2 text-meta"
-            disabled={repoBusy}
-            onClick={() => setTagTarget({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
-            title={g.createTagTitle}
-          >
-            <Tag size={12} aria-hidden /> {g.createTag}
-          </button>
-          {commitTags.map((tag) => (
-            <button
-              key={tag.name}
-              type="button"
-              className="btn-ghost h-6 gap-1 px-2 text-meta"
-              disabled={repoBusy}
-              onClick={() => setPushTagTarget(tag.name)}
-              title={g.pushTagTitle}
-            >
-              <Upload size={12} aria-hidden /> {g.pushTag(tag.name)}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="btn-ghost h-6 gap-1 px-2 text-meta"
-            disabled={repoBusy}
-            onClick={() =>
-              setRevertTarget({
-                hash: selectedCommitInfo.hash,
-                shortHash: selectedCommitInfo.shortHash,
-                summary: selectedCommitInfo.summary
-              })
-            }
-            title={t.revertTitle}
-          >
-            <Undo2 size={12} aria-hidden /> {t.revert}
-          </button>
-        </div>
+        {commitTags.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {commitTags.map((tag) => (
+              <button
+                key={tag.name}
+                type="button"
+                className="btn-ghost h-6 gap-1 px-2 text-meta"
+                disabled={repoBusy}
+                onClick={() => setPushTagTarget(tag.name)}
+                title={g.pushTagTitle}
+              >
+                <Upload size={12} aria-hidden /> {g.pushTag(tag.name)}
+              </button>
+            ))}
+          </div>
+        )}
         {selectedCommitInfo.body && <p className="mt-1.5 whitespace-pre-wrap text-caption text-secondary-text">{selectedCommitInfo.body}</p>}
       </div>
 
@@ -1333,7 +1315,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
         validate={(name) =>
           tagNames.has(name)
             ? g.tagNameTaken
-            : /^[\w][\w.\-/]*$/.test(name) && !name.includes('..') && !name.endsWith('.') && !name.endsWith('/')
+            : isValidTagName(name)
               ? null
               : g.tagNameInvalid
         }
@@ -1422,7 +1404,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
               aria-orientation="vertical"
               aria-label={t.resizeFiles}
               aria-valuemin={210}
-              aria-valuemax={520}
+              aria-valuemax={detailMaxWidth}
               aria-valuenow={workbench.detailWidth}
               // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ARIA window splitter
               tabIndex={0}
@@ -1430,7 +1412,7 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
               onKeyDown={(e) => {
                 if (e.key === 'ArrowLeft') {
                   e.preventDefault()
-                  workbench.onDetailWidthChange(Math.min(520, workbench.detailWidth + 16))
+                  workbench.onDetailWidthChange(Math.min(detailMaxWidth, workbench.detailWidth + 16))
                 } else if (e.key === 'ArrowRight') {
                   e.preventDefault()
                   workbench.onDetailWidthChange(Math.max(210, workbench.detailWidth - 16))
@@ -1439,13 +1421,14 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
               className="wb-detail-grip touch-none w-1 shrink-0 cursor-col-resize border-l border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
             />
             <div
+              ref={detailPaneRef}
               className="wb-details flex h-full shrink-0 flex-col overflow-hidden bg-obsidian-panel/60"
               style={{ width: workbench.detailWidth }}
             >
               {selectedCommit && selectedCommitInfo ? (
                 <>
                   {/* Upper: changed files in selected commit (clicking opens diff in top preview) */}
-                  <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                  <div className="min-h-0 shrink-0 overflow-y-auto p-2" style={{ height: `${detailFilesPercent}%` }}>
                     <h3 className="mb-1 px-1 text-label uppercase tracking-wide text-tertiary-text">
                       {t.changedFiles} <span className="tabular-nums opacity-75">{selectedCommit.files.length}</span>
                     </h3>
@@ -1494,8 +1477,30 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                     </ul>
                   </div>
 
+                  <div
+                    role="separator"
+                    aria-orientation="horizontal"
+                    aria-label={t.resizeFiles}
+                    aria-valuemin={25}
+                    aria-valuemax={80}
+                    aria-valuenow={detailFilesPercent}
+                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an ARIA window splitter (separator with a value): focusable on purpose
+                    tabIndex={0}
+                    onPointerDown={handleDetailFilesResizeStart}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault()
+                        setDetailFilesPercent(detailFilesPercent + 2)
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault()
+                        setDetailFilesPercent(detailFilesPercent - 2)
+                      }
+                    }}
+                    className="wb-row-grip touch-none h-1.5 shrink-0 cursor-row-resize bg-transparent transition-colors hover:bg-command-blue/40 active:bg-command-blue/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
+                  />
+
                   {/* Lower: commit summary, metadata, body & quick actions */}
-                  <div className="max-h-[48%] shrink-0 overflow-y-auto border-t border-default-border bg-obsidian-panel px-2.5 py-2">
+                  <div ref={detailInfoRef} className="min-h-0 flex-1 overflow-y-auto bg-obsidian-panel px-2.5 py-2">
                     <div className="flex items-start gap-1.5">
                       <h2 className="min-w-0 flex-1 text-caption font-semibold leading-snug text-primary-text [overflow-wrap:anywhere]">
                         {selectedCommitInfo.summary}
@@ -1530,63 +1535,22 @@ function HistoryView({ workbench }: { workbench?: HistoryWorkbenchProps } = {}):
                       </p>
                     )}
                     <ContainedIn hash={selectedCommitInfo.hash} />
-                    <div className="mt-1.5 flex flex-wrap items-center gap-0.5">
-                      <button
-                        type="button"
-                        className="btn-ghost h-6 gap-1 px-1.5 text-meta"
-                        onClick={() => void copyHash(selectedCommitInfo.hash)}
-                        title={t.copyHashTitle}
-                      >
-                        {copiedHash === selectedCommitInfo.hash ? <Check size={11} aria-hidden /> : <Copy size={11} aria-hidden />}
-                        {copiedHash === selectedCommitInfo.hash ? t.copied : t.copyHash}
-                      </button>
-                      {commitLink}
-                      <button
-                        type="button"
-                        className="btn-ghost h-6 gap-1 px-1.5 text-meta"
-                        disabled={repoBusy}
-                        onClick={() => setBranchFrom({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
-                        title={t.branchHereTitle}
-                      >
-                        <GitBranchPlus size={11} aria-hidden /> {t.branchHere}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost h-6 gap-1 px-1.5 text-meta"
-                        disabled={repoBusy}
-                        onClick={() => setTagTarget({ hash: selectedCommitInfo.hash, shortHash: selectedCommitInfo.shortHash })}
-                        title={g.createTagTitle}
-                      >
-                        <Tag size={11} aria-hidden /> {g.createTag}
-                      </button>
-                      {commitTags.map((tag) => (
-                        <button
-                          key={tag.name}
-                          type="button"
-                          className="btn-ghost h-6 gap-1 px-1.5 text-meta"
-                          disabled={repoBusy}
-                          onClick={() => setPushTagTarget(tag.name)}
-                          title={g.pushTagTitle}
-                        >
-                          <Upload size={11} aria-hidden /> {g.pushTag(tag.name)}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="btn-ghost h-6 gap-1 px-1.5 text-meta"
-                        disabled={repoBusy}
-                        onClick={() =>
-                          setRevertTarget({
-                            hash: selectedCommitInfo.hash,
-                            shortHash: selectedCommitInfo.shortHash,
-                            summary: selectedCommitInfo.summary
-                          })
-                        }
-                        title={t.revertTitle}
-                      >
-                        <Undo2 size={11} aria-hidden /> {t.revert}
-                      </button>
-                    </div>
+                    {commitTags.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-0.5">
+                        {commitTags.map((tag) => (
+                          <button
+                            key={tag.name}
+                            type="button"
+                            className="btn-ghost h-6 gap-1 px-1.5 text-meta"
+                            disabled={repoBusy}
+                            onClick={() => setPushTagTarget(tag.name)}
+                            title={g.pushTagTitle}
+                          >
+                            <Upload size={11} aria-hidden /> {g.pushTag(tag.name)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (

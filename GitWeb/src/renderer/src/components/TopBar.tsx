@@ -145,10 +145,8 @@ function readRecentBranches(repo: string): string[] {
   return []
 }
 
-function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
-  const repoPath = useRepoStore((s) => s.currentRepoPath)
-  const groups = useRepoStore((s) => s.repoGroups)
-  const recentRepos = useRepoStore((s) => s.recentRepos)
+// 菜单会在选择目录前关闭，弹窗状态必须保留在始终挂载的顶栏中。
+export function useProjectMenu(close: () => void, resetFilter?: () => void) {
   const openRepository = useRepoStore((s) => s.openRepository)
   const closeRepository = useRepoStore((s) => s.closeRepository)
   const leaveView = useRepoStore((s) => s.leaveView)
@@ -156,34 +154,15 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
   const setError = useRepoStore((s) => s.setError)
   const messages = useT()
   const t = messages.topBar
-  const [repoFilter, setRepoFilter] = useState('')
-  const [open, setOpen] = useState(false)
   const [showClone, setShowClone] = useState(false)
   const [foundRepoPaths, setFoundRepoPaths] = useState<string[] | null>(null)
-  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => {
-    setOpen(false)
-    triggerRef.current?.focus()
-  }, [])
-  useClickOutside([ref, menuRef], close)
-  useMenuKeyboard(menuRef, open, close)
-
-  const name = repoPath ? basename(repoPath) : ''
-
-  function toggle(): void {
-    if (!open && triggerRef.current) setMenuPos(menuPositionFromTrigger(triggerRef.current))
-    setOpen((v) => !v)
-  }
 
   async function handleOpenProject(): Promise<void> {
-    setOpen(false)
-    setRepoFilter('')
-    const path = await window.api.dialogs.openDirectory()
-    if (!path) return
+    close()
+    resetFilter?.()
     try {
+      const path = await window.api.dialogs.openDirectory()
+      if (!path) return
       if (await window.api.git.repositoryRoot(path)) {
         leaveView(() => void openRepository(path))
         return
@@ -204,6 +183,71 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
       await addRecentRepositories(selectedPaths)
       leaveView(closeRepository)
     }
+  }
+
+  const items = (
+    <>
+      <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => void handleOpenProject()}>
+        <FolderOpen size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+        <span>{t.openProject}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={MENU_ITEM}
+        onClick={() => {
+          close()
+          setShowClone(true)
+        }}
+      >
+        <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+        <span>{t.cloneProject}</span>
+      </button>
+      <hr className="my-1 h-px border-0 bg-default-border" />
+    </>
+  )
+  const dialogs = (
+    <>
+      <RepoPickerModal
+        open={foundRepoPaths !== null}
+        repoPaths={foundRepoPaths ?? []}
+        onConfirm={(paths) => void handleConfirmRepoPicker(paths)}
+        onCancel={() => setFoundRepoPaths(null)}
+      />
+      <CloneModal open={showClone} onClose={() => setShowClone(false)} />
+    </>
+  )
+  return { items, dialogs }
+}
+
+function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
+  const repoPath = useRepoStore((s) => s.currentRepoPath)
+  const groups = useRepoStore((s) => s.repoGroups)
+  const recentRepos = useRepoStore((s) => s.recentRepos)
+  const openRepository = useRepoStore((s) => s.openRepository)
+  const closeRepository = useRepoStore((s) => s.closeRepository)
+  const leaveView = useRepoStore((s) => s.leaveView)
+  const messages = useT()
+  const t = messages.topBar
+  const [repoFilter, setRepoFilter] = useState('')
+  const [open, setOpen] = useState(false)
+  const projects = useProjectMenu(() => setOpen(false), () => setRepoFilter(''))
+  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }, [])
+  useClickOutside([ref, menuRef], close)
+  useMenuKeyboard(menuRef, open, close)
+
+  const name = repoPath ? basename(repoPath) : ''
+
+  function toggle(): void {
+    if (!open && triggerRef.current) setMenuPos(menuPositionFromTrigger(triggerRef.current))
+    setOpen((v) => !v)
   }
 
   return (
@@ -256,23 +300,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
         menuPos &&
         createPortal(
           <div ref={menuRef} role="menu" style={{ top: menuPos.top, left: menuPos.left }} className={`${MENU_PANEL} max-w-[340px]`}>
-            <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => void handleOpenProject()}>
-              <FolderOpen size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-              <span>{t.openProject}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                setOpen(false)
-                setShowClone(true)
-              }}
-            >
-              <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-              <span>{t.cloneProject}</span>
-            </button>
-            <hr className="my-1 h-px border-0 bg-default-border" />
+            {projects.items}
             {rail && (
               <>
                 <button
@@ -374,13 +402,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
           </div>,
           document.body
         )}
-      <RepoPickerModal
-        open={foundRepoPaths !== null}
-        repoPaths={foundRepoPaths ?? []}
-        onConfirm={(paths) => void handleConfirmRepoPicker(paths)}
-        onCancel={() => setFoundRepoPaths(null)}
-      />
-      <CloneModal open={showClone} onClose={() => setShowClone(false)} />
+      {projects.dialogs}
     </div>
   )
 }
@@ -1002,7 +1024,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       >
         <GitBranch size={15} className="shrink-0 text-secondary-text" aria-hidden />
         {compact ? (
-          <span title={currentBranch} className="truncate text-body font-medium text-primary-text">
+          <span title={currentBranch} className="branch-label truncate text-body font-medium text-primary-text">
             {currentBranch}
           </span>
         ) : (
@@ -1385,7 +1407,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
   )
 }
 
-function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean }): JSX.Element {
+function SyncCard({ compact, rail = false, inlineLabel = false }: { compact: boolean; rail?: boolean; inlineLabel?: boolean }): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const isBusy = useRepoStore((s) => s.isBusy)
   const lastFetchedAt = useRepoStore((s) => s.lastFetchedAt)
@@ -1491,13 +1513,15 @@ function SyncCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
       <PublishRepositoryDialog open={publishOpen} onClose={closePublish} />
       <button
         type="button"
-        className="flex h-full w-7 items-center justify-center text-secondary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+        className={`sync-trigger flex h-full ${inlineLabel ? 'gap-1.5 px-2 text-caption' : 'w-7'} items-center justify-center ${inlineLabel && tone !== 'idle' ? 'font-medium text-primary-text' : 'text-secondary-text'} transition-[background-color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40`}
+        data-tone={tone}
         onClick={() => void activatePushOrSync()}
         disabled={isBusy}
         title={`${label} — ${subtitle}`}
         aria-label={`${label}. ${subtitle}`}
       >
         {icon}
+        {inlineLabel && <span className="max-w-48 truncate">{label}</span>}
       </button>
       </>
     )
@@ -1594,7 +1618,7 @@ function GithubUserCard({ compact, rail = false }: { compact: boolean; rail?: bo
 
 // Only rendered — right after "Sobre" — while there's actually an update
 // to report; idle/checking/not-available/disabled/error stay invisible.
-function UpdateIconButton({ iconBtn }: { iconBtn: (active: boolean) => string }): JSX.Element | null {
+function UpdateIconButton(): JSX.Element | null {
   const status = useUpdateStatus()
   const setView = useRepoStore((s) => s.setView)
 
@@ -1753,6 +1777,55 @@ function ProjectAccount({ compact, rail = false }: { compact: boolean; rail?: bo
   )
 }
 
+const iconBtn = (active: boolean): string =>
+  active
+    ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-95'
+    : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
+
+export function WorkbenchRepoContext({ inlineLabel }: { inlineLabel: boolean }): JSX.Element {
+  return (
+    <div className="wb-switchers flex h-[28px] shrink-0 items-stretch">
+      <BranchCard compact />
+      <span className="w-px self-center bg-default-border" aria-hidden />
+      <SyncCard compact inlineLabel={inlineLabel} />
+      <UpstreamSyncCard compact />
+    </div>
+  )
+}
+
+export function WorkbenchRightControls(): JSX.Element {
+  const t = useT().topBar
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <button
+        type="button"
+        onClick={openCommandPalette}
+        title={`${t.commandPalette.trigger} (Ctrl+K)`}
+        aria-label={t.commandPalette.trigger}
+        className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--wb-island-border)] bg-[var(--wb-island-bg)]/80 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
+      >
+        <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
+        <span className="hidden xl:inline">{t.commandPalette.trigger}</span>
+        <kbd className="rounded bg-[var(--wb-surface-elevated)] px-1 py-px font-mono text-[10px] text-tertiary-text">
+          Ctrl K
+        </kbd>
+      </button>
+
+      <ProjectAccount compact />
+      <UpdateIconButton />
+    </div>
+  )
+}
+
+export function BranchDialogs(): JSX.Element {
+  return (
+    <>
+      <SwitchBlockedDialog />
+      <WorktreeBlockedDialog />
+    </>
+  )
+}
+
 function TopBar(): JSX.Element {
   const view = useRepoStore((s) => s.view)
   const closeRepository = useRepoStore((s) => s.closeRepository)
@@ -1762,7 +1835,6 @@ function TopBar(): JSX.Element {
   const t = useT().topBar
   const projectTabs = useProjectTabs()
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
-  const layoutMode = useWorkbenchLayoutStore((s) => s.mode)
   const toggleLayoutMode = useWorkbenchLayoutStore((s) => s.toggleMode)
   const [railWidth, setRailWidth] = useState(readSavedRailWidth)
   const railDraggingRef = useRef(false)
@@ -1813,56 +1885,6 @@ function TopBar(): JSX.Element {
     ...projectTabs
   ]
   const narrowTabs: RepoTab[] = [...railTabs, { id: 'settings', label: t.tabs.settings, icon: Settings2 }]
-
-  const iconBtn = (active: boolean): string =>
-    active
-      ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-95'
-      : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
-
-  if (!narrow && layoutMode === 'workbench') {
-    return (
-      <>
-        <header
-          data-tauri-drag-region
-          onDoubleClick={handleTitleBarDoubleClick}
-          className="wb-top flex h-[32px] shrink-0 items-center gap-2 pl-[38px] pr-3 pb-1 select-none"
-          aria-label={t.repoBranchSync}
-        >
-          <div className="wb-switchers flex h-[28px] min-w-0 items-stretch [&>button]:shrink-0">
-            <RepoCard compact />
-            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
-            <BranchCard compact />
-            <span className="w-px shrink-0 self-stretch bg-default-border" aria-hidden />
-            <SyncCard compact />
-            <UpstreamSyncCard compact />
-          </div>
-
-          <span data-tauri-drag-region className="min-w-4 flex-1 self-stretch" />
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={openCommandPalette}
-              title={`${t.commandPalette.trigger} (Ctrl+K)`}
-              aria-label={t.commandPalette.trigger}
-              className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--wb-island-border)] bg-[var(--wb-island-bg)]/80 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
-            >
-              <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
-              <span className="hidden md:inline">{t.commandPalette.trigger}</span>
-              <kbd className="rounded bg-[var(--wb-surface-elevated)] px-1 py-px font-mono text-[10px] text-tertiary-text">
-                Ctrl K
-              </kbd>
-            </button>
-
-            <ProjectAccount compact />
-            <UpdateIconButton iconBtn={iconBtn} />
-          </div>
-        </header>
-        <SwitchBlockedDialog />
-        <WorktreeBlockedDialog />
-      </>
-    )
-  }
 
   if (!narrow) {
     return (
@@ -1959,7 +1981,7 @@ function TopBar(): JSX.Element {
               >
                 <ArrowLeft size={14} aria-hidden />
               </button>
-              <UpdateIconButton iconBtn={iconBtn} />
+              <UpdateIconButton />
               <ThemeToggleButton className={iconBtn(false)} size={14} />
               <DarkSurfaceButton className={iconBtn(false)} size={14} />
               <button
@@ -2015,8 +2037,6 @@ function TopBar(): JSX.Element {
           }}
           className="touch-none w-1 shrink-0 cursor-col-resize border-r border-default-border bg-transparent transition-colors hover:bg-command-blue/45 active:bg-command-blue/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-command-blue"
         />
-        <SwitchBlockedDialog />
-        <WorktreeBlockedDialog />
       </>
     )
   }
@@ -2042,7 +2062,7 @@ function TopBar(): JSX.Element {
         <span data-tauri-drag-region className="min-w-2 flex-1 self-stretch" />
         <div className="flex shrink-0 items-center gap-1.5 pr-1">
           <ProjectAccount compact={narrow} />
-          <UpdateIconButton iconBtn={iconBtn} />
+          <UpdateIconButton />
         </div>
       </header>
 
@@ -2088,8 +2108,6 @@ function TopBar(): JSX.Element {
           )
         })}
       </nav>
-      <SwitchBlockedDialog />
-      <WorktreeBlockedDialog />
     </>
   )
 }
@@ -2151,7 +2169,7 @@ export function WorkbenchIconRail(): JSX.Element {
 
   return (
     <aside
-      className="wb-rail flex h-full w-[38px] shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0 pb-1.5 select-none"
+      className="wb-rail flex h-full w-[38px] [scrollbar-width:none] shrink-0 flex-col items-center gap-1 overflow-y-auto pt-0 pb-1.5 select-none"
       aria-label={t.repoViews}
     >
       <nav className="flex shrink-0 flex-col items-center gap-2.5" aria-label={t.repoViews}>

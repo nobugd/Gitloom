@@ -3,6 +3,7 @@ import { Check, Monitor } from 'lucide-react'
 import { selectDarkSurface } from '../DarkSurfaceButton'
 import { GitinFace } from '../Gitin'
 import { bloubShape } from '../BloubFace'
+import { useWorkbenchLayoutStore } from '../../store/workbenchLayoutStore'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { switchThemeWithTransition } from '../../lib/theme'
 import { useT } from '../../lib/i18n'
@@ -74,6 +75,37 @@ function ThemeTile({ active, label, onSelect, children }: {
         <TileCheck />
       </span>
     </button>
+  )
+}
+
+export function WorkbenchHeaderStylePicker(): JSX.Element {
+  const t = useT().settings.appearance
+  const active = useWorkbenchLayoutStore((s) => s.headerStyle)
+  const setStyle = useWorkbenchLayoutStore((s) => s.setHeaderStyle)
+  return (
+    <div role="radiogroup" aria-label={t.headerStyle} className="grid gap-2.5 sm:grid-cols-2">
+      {(['unified', 'stacked'] as const).map((style) => {
+        // 双行预览只下移分支和同步操作，左侧工具栏始终紧贴标签栏。
+        const stacked = style === 'stacked'
+        const stage = stacked ? 18 : 10
+        return (
+          <button key={style} type="button" role="radio" aria-checked={active === style}
+            onClick={() => setStyle(style)} className="choice-tile gap-1">
+            <svg aria-hidden viewBox="0 0 148 46" className="mb-1 h-20 w-full rounded-md bg-[var(--wb-frame-bg)] text-secondary-text">
+              <g fill="var(--wb-island-bg)" stroke="var(--wb-island-border)" strokeWidth=".7">
+                <rect x=".5" y=".5" width="147" height={stacked ? 8 : 9} rx="1" />
+                <rect x="10" y={stage + 1} width="38" height={44 - stage} rx="2" />
+                <rect x="50" y={stage + 1} width="97" height={44 - stage} rx="2" />
+              </g>
+              <path stroke="currentColor" strokeWidth="3" d="M3 5h4 M11 5h14 M30 5h19 M53 5h14 M135 5h9 M3 15h4 M3 23h4 M3 31h4" />
+              <path stroke="currentColor" strokeWidth="3" d={stacked ? 'M12 14h21 M37 14h5 M124 14h6' : 'M75 5h21 M100 5h5 M120 5h6'} />
+            </svg>
+            <span className="flex w-full items-center justify-between text-body font-medium">{t[style]}<TileCheck /></span>
+            <span className="text-caption text-secondary-text">{stacked ? t.stackedHint : t.unifiedHint}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

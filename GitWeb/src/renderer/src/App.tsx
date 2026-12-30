@@ -19,8 +19,8 @@ import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
 import AssistantEdge from './components/AssistantEdge'
 import { useGitinShiftSync } from './components/Gitin'
-import TopBar, { WorkbenchIconRail } from './components/TopBar'
-import { FramelessTitleBar } from './components/WindowControls'
+import TopBar, { BranchDialogs, WorkbenchIconRail, WorkbenchRepoContext, WorkbenchRightControls } from './components/TopBar'
+import { FramelessTitleBar, handleTitleBarDoubleClick } from './components/WindowControls'
 import PageFindHost from './components/PageFindHost'
 import { isOverlayActive } from './lib/useFocusTrap'
 import WorkbenchView, { panelSkeleton as canvas } from './views/WorkbenchView'
@@ -195,9 +195,10 @@ function AppContent(): JSX.Element {
   useResolvedTheme(colorScheme, darkSurface)
   useDocumentLanguage()
   useGitinShiftSync()
-  const t = useT().common
+  const { common: t, topBar } = useT()
   const compactShell = useMediaQuery(COMPACT_SHELL_QUERY)
   const narrowShell = useMediaQuery(NARROW_LAYOUT_QUERY)
+  const headerStyle = useWorkbenchLayoutStore((s) => s.headerStyle)
   const layoutMode = useWorkbenchLayoutStore((s) => s.mode)
   const panelOpen = useAiStore((s) => s.panelOpen)
   const floating = useAiStore((s) => s.floating)
@@ -464,6 +465,10 @@ function AppContent(): JSX.Element {
   const dockedChat = panelOpen && !floating && !compactShell
   const overlayChat = panelOpen && (floating || compactShell)
   const workbenchShell = !narrowShell && layoutMode === 'workbench'
+  const workbenchMode = workbenchShell ? headerStyle : undefined
+  const unified = workbenchMode === 'unified'
+  const context = <WorkbenchRepoContext inlineLabel={!unified} />
+  const controls = <WorkbenchRightControls />
   const standardSidebarShell = !narrowShell && !workbenchShell
   const settingsOpen = view === 'settings'
   const requestedView = settingsOpen ? lastContentView : view
@@ -471,13 +476,24 @@ function AppContent(): JSX.Element {
   const showWorkbench = workbenchShell && (baseView === 'changes' || baseView === 'history' || baseView === 'stash')
 
   return (
-    <div className="nl-shell flex h-screen flex-col overflow-hidden">
-      <WorkspaceTabBar compact={narrowShell} />
+    <div className="nl-shell flex h-screen flex-col overflow-hidden" data-workbench={workbenchShell} data-wb-header={workbenchMode}>
+      <WorkspaceTabBar compact={narrowShell} workbenchMode={workbenchMode}
+        contextSlot={unified && context} rightSlot={unified && controls} />
+      <BranchDialogs />
       <div className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${standardSidebarShell ? 'flex-row' : 'flex-col'}`}>
-      <TopBar />
+      {!workbenchShell && <TopBar />}
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {workbenchShell && <WorkbenchIconRail />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* 双行顶栏只占右侧内容列，工具栏从标签栏下沿一直延伸到底部。 */}
+          {workbenchMode === 'stacked' && (
+            <header data-tauri-drag-region onDoubleClick={handleTitleBarDoubleClick} aria-label={topBar.repoBranchSync}
+              className="wb-top flex h-[34px] shrink-0 select-none items-center gap-2 pr-3">
+              {context}
+              <span data-tauri-drag-region className="min-w-4 flex-1 self-stretch" />
+              {controls}
+            </header>
+          )}
           {errors.map((message, index) => (
             <div
               key={`${index}-${message}`}

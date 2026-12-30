@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+export type WorkbenchHeaderStyle = 'unified' | 'stacked'
 export type ShellLayoutMode = 'standard' | 'workbench'
 export type WorkbenchLeftTool = 'project' | 'changes' | 'stash'
 export type WorkbenchDiffSource = 'working' | 'commit' | 'file' | 'stash'
@@ -37,6 +38,7 @@ export const WORKBENCH_BOUNDS = {
 export const WORKBENCH_MIN_COMMIT_LIST_WIDTH = 400
 
 const LAYOUT_MODE_KEY = 'gitloom:layout-mode'
+const HEADER_STYLE_KEY = 'gitloom:workbench-header-style'
 const WORKBENCH_PANES_KEY = 'gitloom:workbench-panes'
 
 const DEFAULT_PANES: WorkbenchPaneSizes = {
@@ -57,11 +59,12 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
   return Math.min(max, Math.max(min, Math.round(n)))
 }
 
-function loadLayoutMode(): ShellLayoutMode {
+// 仅识别明确保存的非默认选项，配置无效或存储不可用时沿用默认值。
+function loadChoice<T extends string>(key: string, alternate: T, fallback: T): T {
   try {
-    return localStorage.getItem(LAYOUT_MODE_KEY) === 'workbench' ? 'workbench' : 'standard'
+    return localStorage.getItem(key) === alternate ? alternate : fallback
   } catch {
-    return 'standard'
+    return fallback
   }
 }
 
@@ -91,6 +94,14 @@ function loadPaneSizes(): WorkbenchPaneSizes {
   }
 }
 
+function persistChoice(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // 存储受限时，当前窗口仍可切换样式。
+  }
+}
+
 function persistPanes(panes: WorkbenchPaneSizes): void {
   try {
     localStorage.setItem(WORKBENCH_PANES_KEY, JSON.stringify(panes))
@@ -100,6 +111,8 @@ function persistPanes(panes: WorkbenchPaneSizes): void {
 }
 
 interface WorkbenchLayoutState {
+  headerStyle: WorkbenchHeaderStyle
+  setHeaderStyle: (style: WorkbenchHeaderStyle) => void
   mode: ShellLayoutMode
   panes: WorkbenchPaneSizes
   activeTool: WorkbenchLeftTool
@@ -118,7 +131,8 @@ interface WorkbenchLayoutState {
 }
 
 export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
-  mode: loadLayoutMode(),
+  mode: loadChoice(LAYOUT_MODE_KEY, 'workbench', 'standard'),
+  headerStyle: loadChoice(HEADER_STYLE_KEY, 'stacked', 'unified'),
   panes: loadPaneSizes(),
   activeTool: 'changes',
   activeDiffSource: 'working',
@@ -126,12 +140,13 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
   selectedStashDiff: null,
 
   setMode: (mode) => {
-    try {
-      localStorage.setItem(LAYOUT_MODE_KEY, mode)
-    } catch {
-      // ignore storage errors
-    }
+    persistChoice(LAYOUT_MODE_KEY, mode)
     set({ mode })
+  },
+
+  setHeaderStyle: (headerStyle) => {
+    persistChoice(HEADER_STYLE_KEY, headerStyle)
+    set({ headerStyle })
   },
 
   toggleMode: () => {

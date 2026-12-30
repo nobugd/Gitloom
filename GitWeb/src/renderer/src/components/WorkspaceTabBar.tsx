@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { ArrowLeft, Check, ChevronDown, Layers, Plus, Settings2, TriangleAlert } from 'lucide-react'
@@ -10,6 +10,9 @@ import { isOverlayActive } from '../lib/useFocusTrap'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import { orderedGroupRepos, workspaceColorVar } from '../lib/workspaces'
 import { createWorkspace, useRepoStore } from '../store/repoStore'
+import type { WorkbenchHeaderStyle } from '../store/workbenchLayoutStore'
+import { LaneMark } from './RepoLane'
+import { useProjectMenu } from './TopBar'
 import { handleTitleBarDoubleClick, WindowControls } from './WindowControls'
 import WorkspaceDot from './WorkspaceDot'
 import WorkspaceManagerDialog from './WorkspaceManagerDialog'
@@ -20,7 +23,16 @@ const panel = 'z-[70] max-h-[75vh] w-72 overflow-auto rounded-lg border border-d
 const item = 'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-hover-overlay focus-visible:bg-hover-overlay data-[highlighted]:bg-hover-overlay disabled:opacity-50'
 const dragType = 'application/x-gitloom-tab'
 
-export default function WorkspaceTabBar({ compact = false }: { compact?: boolean }): JSX.Element | null {
+interface WorkspaceTabBarProps {
+  compact?: boolean
+  workbenchMode?: WorkbenchHeaderStyle
+  contextSlot?: ReactNode
+  rightSlot?: ReactNode
+}
+
+export default function WorkspaceTabBar({ compact = false, workbenchMode, contextSlot, rightSlot }: WorkspaceTabBarProps): JSX.Element | null {
+  const unified = workbenchMode === 'unified'
+  const height = unified ? 38 : 34
   const { initial: t, topBar, ui } = useT()
   const path = useRepoStore((s) => s.currentRepoPath)
   const groups = useRepoStore((s) => s.repoGroups)
@@ -44,6 +56,7 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
   const popup = useRef<HTMLDivElement>(null)
   const activeTab = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setMenu(null), [])
+  const projects = useProjectMenu(close)
   useClickOutside([switcher, add, popup], close)
   useMenuKeyboard(popup, !!menu, close)
   const current = repos.find((r) => path && pathKey(r.path) === pathKey(path))
@@ -53,8 +66,13 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
   const color = workspaceColorVar(group?.color)
 
   useEffect(() => {
-    if (current) activeTab.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-  }, [current])
+    // 切换顶栏样式会改变标签区宽度，重新定位当前仓库并尊重系统的减少动画设置。
+    if (current) activeTab.current?.scrollIntoView({
+      inline: 'nearest',
+      block: 'nearest',
+      behavior: workbenchMode && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto'
+    })
+  }, [current, workbenchMode])
 
   useEffect(() => {
     if (!group || menu || context) return
@@ -100,13 +118,21 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
 
   return (
     <div data-tauri-drag-region onDoubleClick={handleTitleBarDoubleClick}
-      className="ws-tab-bar flex h-[34px] shrink-0 select-none items-center gap-0.5 border-b border-default-border bg-obsidian-panel pl-1 text-caption text-secondary-text">
-      <button type="button" className={button + ' mr-0.5 w-[30px] px-0'} title={topBar.backToRecents} aria-label={topBar.backToRecents}
-        onClick={() => leaveView(closeRepository)}><ArrowLeft size={14} /></button>
+      style={{ height }}
+      className={`ws-tab-bar flex shrink-0 select-none items-center border-b border-default-border bg-obsidian-panel text-caption text-secondary-text ${workbenchMode ? '' : 'gap-0.5 pl-1'}`}>
+      <div className={workbenchMode ? 'flex w-[38px] shrink-0 items-center justify-center' : 'contents'}>
+        <button type="button" title={topBar.backToRecents} aria-label={topBar.backToRecents}
+          className={workbenchMode
+            ? 'flex size-[30px] items-center justify-center rounded-[5px] hover:bg-hover-overlay hover:text-primary-text'
+            : button + ' mr-0.5 w-[30px] px-0'}
+          onClick={() => leaveView(closeRepository)}>
+          {workbenchMode ? <LaneMark size={18} /> : <ArrowLeft size={14} />}
+        </button>
+      </div>
       <button ref={switcher} type="button" className={button} aria-haspopup="menu" aria-expanded={menu === 'switch'} title={title}
         onClick={(e) => { setLeft(e.currentTarget.getBoundingClientRect().left); setMenu(menu === 'switch' ? null : 'switch') }}>
         {group ? <WorkspaceDot color={group.color} /> : <Layers size={13} />}
-        <span className={compact ? 'max-w-[14vw] truncate' : 'max-w-[180px] truncate'}>{title}</span>
+        <span className={compact || unified ? 'max-w-[14vw] truncate' : 'max-w-[180px] truncate'}>{title}</span>
         <span className="rounded bg-coal-raised/80 px-1 text-[10.5px] tabular-nums">{tabs.length}</span><ChevronDown size={11} />
       </button>
       <span className="mx-1 h-3.5 w-px shrink-0 bg-default-border/80" aria-hidden />
@@ -131,7 +157,7 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
             }}
             onContextMenu={(e) => { e.preventDefault(); setContext({ repo, x: e.clientX, y: e.clientY }) }}>
             {repo.missing ? <TriangleAlert size={13} className="text-warning-amber" /> :
-              group ? <span className={active ? 'flex' : 'flex opacity-50'}><WorkspaceDot color={group.color} /></span>
+              group ? !workbenchMode && <span className={active ? 'flex' : 'flex opacity-50'}><WorkspaceDot color={group.color} /></span>
                 : active && <span className="size-1.5 rounded-full bg-command-blue" aria-hidden />}
             <span className="max-w-[180px] truncate">{repo.name}</span>
             {dirty > 0 && <span className="size-1.5 rounded-full bg-warning-amber" aria-label={t.uncommitted} />}
@@ -139,16 +165,20 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
           </button>
         })}
       </div>
-      <button type="button" className={button} ref={add} aria-haspopup="menu" aria-expanded={menu === 'add' || menu === 'assign'}
+      <button type="button" className={button + ' ml-0.5'} ref={add} aria-haspopup="menu" aria-expanded={menu === 'add' || menu === 'assign'}
         title={group ? t.addWorkspaceRepo : t.assignWorkspace} aria-label={group ? t.addWorkspaceRepo : t.assignWorkspace}
         onClick={(e) => { setLeft(e.currentTarget.getBoundingClientRect().left); setFilter(''); setMenu(menu && menu !== 'switch' ? null : group ? 'add' : 'assign') }}>
         <Plus size={13} />
       </button>
-      <span data-tauri-drag-region className="h-full min-w-5 flex-1" />
+      {contextSlot && <span className="mx-1 h-3.5 w-px shrink-0 bg-default-border" aria-hidden />}
+      {contextSlot}
+      <span data-tauri-drag-region className={unified ? 'h-full min-w-10 flex-1' : 'h-full min-w-5 flex-1'} />
+      {rightSlot && <div className="mr-2 flex shrink-0 items-center">{rightSlot}</div>}
       <WindowControls />
 
       {menu && createPortal(
-        <div ref={popup} role="menu" className={'fixed ' + panel} style={{ top: 34, left: Math.max(0, Math.min(left, window.innerWidth - 292)) }}>
+        <div ref={popup} role="menu" className={'fixed ' + panel} style={{ top: height, left: Math.max(0, Math.min(left, window.innerWidth - 292)) }}>
+          {workbenchMode && menu === 'switch' && projects.items}
           {menu === 'add' && group ? <>
             {candidates.length > 6 && <input type="search" className="field mb-1 w-full" aria-label={topBar.filterRepos}
               placeholder={topBar.filterReposPlaceholder} value={filter} onChange={(e) => setFilter(e.target.value)} />}
@@ -202,6 +232,7 @@ export default function WorkspaceTabBar({ compact = false }: { compact?: boolean
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>}
+      {workbenchMode && projects.dialogs}
       {manager !== null && <WorkspaceManagerDialog initialId={manager} close={() => setManager(null)} />}
     </div>
   )

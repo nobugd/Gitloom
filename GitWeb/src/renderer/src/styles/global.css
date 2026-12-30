@@ -6695,15 +6695,15 @@
 }
 /* Workbench Islands layout: one unified outer frame (--wb-frame-bg) holding
    independent rounded islands (--wb-island-bg) separated by a uniform narrow gap. */
-.nl-shell:has(.wb-top) {
+.nl-shell[data-workbench='true'] {
   --wb-gap: 4px;
   background: var(--wb-frame-bg);
 }
-.nl-shell:has(.wb-top) .ws-tab-bar {
+.nl-shell[data-wb-header='unified'] .ws-tab-bar {
   background: transparent;
   border-bottom-color: transparent;
 }
-.nl-shell:has(.wb-top) .ws-tab-item[aria-current='page'] {
+.nl-shell[data-workbench='true'] .ws-tab-item[aria-current='page'] {
   background: var(--wb-island-bg);
   border-color: var(--wb-island-border);
 }
@@ -6713,6 +6713,11 @@
 .wb-rail {
   background: transparent;
 }
+.nl-shell[data-wb-header='stacked'] .wb-rail {
+  padding-top: 2px;
+}
+/* 限制分支名称的宽度，保留完整的同步按钮和窗口拖动区。 */
+.wb-switchers .branch-label { max-width: min(160px, 12vw); }
 .wb-switchers button, .wb-log-filter .field { border-radius: 6px; }
 .wb-switchers > span { height: 15px; align-self: center; }
 .wb-rail button { box-shadow: none; }

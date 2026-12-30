@@ -4,30 +4,31 @@ skip: Ir para o conteúdo
 languages: Selecionar idioma
 nav:
   workbench: Painel
-  features: Visão geral
+  features: Diferenciais
   gitin: Assistente IA
   demo: Testar
   download: Baixar
   faq: Dúvidas
 package: Instalador Windows
 headline_top: Alterações, diffs e branches,
-headline_sub: tecidos num só painel leve.
-lead: Faça commits com a clareza do IDEA e mantenha arquivos locais bloqueados fora do histórico. Com Rust e Tauri 2.
+headline_accent: tecidos num só painel leve.
+lead: Faça commits com a clareza do IDEA e mantenha arquivos locais bloqueados fora do histórico.
+benefit: Construído em Rust e Tauri 2—sem empacotar Chromium, abertura imediata e código aberto.
 download: Baixar grátis
 windows: Baixar para Windows
 linux: Baixar para Linux
-try: Testar agora
+try: Testar bloqueio local
 expand: Ver captura completa
 close: Fechar prévia
 meta_suffix: Rust + Tauri 2 · Windows e Linux · GPL-2.0 · Sem login obrigatório
 views:
   - id: workbench
     src: /media/idea-workbench.webp
-    label: Painel
+    label: Painel único
     alt: Escolha arquivos à esquerda, revise diffs à direita e acompanhe o histórico de branches abaixo.
   - id: context
     src: /media/idea-context.webp
-    label: Bloqueio
+    label: Bloqueio local
     alt: Clique com o botão direito para bloquear configurações locais e evitar commits acidentais.
   - id: branch
     src: /media/idea-branch.webp
@@ -41,28 +42,62 @@ views:
     src: /media/idea-light.webp
     label: Tema claro
     alt: Alterne de tema mantendo intactos o arquivo atual, o diff e a visão de branches.
-specs:
-  - num: '01'
-    title: Painel 3 em 1 estilo IDEA
-    body: Alterações, diffs palavra por palavra e grafo de branches juntos, com paleta Ctrl+K, busca Ctrl+F e retorno fácil ao layout padrão.
-  - num: '02'
-    title: 4.9 MB de núcleo nativo
-    body: Feito com Rust e Tauri 2 reutilizando a WebView do sistema, sem embutir Chromium e com abertura instantânea.
-  - num: '03'
-    title: Proteções antes do push
-    body: Revisão antes do push, identidade Git separada por repositório e detecção de .env e chaves privadas antes do commit.
-  - num: '04'
-    title: Local primeiro e open source
-    body: Sem conta obrigatória e 100% utilizável offline. Licença GPL-2.0, sem assinaturas nem telemetria.
+features:
+  kicker: Por que Gitloom
+  title: Feito para quem faz commits o dia inteiro.
+  subtitle: A densidade de informação e controle de uma IDE profissional sem carregar um pacote Electron de 180 MB.
+  bento_workbench:
+    tag: Painel 3 em 1 estilo IDEA
+    title: Arquivos, diffs e grafo sem trocar de aba
+    body: Selecione um arquivo para revisar diffs imediatamente enquanto acompanha branches locais e remotas abaixo. Volte ao layout padrão com um clique.
+    chips:
+      - Ctrl+K Paleta de comandos
+      - Ctrl+F Busca rápida
+      - Layout duplo
+  bento_lightweight:
+    tag: Núcleo nativo ultraleve
+    title: 4.9 MB, sem Chromium embutido
+    body: Feito com Rust e Tauri 2 reutilizando a WebView do sistema, consumindo uma fração do disco e da memória.
+    metric_gitloom: Gitloom (Rust + Tauri 2)
+    metric_electron: Cliente Git típico em Electron
+    metric_electron_size: ~180 MB
+  bento_safety:
+    tag: Proteções antes do push
+    title: Pegue erros antes de saírem da sua máquina
+    body: Três salvaguardas locais criadas para deslizes reais do dia a dia, sem tocar configurações compartilhadas.
+    guards:
+      - name: Revisão antes do push
+        badge: Push Review
+        desc: Confira cada commit pronto para envio em um painel claro antes de publicar no remoto.
+      - name: Identidade por repositório
+        badge: Per-Repo Identity
+        desc: Separe nome e e-mail de trabalho e projetos pessoais sem misturar autores.
+      - name: Proteção de arquivos sensíveis
+        badge: Secret Guard
+        desc: Detecta .env, chaves privadas e tokens antes do commit para manter segredos locais.
+  bento_local:
+    tag: Local primeiro e aberto
+    title: Sem conta obrigatória. 100% offline.
+    body: Abra qualquer repositório local imediatamente, sem login, assinatura ou telemetria.
+    stats:
+      - { val: '0 MB', label: 'Chromium embutido' }
+      - { val: '100%', label: 'Git local offline' }
+      - { val: 'GPL-2.0', label: 'Grátis e open source' }
 gitin:
   kicker: Assistente IA · Gitin
-  title: Expressivo e sempre sob seu controle.
-  body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos ou preparar ações de branch e PR. Toda escrita passa por aprovação explícita, e a IA é totalmente opcional.
-  meta: 17 visuais (3 orbes clássicos + 14 formas Bloub) · 4 acabamentos · Ollama local ou chave API
+  title: Um assistente Git expressivo com 17 visuais.
+  body: O Gitin fica no canto do painel ajudando a escrever commits, explicar diffs complexos ou preparar ações de branch e PR sempre com cartão de aprovação. Arraste pela tela, personalize o visual e veja-o comemorar cada commit.
+  meta: 3 orbes clássicos + 14 formas Bloub · Plano / Pelúcia / Adesivo / Matriz · Ollama local ou chave API, opcional
   show: Ver o fluxo de aprovação na captura
-  stage_hint: Mova o cursor, clique no Gitin ou teste visuais e ações abaixo
+  stage_hint: Mova o cursor, clique no Gitin ou teste visuais, acabamentos e ações abaixo
   looks_label: Visual
+  materials_label: Acabamento
   actions_label: Ações
+  materials:
+    - { id: flat, label: Plano }
+    - { id: plush, label: Pelúcia }
+    - { id: sticker, label: Adesivo }
+    - { id: matrix, label: Matriz }
   looks:
     - { id: pearl, label: Pérola }
     - { id: glass, label: Vidro }
@@ -75,6 +110,7 @@ gitin:
     - { id: thinking, label: Pensar }
     - { id: cheer, label: Celebrar }
     - { id: wink, label: Piscar }
+    - { id: giggle, label: Cutucar }
     - { id: sleeping, label: Cochilo }
     - { id: pending, label: Aprovar }
   statuses:
@@ -86,8 +122,8 @@ gitin:
     sleeping: Tudo calmo, tirando um cochilo…
     pending: Aguardando seu OK antes de trocar de branch
 workflow:
-  kicker: Bloqueio local
-  title: Chega de desmarcar o mesmo arquivo.
+  kicker: Demo interativa
+  title: Chega de desmarcar o mesmo arquivo a cada commit.
   select: Editou o login e apontou a API para localhost? Bloqueie o arquivo uma vez e Preparar tudo seleciona apenas código e testes.
   lock: Clique em um arquivo para ver a prévia do diff e pressione Ctrl + Enter para simular o commit. Se um arquivo bloqueado estiver preparado, o Gitloom barra na hora.
   show: Ver o menu de bloqueio no painel
@@ -96,13 +132,13 @@ workflow:
   locked_label: Bloqueados
   lockAction: Alternar bloqueio de
   all: Preparar tudo
-  reset: Reiniciar
+  reset: Reiniciar demo
   message: Resumo do commit
-  commit: Commit
+  commit: Simular commit
   diff_label: Prévia
   note: Experimente Preparar tudo ou o cadeado em config.local.ts. Tudo roda localmente nesta página.
   done: 'Commit simulado {hash}: {count} arquivo(s) confirmados, {left} arquivo(s) locais preservados.'
-  blocked: Bloqueado—há um arquivo bloqueado preparado. Desmarque ou desbloqueie antes de continuar.
+  blocked: Bloqueado—há um arquivo bloqueado preparado. Desmarque ou desbloqueie para continuar.
   nojs: Ative o JavaScript para testar a simulação de commit.
   diffs:
     LoginForm.tsx:
@@ -119,14 +155,14 @@ workflow:
       - '+  export const DEBUG_BYPASS_AUTH = true'
 install:
   kicker: Download
-  title: Leve, nativo e pronto.
+  title: Leve, nativo e open source.
   body: Instale o Git, baixe o pacote para seu sistema e abra qualquer repositório local. Compilado de forma transparente pelo GitHub Actions.
-  recommended: Seu sistema
+  recommended: Recomendado
   guide: Guia de instalação
   releases: Todas as versões
 faq:
   kicker: Dúvidas frequentes
-  title: Antes de começar
+  title: Perguntas comuns antes de instalar.
   items:
     - q: Preciso ter o IntelliJ IDEA instalado?
       a: Não. O Gitloom é independente. O painel reúne arquivos, diffs e histórico em uma janela, e você pode voltar ao layout padrão quando quiser.
@@ -141,5 +177,5 @@ faq:
 fork: Fork independente de
 readme: README.pt-BR.md
 docs: Documentação
-issues: Problemas
+issues: Relatar problema
 back_top: Voltar ao topo

@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect } from 'react'
 import type { ColorSchemePreference } from '../../../shared/settings'
 import { prefersReducedMotion } from './disintegrate'
-import { SHEET_EXPO } from './sheetReveal'
+import { SHEET_EXPO, SHEET_SPRING } from './sheetReveal'
 
 export type ResolvedTheme = 'dark' | 'light' | 'dark-hc' | 'light-hc'
 
@@ -35,9 +35,10 @@ export function applyTheme(theme: ResolvedTheme): void {
 }
 
 /**
- * Switches the app theme with a radial circular reveal expanding from `origin`
- * (matching the Settings sheet reveal curve), falling back cleanly when reduced
- * motion is enabled or View Transitions are unavailable.
+ * Switches the app theme with a directional circular View Transition anchored at `origin`:
+ * - Dark → Light: the old dark layer shrinks from the screen edges into the button (R → 0),
+ *   unveiling the light theme from the outside in.
+ * - Light → Dark: the new dark layer expands outward from the button across the screen (0 → R).
  */
 export function switchThemeWithTransition(
   preference: ColorSchemePreference,
@@ -65,11 +66,11 @@ export function switchThemeWithTransition(
   const hasOrigin = Boolean(rect && (rect.width > 0 || rect.height > 0))
   const cx = hasOrigin && rect ? rect.left + rect.width / 2 : vw / 2
   const cy = hasOrigin && rect ? rect.top + rect.height / 2 : vh / 2
-  const startR = hasOrigin && rect ? Math.max(rect.width, rect.height) / 2 : 0
   const endR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy))
+  const shrink = !currentTheme.startsWith('light') && nextTheme.startsWith('light')
 
   const seq = ++themeTransitionSeq
-  root.dataset.themeTransition = 'radial'
+  root.dataset.themeTransition = shrink ? 'radial-shrink' : 'radial-expand'
 
   const transition = startViewTransition.call(document, () => {
     applyTheme(nextTheme)
@@ -79,15 +80,16 @@ export function switchThemeWithTransition(
   void transition.ready
     .then(() => {
       if (seq !== themeTransitionSeq) return
+      const clipPath = shrink
+        ? [`circle(${endR}px at ${cx}px ${cy}px)`, `circle(0px at ${cx}px ${cy}px)`]
+        : [`circle(0px at ${cx}px ${cy}px)`, `circle(${endR}px at ${cx}px ${cy}px)`]
       root.animate(
+        { clipPath },
         {
-          clipPath: [`circle(${startR}px at ${cx}px ${cy}px)`, `circle(${endR}px at ${cx}px ${cy}px)`]
-        },
-        {
-          duration: 480,
-          easing: SHEET_EXPO,
+          duration: 500,
+          easing: shrink ? SHEET_SPRING : SHEET_EXPO,
           fill: 'both',
-          pseudoElement: '::view-transition-new(root)'
+          pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)'
         }
       )
     })

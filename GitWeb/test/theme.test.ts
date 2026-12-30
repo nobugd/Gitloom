@@ -38,7 +38,7 @@ it('applies the browser theme without a native window', () => {
   expect(document.documentElement.style.colorScheme).toBe('dark')
 })
 
-it('animates theme switches via View Transitions radial clip-path from trigger origin', async () => {
+it('shrinks the old dark layer into the button on dark-to-light and expands from the button on light-to-dark', async () => {
   const animate = vi.fn()
   const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string>, animate }
   const startViewTransition = vi.fn((cb: () => void) => {
@@ -54,16 +54,35 @@ it('animates theme switches via View Transitions radial clip-path from trigger o
 
   const origin = { getBoundingClientRect: () => ({ left: 10, top: 750, width: 30, height: 30 }) } as HTMLElement
   const persist = vi.fn()
-  switchThemeWithTransition('light', origin, persist)
 
-  expect(startViewTransition).toHaveBeenCalledOnce()
-  expect(persist).toHaveBeenCalledOnce()
+  // Dark → Light: old dark layer collapses R → 0 into the trigger button.
+  switchThemeWithTransition('light', origin, persist)
+  expect(startViewTransition).toHaveBeenCalledTimes(1)
+  expect(persist).toHaveBeenCalledTimes(1)
   expect(root.dataset.theme).toBe('light')
+  expect(root.dataset.themeTransition).toBe('radial-shrink')
   await Promise.resolve()
-  expect(animate).toHaveBeenCalledWith(
+  expect(animate).toHaveBeenLastCalledWith(
     {
       clipPath: [
-        'circle(15px at 25px 765px)',
+        expect.stringMatching(/^circle\(\d+(\.\d+)?px at 25px 765px\)$/),
+        'circle(0px at 25px 765px)'
+      ]
+    },
+    expect.objectContaining({ pseudoElement: '::view-transition-old(root)' })
+  )
+
+  // Light → Dark: new dark layer expands 0 → R outward from the trigger button.
+  switchThemeWithTransition('dark', origin, persist)
+  expect(startViewTransition).toHaveBeenCalledTimes(2)
+  expect(persist).toHaveBeenCalledTimes(2)
+  expect(root.dataset.theme).toBeUndefined()
+  expect(root.dataset.themeTransition).toBe('radial-expand')
+  await Promise.resolve()
+  expect(animate).toHaveBeenLastCalledWith(
+    {
+      clipPath: [
+        'circle(0px at 25px 765px)',
         expect.stringMatching(/^circle\(\d+(\.\d+)?px at 25px 765px\)$/)
       ]
     },

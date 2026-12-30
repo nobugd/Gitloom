@@ -1,9 +1,9 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import type { ColorSchemePreference } from '../../../shared/settings'
 import { prefersReducedMotion } from './disintegrate'
-import { SHEET_EXPO, SHEET_SPRING } from './sheetReveal'
 
 export type ResolvedTheme = 'dark' | 'light' | 'dark-hc' | 'light-hc'
 
@@ -17,8 +17,16 @@ export function resolveTheme(preference: ColorSchemePreference): ResolvedTheme {
   return prefersHc ? 'light-hc' : 'light'
 }
 
+function syncWindowTheme(theme: ResolvedTheme): void {
+  if (!isTauri()) return
+  const scheme = theme.startsWith('light') ? 'light' : 'dark'
+  void getCurrentWindow().setTheme(scheme).catch((error) => {
+    console.warn('Failed to sync window theme', error)
+  })
+}
+
 /** Dark is the CSS `@theme` baseline — omit `data-theme` for that variant. */
-export function applyTheme(theme: ResolvedTheme): void {
+export function applyTheme(theme: ResolvedTheme, options?: { syncWindow?: boolean }): void {
   const root = document.documentElement
   if (theme === 'dark') {
     delete root.dataset.theme
@@ -27,18 +35,29 @@ export function applyTheme(theme: ResolvedTheme): void {
   }
   const scheme = theme.startsWith('light') ? 'light' : 'dark'
   root.style.colorScheme = scheme
-  if (isTauri()) {
-    void getCurrentWindow().setTheme(scheme).catch((error) => {
-      console.warn('Failed to sync window theme', error)
-    })
+  const transitioning = Boolean(root.dataset.themeTransition)
+  if ((options?.syncWindow ?? true) && !transitioning) {
+    syncWindowTheme(theme)
+  }
+}
+
+function clearTransitionVars(root: HTMLElement): void {
+  delete root.dataset.themeTransition
+  if (typeof root.style.removeProperty === 'function') {
+    root.style.removeProperty('--theme-tx')
+    root.style.removeProperty('--theme-ty')
+    root.style.removeProperty('--theme-r')
   }
 }
 
 /**
- * Switches the app theme with a directional circular View Transition anchored at `origin`:
- * - Dark → Light: the old dark layer shrinks from the screen edges into the button (R → 0),
- *   unveiling the light theme from the outside in.
- * - Light → Dark: the new dark layer expands outward from the button across the screen (0 → R).
+ * Switches the app theme with an atomic CSS-driven directional circular View Transition:
+ * - Dark → Light (`radial-shrink`): old dark layer stays on top and collapses R → 0 into `origin`.
+ * - Light → Dark (`radial-expand`): new dark layer expands 0 → R outward from `origin`.
+ *
+ * Driving the clip-path purely via CSS `@keyframes` + CSS variables set before `startViewTransition`
+ * prevents the 1-frame unclipped flash on Light → Dark, while freezing descendant CSS transitions
+ * and deferring native WebView2 `setTheme` until `transition.finished` prevents mid-wipe flicker.
  */
 export function switchThemeWithTransition(
   preference: ColorSchemePreference,
@@ -70,37 +89,27 @@ export function switchThemeWithTransition(
   const shrink = !currentTheme.startsWith('light') && nextTheme.startsWith('light')
 
   const seq = ++themeTransitionSeq
+  if (typeof root.style.setProperty === 'function') {
+    root.style.setProperty('--theme-tx', `${cx}px`)
+    root.style.setProperty('--theme-ty', `${cy}px`)
+    root.style.setProperty('--theme-r', `${endR}px`)
+  }
   root.dataset.themeTransition = shrink ? 'radial-shrink' : 'radial-expand'
 
   const transition = startViewTransition.call(document, () => {
-    applyTheme(nextTheme)
-    onPersist()
+    // Commit both CSS variables and React state synchronously before the browser snapshots the new view.
+    applyTheme(nextTheme, { syncWindow: false })
+    flushSync(() => {
+      onPersist()
+    })
   })
-
-  void transition.ready
-    .then(() => {
-      if (seq !== themeTransitionSeq) return
-      const clipPath = shrink
-        ? [`circle(${endR}px at ${cx}px ${cy}px)`, `circle(0px at ${cx}px ${cy}px)`]
-        : [`circle(0px at ${cx}px ${cy}px)`, `circle(${endR}px at ${cx}px ${cy}px)`]
-      root.animate(
-        { clipPath },
-        {
-          duration: 500,
-          easing: shrink ? SHEET_SPRING : SHEET_EXPO,
-          fill: 'both',
-          pseudoElement: shrink ? '::view-transition-old(root)' : '::view-transition-new(root)'
-        }
-      )
-    })
-    .catch(() => {
-      // Transition was skipped by a newer rapid click or unsupported context.
-    })
 
   void transition.finished
     .catch(() => undefined)
     .finally(() => {
-      if (seq === themeTransitionSeq) delete root.dataset.themeTransition
+      if (seq !== themeTransitionSeq) return
+      clearTransitionVars(root)
+      syncWindowTheme(nextTheme)
     })
 }
 

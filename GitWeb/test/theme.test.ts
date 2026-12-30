@@ -38,12 +38,25 @@ it('applies the browser theme without a native window', () => {
   expect(document.documentElement.style.colorScheme).toBe('dark')
 })
 
-it('shrinks the old dark layer into the button on dark-to-light and expands from the button on light-to-dark', async () => {
-  const animate = vi.fn()
-  const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string>, animate }
+it('sets atomic CSS View Transition variables for shrink on dark-to-light and expand on light-to-dark, deferring native window theme sync', async () => {
+  const vars = new Map<string, string>()
+  const root = {
+    dataset: {} as Record<string, string>,
+    style: {
+      colorScheme: '',
+      setProperty: (k: string, v: string) => vars.set(k, v),
+      removeProperty: (k: string) => vars.delete(k)
+    }
+  }
+  let finishTransition!: () => void
   const startViewTransition = vi.fn((cb: () => void) => {
     cb()
-    return { ready: Promise.resolve(), finished: Promise.resolve() }
+    return {
+      ready: Promise.resolve(),
+      finished: new Promise<void>((resolve) => {
+        finishTransition = resolve
+      })
+    }
   })
   vi.stubGlobal('window', {
     innerWidth: 1200,
@@ -51,41 +64,45 @@ it('shrinks the old dark layer into the button on dark-to-light and expands from
     matchMedia: () => ({ matches: false })
   })
   vi.stubGlobal('document', { documentElement: root, startViewTransition })
+  vi.stubGlobal('isTauri', true)
+  mockWindows('main')
+  const invoke = vi.fn()
+  mockIPC(invoke)
 
   const origin = { getBoundingClientRect: () => ({ left: 10, top: 750, width: 30, height: 30 }) } as HTMLElement
   const persist = vi.fn()
 
-  // Dark → Light: old dark layer collapses R → 0 into the trigger button.
+  // Dark → Light: sets radial-shrink and CSS center/radius before snapshot; does not call setTheme mid-transition.
   switchThemeWithTransition('light', origin, persist)
   expect(startViewTransition).toHaveBeenCalledTimes(1)
   expect(persist).toHaveBeenCalledTimes(1)
   expect(root.dataset.theme).toBe('light')
   expect(root.dataset.themeTransition).toBe('radial-shrink')
-  await Promise.resolve()
-  expect(animate).toHaveBeenLastCalledWith(
-    {
-      clipPath: [
-        expect.stringMatching(/^circle\(\d+(\.\d+)?px at 25px 765px\)$/),
-        'circle(0px at 25px 765px)'
-      ]
-    },
-    expect.objectContaining({ pseudoElement: '::view-transition-old(root)' })
-  )
+  expect(vars.get('--theme-tx')).toBe('25px')
+  expect(vars.get('--theme-ty')).toBe('765px')
+  expect(vars.get('--theme-r')).toMatch(/^\d+(\.\d+)?px$/)
+  expect(invoke).not.toHaveBeenCalled()
 
-  // Light → Dark: new dark layer expands 0 → R outward from the trigger button.
+  finishTransition()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(root.dataset.themeTransition).toBeUndefined()
+  expect(vars.size).toBe(0)
+  expect(invoke).toHaveBeenLastCalledWith('plugin:window|set_theme', { label: 'main', value: 'light' })
+
+  // Light → Dark: sets radial-expand and defers native window theme sync until finished.
   switchThemeWithTransition('dark', origin, persist)
   expect(startViewTransition).toHaveBeenCalledTimes(2)
   expect(persist).toHaveBeenCalledTimes(2)
   expect(root.dataset.theme).toBeUndefined()
   expect(root.dataset.themeTransition).toBe('radial-expand')
+  expect(vars.get('--theme-tx')).toBe('25px')
+  expect(vars.get('--theme-ty')).toBe('765px')
+  expect(invoke).toHaveBeenCalledTimes(1)
+
+  finishTransition()
   await Promise.resolve()
-  expect(animate).toHaveBeenLastCalledWith(
-    {
-      clipPath: [
-        'circle(0px at 25px 765px)',
-        expect.stringMatching(/^circle\(\d+(\.\d+)?px at 25px 765px\)$/)
-      ]
-    },
-    expect.objectContaining({ pseudoElement: '::view-transition-new(root)' })
-  )
+  await Promise.resolve()
+  expect(root.dataset.themeTransition).toBeUndefined()
+  expect(invoke).toHaveBeenLastCalledWith('plugin:window|set_theme', { label: 'main', value: 'dark' })
 })

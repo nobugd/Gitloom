@@ -6618,22 +6618,52 @@
   transform: scale(0.992);
 }
 
-/* Radial theme transition: suppress the browser's default View Transition
-   crossfade so the directional circle stays razor-sharp.
-   - radial-expand (light → dark): new dark layer expands 0 → R on top.
-   - radial-shrink (dark → light): old dark layer shrinks R → 0 into the button on top. */
+/* Radial theme transition: drive clip-path atomically in CSS so Frame 0 never
+   flashes unclipped, and freeze descendant CSS color transitions during the
+   snapshot so every surface switches in lockstep with the circular edge. */
+@keyframes theme-circle-expand {
+  from {
+    clip-path: circle(0px at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+  to {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+}
+@keyframes theme-circle-shrink {
+  from {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+  to {
+    clip-path: circle(0px at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+}
+:root[data-theme-transition^='radial'] *,
+:root[data-theme-transition^='radial'] *::before,
+:root[data-theme-transition^='radial'] *::after {
+  transition: none !important;
+}
+:root[data-theme-transition^='radial']::view-transition-group(root) {
+  animation: none;
+}
 :root[data-theme-transition^='radial']::view-transition-old(root),
 :root[data-theme-transition^='radial']::view-transition-new(root) {
-  animation: none;
   mix-blend-mode: normal;
 }
-:root[data-theme-transition='radial-expand']::view-transition-old(root),
+:root[data-theme-transition='radial-expand']::view-transition-old(root) {
+  z-index: 1;
+  animation: none;
+}
+:root[data-theme-transition='radial-expand']::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-circle-expand 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 :root[data-theme-transition='radial-shrink']::view-transition-new(root) {
   z-index: 1;
+  animation: none;
 }
-:root[data-theme-transition='radial-expand']::view-transition-new(root),
 :root[data-theme-transition='radial-shrink']::view-transition-old(root) {
   z-index: 9999;
+  animation: theme-circle-shrink 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 /* Unified floating Ctrl+F search capsule (DiffViewer + App-level PageFindHost) */

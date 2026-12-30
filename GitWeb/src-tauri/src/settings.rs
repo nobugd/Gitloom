@@ -24,7 +24,21 @@ pub const GITIN_LOOKS: [&str; 17] = [
     "pebble", "cloud", "droplet", "ghost", "spark", "pentagon", "octopus", "flower",
 ];
 pub const GITIN_MATERIALS: [&str; 4] = ["flat", "plush", "sticker", "matrix"];
+pub const GITIN_SHIFT_MODES: [&str; 3] = ["off", "schedule", "random"];
+pub const MAX_GITIN_SHIFTS: usize = 8;
+pub const MIN_GITIN_RANDOM_DAYS: i64 = 1;
+pub const MAX_GITIN_RANDOM_DAYS: i64 = 365;
+#[allow(dead_code)] // Exported to TypeScript via generated.rs.
+pub const GITIN_RANDOM_HANDOVER_HOUR: i64 = 7;
 pub const MAX_CLONE_BASE_FOLDERS: usize = 10;
+
+pub fn default_gitin_shifts() -> Value {
+    json!([
+        { "id": "morning", "startTime": "07:00", "look": "pearl", "material": "flat" },
+        { "id": "afternoon", "startTime": "14:00", "look": "cloud", "material": "flat" },
+        { "id": "night", "startTime": "20:00", "look": "ghost", "material": "flat" }
+    ])
+}
 pub const MAX_PROTECTED_BRANCHES: usize = 30;
 pub const DEFAULT_COMMIT_MAX_LENGTH: i64 = 300;
 pub const MIN_COMMIT_MAX_LENGTH: i64 = 50;
@@ -54,6 +68,11 @@ pub fn default_app_settings() -> Value {
         "gitinMaterial": "flat",
         "gitinColor": null,
         "gitinBodyColor": null,
+        "gitinShiftMode": "off",
+        "gitinShifts": default_gitin_shifts(),
+        "gitinRandomIntervalDays": MIN_GITIN_RANDOM_DAYS,
+        "gitinRandomLook": null,
+        "gitinRandomLastDate": null,
         "welcomePending": false
     })
 }
@@ -156,8 +175,141 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
     out.insert("gitinMaterial".into(), pick_one_of("gitinMaterial", &GITIN_MATERIALS));
     out.insert("gitinColor".into(), sanitize_hex_color(stored.get("gitinColor").unwrap_or(&Value::Null)));
     out.insert("gitinBodyColor".into(), sanitize_hex_color(stored.get("gitinBodyColor").unwrap_or(&Value::Null)));
+    normalize_gitin_shift_settings(&mut out);
     out.insert("welcomePending".into(), json!(stored.get("welcomePending") == Some(&Value::Bool(true))));
     out
+}
+
+fn is_valid_hhmm(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.len() != 5 || bytes[2] != b':' || !bytes[0..2].iter().chain(&bytes[3..5]).all(u8::is_ascii_digit) {
+        return false;
+    }
+    let hour: u8 = text[0..2].parse().unwrap_or(99);
+    let minute: u8 = text[3..5].parse().unwrap_or(99);
+    hour < 24 && minute < 60
+}
+
+fn sanitize_date_key(value: Option<&Value>) -> Value {
+    let Some(text) = value.and_then(Value::as_str).map(str::trim) else {
+        return Value::Null;
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes[0..4].iter().chain(&bytes[5..7]).chain(&bytes[8..10]).all(u8::is_ascii_digit)
+    {
+        return Value::Null;
+    }
+    let year: u32 = text[0..4].parse().unwrap_or(0);
+    let month: u32 = text[5..7].parse().unwrap_or(0);
+    let day: u32 = text[8..10].parse().unwrap_or(0);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    };
+    if year >= 1970 && day >= 1 && day <= max_day {
+        Value::String(text.to_string())
+    } else {
+        Value::Null
+    }
+}
+
+fn sanitize_gitin_shifts(value: Option<&Value>) -> Value {
+    let Some(items) = value.and_then(Value::as_array) else {
+        return default_gitin_shifts();
+    };
+    let mut seen_times: Vec<String> = Vec::new();
+    let mut seen_ids: Vec<String> = Vec::new();
+    let mut slots: Vec<(String, Value)> = Vec::new();
+    for item in items {
+        let Some(map) = item.as_object() else { continue };
+        let Some(start_time) = map.get("startTime").and_then(Value::as_str).map(str::trim).filter(|t| is_valid_hhmm(t)) else {
+            continue;
+        };
+        let Some(look) = map.get("look").and_then(Value::as_str).filter(|l| GITIN_LOOKS.contains(l)) else {
+            continue;
+        };
+        if seen_times.iter().any(|t| t == start_time) {
+            continue;
+        }
+        let material = map
+            .get("material")
+            .and_then(Value::as_str)
+            .filter(|m| GITIN_MATERIALS.contains(m))
+            .unwrap_or("flat");
+        let raw_id = map
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty() && id.chars().count() <= 32 && !id.chars().any(char::is_control))
+            .filter(|id| !seen_ids.iter().any(|seen| seen == id));
+        let id = match raw_id {
+            Some(valid) => valid.to_string(),
+            None => {
+                let mut n = slots.len() + 1;
+                loop {
+                    let candidate = format!("shift-{n}");
+                    if !seen_ids.iter().any(|seen| seen == &candidate) {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            }
+        };
+        seen_times.push(start_time.to_string());
+        seen_ids.push(id.clone());
+        slots.push((
+            start_time.to_string(),
+            json!({
+                "id": id,
+                "startTime": start_time,
+                "look": look,
+                "material": material
+            }),
+        ));
+    }
+    if slots.is_empty() {
+        return default_gitin_shifts();
+    }
+    slots.sort_by(|a, b| a.0.cmp(&b.0));
+    slots.truncate(MAX_GITIN_SHIFTS);
+    Value::Array(slots.into_iter().map(|(_, slot)| slot).collect())
+}
+
+fn normalize_gitin_shift_settings(settings: &mut Map<String, Value>) {
+    let mode = settings
+        .get("gitinShiftMode")
+        .and_then(Value::as_str)
+        .filter(|m| GITIN_SHIFT_MODES.contains(m))
+        .unwrap_or("off");
+    settings.insert("gitinShiftMode".into(), json!(mode));
+    let shifts = sanitize_gitin_shifts(settings.get("gitinShifts"));
+    settings.insert("gitinShifts".into(), shifts);
+    let interval = settings
+        .get("gitinRandomIntervalDays")
+        .and_then(Value::as_f64)
+        .filter(|n| n.is_finite())
+        .map_or(MIN_GITIN_RANDOM_DAYS, |n| (n.round() as i64).clamp(MIN_GITIN_RANDOM_DAYS, MAX_GITIN_RANDOM_DAYS));
+    settings.insert("gitinRandomIntervalDays".into(), json!(interval));
+    let random_look = settings
+        .get("gitinRandomLook")
+        .and_then(Value::as_str)
+        .filter(|l| GITIN_LOOKS.contains(l))
+        .map(|l| json!(l))
+        .unwrap_or(Value::Null);
+    settings.insert("gitinRandomLook".into(), random_look);
+    let last_date = sanitize_date_key(settings.get("gitinRandomLastDate"));
+    settings.insert("gitinRandomLastDate".into(), last_date);
 }
 
 fn normalize_commit_preferences(settings: &mut Map<String, Value>) {
@@ -196,6 +348,7 @@ pub fn set_app_settings(dir: &Path, partial: Map<String, Value>) -> AppResult<Ma
             next.insert(key, value);
         }
         normalize_commit_preferences(&mut next);
+        normalize_gitin_shift_settings(&mut next);
         next
     })?)
 }
@@ -463,6 +616,62 @@ mod tests {
         let invalid = normalize_settings(json!({"gitinLook": "other", "gitinMaterial": 1}));
         assert_eq!(invalid["gitinLook"], "pearl");
         assert_eq!(invalid["gitinMaterial"], "flat");
+    }
+
+    #[test]
+    fn gitin_shifts_and_random_settings_normalize_and_round_trip() {
+        let dir = TempDir::new("gitin-shifts");
+        let cleaned = normalize_settings(json!({
+            "gitinShiftMode": "schedule",
+            "gitinShifts": [
+                { "id": "late", "startTime": "20:30", "look": "ghost", "material": "matrix" },
+                { "id": "bad-time", "startTime": "25:00", "look": "cloud", "material": "flat" },
+                { "id": "dup-time", "startTime": "20:30", "look": "spark", "material": "plush" },
+                { "id": "early", "startTime": "07:00", "look": "pearl", "material": "unknown" }
+            ],
+            "gitinRandomIntervalDays": 999,
+            "gitinRandomLook": "octopus",
+            "gitinRandomLastDate": "2026-12-30"
+        }));
+        assert_eq!(cleaned["gitinShiftMode"], "schedule");
+        assert_eq!(
+            cleaned["gitinShifts"],
+            json!([
+                { "id": "early", "startTime": "07:00", "look": "pearl", "material": "flat" },
+                { "id": "late", "startTime": "20:30", "look": "ghost", "material": "matrix" }
+            ])
+        );
+        assert_eq!(cleaned["gitinRandomIntervalDays"], json!(MAX_GITIN_RANDOM_DAYS));
+        assert_eq!(cleaned["gitinRandomLook"], "octopus");
+        assert_eq!(cleaned["gitinRandomLastDate"], "2026-12-30");
+
+        let fallback = normalize_settings(json!({
+            "gitinShiftMode": "bogus",
+            "gitinShifts": [],
+            "gitinRandomIntervalDays": 0,
+            "gitinRandomLook": "nonexistent",
+            "gitinRandomLastDate": "2026-02-30"
+        }));
+        assert_eq!(fallback["gitinShiftMode"], "off");
+        assert_eq!(fallback["gitinShifts"], default_gitin_shifts());
+        assert_eq!(fallback["gitinRandomIntervalDays"], json!(MIN_GITIN_RANDOM_DAYS));
+        assert_eq!(fallback["gitinRandomLook"], Value::Null);
+        assert_eq!(fallback["gitinRandomLastDate"], Value::Null);
+
+        let saved = set_app_settings(
+            &dir.0,
+            object(json!({
+                "gitinShiftMode": "random",
+                "gitinRandomIntervalDays": 3.4,
+                "gitinRandomLook": "flower",
+                "gitinRandomLastDate": "2026-12-30"
+            })),
+        )
+        .unwrap();
+        assert_eq!(saved["gitinShiftMode"], "random");
+        assert_eq!(saved["gitinRandomIntervalDays"], json!(3));
+        assert_eq!(saved["gitinRandomLook"], "flower");
+        assert_eq!(saved["gitinRandomLastDate"], "2026-12-30");
     }
 
     #[test]

@@ -3,11 +3,19 @@ import { create } from 'zustand'
 import { countPendingGates, useAiStore } from '../store/aiStore'
 import { useRepoStore } from '../store/repoStore'
 import { useAppSettingsStore } from '../store/appSettingsStore'
-import { DEFAULT_APP_SETTINGS, type GitinLook } from '../../../shared/settings'
+import { type GitinLook } from '../../../shared/settings'
+import {
+  getShiftDayKey,
+  isRandomShiftDue,
+  nextShiftTickDelayMs,
+  pickRandomGitinLook,
+  resolveActiveGitinAppearance,
+  type GitinAppearance
+} from '../../../shared/gitinShift'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
 import { gitinReaction, type GitinReaction } from '../lib/gitinReactions'
-import BloubFace, { bloubPalette, bloubShape, useBloubTheme } from './BloubFace'
+import BloubFace, { bloubPalette, bloubShape, useBloubTheme, type GitinMaterial } from './BloubFace'
 
 /**
  * Gitin (said "guitin") is the assistant's face: a dark glass orb with two lit
@@ -109,15 +117,222 @@ function caretPoint(field: HTMLTextAreaElement | HTMLInputElement): { x: number;
   }
 }
 
+/** Duration of the dual-character interactive shift handover animation (ms). */
+export const HANDOVER_MS = 2400
+
+export const HANDOVER_STYLES = ['highfive', 'leapfrog', 'orbit', 'bow'] as const
+export type HandoverStyle = (typeof HANDOVER_STYLES)[number]
+
+const HANDOVER_SPARKS = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2 + 0.35
+  const reach = 24 + (i % 2) * 10
+  return {
+    dx: Math.round(Math.cos(angle) * reach),
+    dy: Math.round(Math.sin(angle) * reach - 4),
+    color: ['#ffd166', '#4cc9f0', '#06d6a0', '#f78fb3', '#c3a6ff', '#ff9f43'][i % 6],
+    delay: 860 + (i % 4) * 35
+  }
+})
+
+export interface GitinHandoverState {
+  id: number
+  from: GitinAppearance
+  to: GitinAppearance
+  style: HandoverStyle
+}
+
+let lastHandoverStyle: HandoverStyle | null = null
+
+/** Picks a varied handover animation style, never repeating the immediately previous one. */
+export function pickHandoverStyle(exclude: HandoverStyle | null = lastHandoverStyle): HandoverStyle {
+  const pool = HANDOVER_STYLES.filter((style) => style !== exclude)
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? HANDOVER_STYLES[0]
+  lastHandoverStyle = chosen
+  return chosen
+}
+
 interface GitinLife {
   asleep: boolean
   /** Just woke up: the eyes spring open. */
   waking: boolean
   /** A commit or a push just landed. */
   cheering: boolean
+  /** Currently on-duty look/material (resolved from fixed / schedule / random). */
+  activeLook: GitinLook | null
+  activeMaterial: GitinMaterial | null
+  /** Active interactive handover transition between outgoing and incoming Gitin. */
+  handover: GitinHandoverState | null
 }
 
-export const useGitin = create<GitinLife>(() => ({ asleep: false, waking: false, cheering: false }))
+export const useGitin = create<GitinLife>(() => ({
+  asleep: false,
+  waking: false,
+  cheering: false,
+  activeLook: null,
+  activeMaterial: null,
+  handover: null
+}))
+
+let handoverSeq = 0
+let handoverTimer = 0
+
+/** Creates a handover state payload with a fresh ID and non-repeating animation style. */
+export function createGitinHandover(from: GitinAppearance, to: GitinAppearance): GitinHandoverState {
+  return { id: ++handoverSeq, from, to, style: pickHandoverStyle() }
+}
+
+/** Plays the interactive shift handover animation between `from` and `to`. */
+export function triggerGitinHandover(from: GitinAppearance, to: GitinAppearance): void {
+  window.clearTimeout(handoverTimer)
+  if (prefersReducedMotion()) {
+    useGitin.setState({ activeLook: to.look, activeMaterial: to.material, handover: null })
+    return
+  }
+  const nextHandover = createGitinHandover(from, to)
+  useGitin.setState({
+    activeLook: to.look,
+    activeMaterial: to.material,
+    handover: nextHandover
+  })
+  handoverTimer = window.setTimeout(() => {
+    if (useGitin.getState().handover?.id === nextHandover.id) {
+      useGitin.setState({ handover: null })
+    }
+  }, HANDOVER_MS)
+}
+
+/** Immediately rolls a random look different from the current one and triggers a live handover. */
+export async function rollRandomGitinShift(): Promise<void> {
+  const store = useAppSettingsStore.getState()
+  const settings = store.settings
+  if (!settings) return
+  const current = resolveActiveGitinAppearance(settings, new Date())
+  const nextLook = pickRandomGitinLook(current.look)
+  const next: GitinAppearance = { look: nextLook, material: settings.gitinMaterial }
+  const todayKey = getShiftDayKey(new Date())
+  triggerGitinHandover(current, next)
+  await store.updateSettings({ gitinRandomLook: nextLook, gitinRandomLastDate: todayKey })
+}
+
+/**
+ * Keeps Gitin's active appearance synchronized with scheduled shifts and 07:00
+ * random rotations, playing the handover choreography whenever a shift changes.
+ * Mount once at app root.
+ */
+export function useGitinShiftSync(): void {
+  const settings = useAppSettingsStore((s) => s.settings)
+  const updateSettings = useAppSettingsStore((s) => s.updateSettings)
+  const initializedRef = useRef(false)
+  const prevModeRef = useRef<string | null>(null)
+  const prevAppearanceRef = useRef<GitinAppearance | null>(null)
+  const rollingDayRef = useRef<string | null>(null)
+  const startupHandoverTimer = useRef(0)
+
+  useEffect(() => {
+    if (!settings) return
+    const currentSettings = settings
+    let disposed = false
+    let tickTimer = 0
+
+    function evaluate(source: 'settings' | 'tick'): void {
+      if (disposed) return
+      const now = new Date()
+      const mode = currentSettings.gitinShiftMode
+
+      if (mode === 'random') {
+        const todayKey = getShiftDayKey(now)
+        const currentLook = currentSettings.gitinRandomLook ?? currentSettings.gitinLook
+        const currentAppearance: GitinAppearance = { look: currentLook, material: currentSettings.gitinMaterial }
+
+        // First time entering random mode (no saved date yet): anchor today without a surprise jump.
+        if (!currentSettings.gitinRandomLastDate) {
+          useGitin.setState({ activeLook: currentAppearance.look, activeMaterial: currentAppearance.material })
+          prevAppearanceRef.current = currentAppearance
+          prevModeRef.current = mode
+          initializedRef.current = true
+          if (rollingDayRef.current !== `seed:${todayKey}`) {
+            rollingDayRef.current = `seed:${todayKey}`
+            void updateSettings({ gitinRandomLook: currentLook, gitinRandomLastDate: todayKey })
+          }
+          return
+        }
+
+        // Due at 07:00 (or first launch after 07:00 on a due day): pick a new look and hand over.
+        if (isRandomShiftDue(currentSettings.gitinRandomLastDate, currentSettings.gitinRandomIntervalDays, now)) {
+          if (rollingDayRef.current === todayKey) return
+          rollingDayRef.current = todayKey
+          const nextLook = pickRandomGitinLook(currentLook)
+          const nextAppearance: GitinAppearance = { look: nextLook, material: currentSettings.gitinMaterial }
+          const firstMount = !initializedRef.current
+          initializedRef.current = true
+          prevModeRef.current = mode
+          prevAppearanceRef.current = nextAppearance
+          if (firstMount) {
+            // Let the orb finish its entrance before starting the morning handover so the user sees it.
+            useGitin.setState({ activeLook: currentAppearance.look, activeMaterial: currentAppearance.material })
+            window.clearTimeout(startupHandoverTimer.current)
+            startupHandoverTimer.current = window.setTimeout(() => {
+              if (!disposed) triggerGitinHandover(currentAppearance, nextAppearance)
+            }, 700)
+          } else {
+            triggerGitinHandover(currentAppearance, nextAppearance)
+          }
+          void updateSettings({ gitinRandomLook: nextLook, gitinRandomLastDate: todayKey })
+          return
+        }
+
+        useGitin.setState({ activeLook: currentAppearance.look, activeMaterial: currentAppearance.material })
+        prevAppearanceRef.current = currentAppearance
+        prevModeRef.current = mode
+        initializedRef.current = true
+        return
+      }
+
+      const desired = resolveActiveGitinAppearance(currentSettings, now)
+      const prev = prevAppearanceRef.current
+      const prevMode = prevModeRef.current
+      const changed = prev !== null && (prev.look !== desired.look || prev.material !== desired.material)
+
+      if (mode === 'schedule' && changed && (source === 'tick' || (prevMode !== null && prevMode !== 'schedule'))) {
+        triggerGitinHandover(prev, desired)
+      } else {
+        useGitin.setState({ activeLook: desired.look, activeMaterial: desired.material })
+      }
+      prevAppearanceRef.current = desired
+      prevModeRef.current = mode
+      initializedRef.current = true
+    }
+
+    function scheduleNext(): void {
+      window.clearTimeout(tickTimer)
+      if (currentSettings.gitinShiftMode === 'off') return
+      const delay = nextShiftTickDelayMs(currentSettings.gitinShiftMode, currentSettings.gitinShifts, new Date())
+      tickTimer = window.setTimeout(() => {
+        evaluate('tick')
+        scheduleNext()
+      }, delay)
+    }
+
+    evaluate('settings')
+    scheduleNext()
+
+    function onWake(): void {
+      if (document.visibilityState === 'hidden') return
+      evaluate('tick')
+      scheduleNext()
+    }
+    window.addEventListener('focus', onWake)
+    document.addEventListener('visibilitychange', onWake)
+
+    return () => {
+      disposed = true
+      window.clearTimeout(tickTimer)
+      window.clearTimeout(startupHandoverTimer.current)
+      window.removeEventListener('focus', onWake)
+      document.removeEventListener('visibilitychange', onWake)
+    }
+  }, [settings, updateSettings])
+}
 
 /**
  * Gitin's life outside any one face: dozing off when nothing happens, waking up
@@ -203,18 +418,182 @@ interface FaceProps {
   happy?: boolean
   /** Look and colour to show instead of the ones in the settings (their previews). */
   look?: GitinLook
+  material?: GitinMaterial
+  /** Override whether Bloub renders as static SVG poster (defaults to `look !== undefined`). */
+  staticPreview?: boolean
+  /** Which side the incoming Gitin enters from during a shift handover (defaults to 'left'). */
+  handoverSide?: 'left' | 'right'
+  /** Optional local handover animation override (used by Settings preview without affecting the global orb). */
+  handoverOverride?: GitinHandoverState | null
+  /** Internal: drives a specific expression/quirk during shift handover choreography. */
+  forcedQuirk?: { id: number; name: Quirk } | null
+  /** Internal: fixes classic eye gaze direction during shift handover choreography. */
+  gazeOffset?: { x: number; y: number }
   theme?: 'dark' | 'light'
   color?: string | null
 }
 
+const HANDOVER_EXPRESSIONS: Record<
+  HandoverStyle,
+  {
+    out: Record<'greeting' | 'bump' | 'farewell', Quirk>
+    in: Record<'greeting' | 'bump' | 'farewell', Quirk>
+    baton: string
+  }
+> = {
+  highfive: {
+    out: { greeting: 'curious', bump: 'giggle', farewell: 'wink' },
+    in: { greeting: 'hop', bump: 'pleased', farewell: 'hop' },
+    baton: '✦'
+  },
+  leapfrog: {
+    out: { greeting: 'stretch', bump: 'surprise', farewell: 'giggle' },
+    in: { greeting: 'hop', bump: 'hop', farewell: 'proud' },
+    baton: '★'
+  },
+  orbit: {
+    out: { greeting: 'curious', bump: 'love', farewell: 'wink' },
+    in: { greeting: 'curious', bump: 'love', farewell: 'pleased' },
+    baton: '♥'
+  },
+  bow: {
+    out: { greeting: 'nod', bump: 'pleased', farewell: 'wink' },
+    in: { greeting: 'nod', bump: 'nod', farewell: 'pleased' },
+    baton: '♪'
+  }
+}
+
+/** Interactive dual-character handover stage with varied choreographies. */
+function GitinHandover({
+  handover,
+  size,
+  side,
+  theme,
+  color
+}: {
+  handover: GitinHandoverState
+  size: number
+  side: 'left' | 'right'
+  theme?: 'dark' | 'light'
+  color?: string | null
+}): JSX.Element {
+  const [phase, setPhase] = useState<'greeting' | 'bump' | 'farewell'>('greeting')
+  const dir = side === 'right' ? 1 : -1
+
+  useEffect(() => {
+    const toBump = window.setTimeout(() => setPhase('bump'), 820)
+    const toFarewell = window.setTimeout(() => setPhase('farewell'), 1320)
+    return () => {
+      window.clearTimeout(toBump)
+      window.clearTimeout(toFarewell)
+    }
+  }, [])
+
+  const choreography = HANDOVER_EXPRESSIONS[handover.style]
+  const phaseStep = phase === 'greeting' ? 1 : phase === 'bump' ? 2 : 3
+  const outQuirk: { id: number; name: Quirk } = { id: handover.id * 10 + phaseStep, name: choreography.out[phase] }
+  const inQuirk: { id: number; name: Quirk } = { id: handover.id * 10 + phaseStep + 3, name: choreography.in[phase] }
+
+  const outGaze =
+    phase === 'greeting'
+      ? { x: dir * 3.2, y: handover.style === 'leapfrog' ? -2.2 : -0.6 }
+      : { x: 0, y: 0 }
+  const inGaze = phase === 'greeting' ? { x: -dir * 3.2, y: -0.4 } : { x: 0, y: 0 }
+
+  return (
+    <span
+      key={handover.id}
+      className="gitin-handover"
+      data-style={handover.style}
+      style={
+        {
+          zoom: size / BASE_SIZE,
+          '--dir': dir,
+          '--handover-ms': `${HANDOVER_MS}ms`,
+          ...(color ? { '--gitin-color': color } : {})
+        } as CSSProperties
+      }
+      aria-hidden
+    >
+      <span className="gitin-handover-out">
+        <GitinFace
+          size={BASE_SIZE}
+          look={handover.from.look}
+          material={handover.from.material}
+          staticPreview={false}
+          happy={phase !== 'greeting'}
+          forcedQuirk={outQuirk}
+          gazeOffset={outGaze}
+          theme={theme}
+          color={color}
+        />
+      </span>
+      <span className="gitin-handover-in">
+        <GitinFace
+          size={BASE_SIZE}
+          look={handover.to.look}
+          material={handover.to.material}
+          staticPreview={false}
+          happy={phase !== 'greeting'}
+          forcedQuirk={inQuirk}
+          gazeOffset={inGaze}
+          theme={theme}
+          color={color}
+        />
+      </span>
+      <span className="gitin-handover-fx">
+        <span className="gitin-handover-ring" />
+        <span className="gitin-handover-baton">{choreography.baton}</span>
+        <span className="gitin-handover-sparks">
+          {HANDOVER_SPARKS.map((spark, i) => (
+            <span
+              key={i}
+              style={
+                {
+                  '--dx': `${spark.dx}px`,
+                  '--dy': `${spark.dy}px`,
+                  '--c': spark.color,
+                  animationDelay: `${spark.delay}ms`
+                } as CSSProperties
+              }
+            />
+          ))}
+        </span>
+      </span>
+    </span>
+  )
+}
+
 /** Gitin's face. Styles in global.css (.gitin). */
-export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live = false, happy = false, look, color, theme }: FaceProps): JSX.Element {
+export function GitinFace({
+  size = BASE_SIZE,
+  mood = 'idle',
+  gaze = false,
+  live = false,
+  happy = false,
+  look,
+  material,
+  staticPreview,
+  handoverSide = 'left',
+  handoverOverride = null,
+  forcedQuirk = null,
+  gazeOffset,
+  color,
+  theme
+}: FaceProps): JSX.Element {
   const ref = useRef<HTMLSpanElement>(null)
-  const savedLook = useAppSettingsStore((s) => s.settings?.gitinLook ?? DEFAULT_APP_SETTINGS.gitinLook)
-  const savedColor = useAppSettingsStore((s) => s.settings?.gitinColor ?? null)
-  const body = useAppSettingsStore((s) => s.settings?.gitinBodyColor ?? null)
+  const settings = useAppSettingsStore((s) => s.settings)
+  const activeLook = useGitin((s) => s.activeLook)
+  const activeMaterial = useGitin((s) => s.activeMaterial)
+  const globalHandover = useGitin((s) => (live && look === undefined ? s.handover : null))
+  const handover = handoverOverride ?? globalHandover
+  const fallbackAppearance = resolveActiveGitinAppearance(settings)
+  const resolvedLook = look ?? activeLook ?? fallbackAppearance.look
+  const resolvedMaterial = material ?? (look === undefined ? activeMaterial ?? fallbackAppearance.material : undefined)
+  const savedColor = settings?.gitinColor ?? null
+  const body = settings?.gitinBodyColor ?? null
   const tone = color === undefined ? savedColor : color
-  const shape = bloubShape(look ?? savedLook)
+  const shape = bloubShape(resolvedLook)
   const currentBloubTheme = useBloubTheme()
   const bloubBody = shape ? bloubPalette(shape, theme ?? currentBloubTheme, body).base : null
   const isBloubRef = useRef(Boolean(shape))
@@ -388,14 +767,22 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
     }
   }, [gaze, shape])
 
+  if (handover) {
+    return <GitinHandover key={handover.id} handover={handover} size={size} side={handoverSide} theme={theme} color={tone} />
+  }
+
+  const isPreview = staticPreview ?? look !== undefined
+  const activeBloubQuirk = forcedQuirk ?? bloubQuirk
+
   return (
     <span
       ref={ref}
       className="gitin"
-      data-look={look ?? savedLook}
+      data-look={resolvedLook}
       data-bloub={shape?.id}
       data-body={body ? '' : undefined}
       data-mood={mood}
+      data-quirk={forcedQuirk?.name}
       data-waking={waking || undefined}
       data-happy={happy || undefined}
       data-cheering={cheering || undefined}
@@ -404,6 +791,8 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
           zoom: size / BASE_SIZE,
           // About one screen pixel of soft edge, at any size (.gitin::before).
           '--feather': `${(1.1 * BASE_SIZE) / size}px`,
+          ...(forcedQuirk && { '--quirk-ms': `${QUIRKS[forcedQuirk.name]}ms` }),
+          ...(gazeOffset && { '--lx': String(gazeOffset.x), '--ly': String(gazeOffset.y) }),
           ...(tone && { '--gitin-color': tone }),
           ...(body && { '--gitin-body': body }),
           ...(bloubBody && { '--bloub-body': bloubBody })
@@ -421,11 +810,12 @@ export function GitinFace({ size = BASE_SIZE, mood = 'idle', gaze = false, live 
           baseSize={BASE_SIZE}
           gaze={gaze}
           live={live}
-          quirk={bloubQuirk}
-          preview={look !== undefined}
+          quirk={activeBloubQuirk}
+          preview={isPreview}
           theme={theme}
           body={body}
           tone={tone}
+          material={resolvedMaterial}
         />
       ) : (
         <>

@@ -6,10 +6,15 @@ import {
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
   GITIN_MATERIALS,
+  GITIN_RANDOM_HANDOVER_HOUR,
+  GITIN_SHIFT_MODES,
   MAX_CLONE_BASE_FOLDERS,
   MAX_COMMIT_MAX_LENGTH,
+  MAX_GITIN_RANDOM_DAYS,
+  MAX_GITIN_SHIFTS,
   MAX_PROTECTED_BRANCHES,
-  MIN_COMMIT_MAX_LENGTH
+  MIN_COMMIT_MAX_LENGTH,
+  MIN_GITIN_RANDOM_DAYS
 } from './generated/constants'
 
 // Defined by the Rust backend (src-tauri/src/settings.rs), which applies them too.
@@ -18,10 +23,15 @@ export {
   DEFAULT_COMMIT_MAX_LENGTH,
   GITIN_LOOKS,
   GITIN_MATERIALS,
+  GITIN_RANDOM_HANDOVER_HOUR,
+  GITIN_SHIFT_MODES,
   MAX_CLONE_BASE_FOLDERS,
   MAX_COMMIT_MAX_LENGTH,
+  MAX_GITIN_RANDOM_DAYS,
+  MAX_GITIN_SHIFTS,
   MAX_PROTECTED_BRANCHES,
-  MIN_COMMIT_MAX_LENGTH
+  MIN_COMMIT_MAX_LENGTH,
+  MIN_GITIN_RANDOM_DAYS
 }
 
 /** Manual color-scheme override. `system` follows OS prefers-color-scheme;
@@ -30,6 +40,16 @@ export type ColorSchemePreference = 'system' | 'dark' | 'light'
 
 /** Gitin 的经典造型及 Bloub 形象，取值与后端校验共用同一份清单。 */
 export type GitinLook = (typeof GITIN_LOOKS)[number]
+export type GitinMaterialId = (typeof GITIN_MATERIALS)[number]
+export type GitinShiftMode = (typeof GITIN_SHIFT_MODES)[number]
+
+export interface GitinShiftSlot {
+  id: string
+  /** 24-hour local start time in `HH:MM` format. */
+  startTime: string
+  look: GitinLook
+  material: GitinMaterialId
+}
 
 /** A colour as `#rrggbb`, or null when it is not one. */
 export function sanitizeHexColor(value: unknown): string | null {
@@ -76,12 +96,19 @@ export interface AppSettings {
   aiConfirmDanger: boolean
   gitinLook: GitinLook
   // 经典造型忽略此值，切回 Bloub 时继续使用上次选择的材质。
-  gitinMaterial: (typeof GITIN_MATERIALS)[number]
+  gitinMaterial: GitinMaterialId
   // The light of Gitin's eyes and glow as #rrggbb; null keeps the app's blue,
   // which follows the theme.
   gitinColor: string | null
   // Gitin's body as #rrggbb; null keeps the look's own (white or dark glass).
   gitinBodyColor: string | null
+  // Fixed look (`off`), daily scheduled shifts (`schedule`), or random look at 07:00 every N days (`random`).
+  gitinShiftMode: GitinShiftMode
+  gitinShifts: GitinShiftSlot[]
+  gitinRandomIntervalDays: number
+  gitinRandomLook: GitinLook | null
+  /** Local shift-day key (`YYYY-MM-DD`, day rolls at 07:00) of the last random handover. */
+  gitinRandomLastDate: string | null
   // True only on a fresh install, until the welcome screen is finished.
   welcomePending: boolean
 }

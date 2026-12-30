@@ -3025,6 +3025,113 @@
     animation-delay: 220ms;
   }
 
+  /* Dual-character interactive shift handover stage (same 52x52 footprint as .gitin). */
+  .gitin-handover {
+    --tone: var(--gitin-color, var(--color-command-blue));
+    --dir: -1;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    overflow: visible;
+  }
+  .gitin-handover-out,
+  .gitin-handover-in {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  .gitin-handover-out {
+    z-index: 1;
+    animation: gitin-handover-out var(--handover-ms, 2400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .gitin-handover-in {
+    z-index: 2;
+    animation: gitin-handover-in var(--handover-ms, 2400ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .gitin-handover[data-style='leapfrog'] .gitin-handover-out {
+    animation-name: gitin-handover-leap-out;
+  }
+  .gitin-handover[data-style='leapfrog'] .gitin-handover-in {
+    animation-name: gitin-handover-leap-in;
+  }
+  .gitin-handover[data-style='orbit'] .gitin-handover-out {
+    animation-name: gitin-handover-orbit-out;
+  }
+  .gitin-handover[data-style='orbit'] .gitin-handover-in {
+    animation-name: gitin-handover-orbit-in;
+  }
+  .gitin-handover[data-style='orbit'] .gitin-handover-baton {
+    color: #ff6f9f;
+  }
+  .gitin-handover[data-style='bow'] .gitin-handover-out {
+    animation-name: gitin-handover-bow-out;
+  }
+  .gitin-handover[data-style='bow'] .gitin-handover-in {
+    animation-name: gitin-handover-bow-in;
+  }
+  .gitin-handover[data-style='bow'] .gitin-handover-baton {
+    color: #4cc9f0;
+  }
+  .gitin-handover-fx {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .gitin-handover-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in oklab, var(--tone) 85%, white);
+    box-shadow: 0 0 14px color-mix(in oklab, var(--tone) 70%, transparent);
+    opacity: 0;
+    animation: gitin-handover-ring var(--handover-ms, 2400ms) ease-out forwards;
+  }
+  .gitin-handover-baton {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: -9px 0 0 -8px;
+    font-size: 14px;
+    line-height: 1;
+    color: #ffd166;
+    text-shadow:
+      0 0 8px rgb(255 209 102 / 0.9),
+      0 0 14px color-mix(in oklab, var(--tone) 70%, transparent);
+    opacity: 0;
+    animation: gitin-handover-baton var(--handover-ms, 2400ms) ease-in-out forwards;
+  }
+  .gitin-handover-sparks {
+    position: absolute;
+    left: calc(50% + var(--dir) * 6px);
+    top: calc(50% - 6px);
+    pointer-events: none;
+  }
+  .gitin-handover-sparks span {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px 0 0 -2.5px;
+    border-radius: 999px;
+    background: var(--c);
+    box-shadow: 0 0 6px var(--c);
+    opacity: 0;
+    animation: gitin-handover-spark 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
   /* Gitin in the work area while the chat is closed: its corner by default,
      wherever the user dragged it otherwise (AssistantEdge sets --orb-right/--orb-bottom). */
   .edge-orb {
@@ -3889,6 +3996,321 @@
   50% {
     transform: scale(0.7) rotate(45deg);
     opacity: 0.75;
+  }
+}
+
+@keyframes gitin-handover-out {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  18% {
+    transform: translate(calc(var(--dir) * -12px), -2px) rotate(calc(var(--dir) * -6deg)) scale(0.98);
+    opacity: 1;
+  }
+  31% {
+    transform: translate(calc(var(--dir) * -17px), 1px) rotate(calc(var(--dir) * -10deg)) scale(0.95, 1.04);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(calc(var(--dir) * -10px), -7px) rotate(calc(var(--dir) * 14deg)) scale(1.08, 0.91);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--dir) * -18px), -2px) rotate(calc(var(--dir) * -5deg)) scale(0.98);
+    opacity: 1;
+  }
+  62% {
+    transform: translate(calc(var(--dir) * -16px), -14px) rotate(calc(var(--dir) * 12deg)) scale(0.94);
+    opacity: 0.94;
+  }
+  84% {
+    transform: translate(calc(var(--dir) * -12px), -34px) rotate(calc(var(--dir) * -10deg)) scale(0.5);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(calc(var(--dir) * -12px), -36px) scale(0.42);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-in {
+  0% {
+    transform: translate(calc(var(--dir) * 66px), -12px) scale(0.35);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(calc(var(--dir) * 50px), -18px) rotate(calc(var(--dir) * -10deg)) scale(0.84);
+    opacity: 1;
+  }
+  23% {
+    transform: translate(calc(var(--dir) * 40px), 2px) scale(1.05, 0.92);
+    opacity: 1;
+  }
+  31% {
+    transform: translate(calc(var(--dir) * 45px), 1px) rotate(calc(var(--dir) * 9deg)) scale(0.95, 1.04);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(calc(var(--dir) * 26px), -7px) rotate(calc(var(--dir) * -14deg)) scale(1.08, 0.91);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--dir) * 34px), 1px) rotate(calc(var(--dir) * 5deg)) scale(0.97, 1.02);
+    opacity: 1;
+  }
+  67% {
+    transform: translate(calc(var(--dir) * 10px), -11px) rotate(calc(var(--dir) * -6deg)) scale(1.04);
+    opacity: 1;
+  }
+  79% {
+    transform: translate(0px, 2px) scale(1.06, 0.93);
+    opacity: 1;
+  }
+  89% {
+    transform: translate(0px, -2px) scale(0.99, 1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes gitin-handover-ring {
+  0%,
+  36% {
+    transform: translate(calc(var(--dir) * 6px), -6px) scale(0.25);
+    opacity: 0;
+  }
+  41% {
+    transform: translate(calc(var(--dir) * 6px), -6px) scale(0.85);
+    opacity: 0.92;
+  }
+  62%,
+  100% {
+    transform: translate(calc(var(--dir) * 6px), -6px) scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-baton {
+  0%,
+  31% {
+    transform: translate(calc(var(--dir) * -12px), -12px) scale(0.35) rotate(-35deg);
+    opacity: 0;
+  }
+  37% {
+    transform: translate(calc(var(--dir) * -6px), -22px) scale(1.08) rotate(25deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(calc(var(--dir) * 10px), -26px) scale(1.22) rotate(120deg);
+    opacity: 1;
+  }
+  56% {
+    transform: translate(calc(var(--dir) * 24px), -12px) scale(0.82) rotate(210deg);
+    opacity: 0.9;
+  }
+  64%,
+  100% {
+    transform: translate(calc(var(--dir) * 26px), -4px) scale(0.2) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-spark {
+  0% {
+    transform: translate(0px, 0px) scale(0.4);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.15);
+    opacity: 0;
+  }
+}
+
+/* Leapfrog relay: outgoing crouches, incoming vaults over its head into place, outgoing spins off cheerfully. */
+@keyframes gitin-handover-leap-out {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(calc(var(--dir) * -4px), 5px) scale(1.1, 0.86);
+    opacity: 1;
+  }
+  42% {
+    transform: translate(calc(var(--dir) * -6px), 7px) scale(1.14, 0.82);
+    opacity: 1;
+  }
+  56% {
+    transform: translate(calc(var(--dir) * -12px), -10px) rotate(calc(var(--dir) * -18deg)) scale(0.96, 1.08);
+    opacity: 1;
+  }
+  84% {
+    transform: translate(calc(var(--dir) * -28px), -30px) rotate(calc(var(--dir) * -220deg)) scale(0.45);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(calc(var(--dir) * -32px), -34px) rotate(calc(var(--dir) * -260deg)) scale(0.35);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-leap-in {
+  0% {
+    transform: translate(calc(var(--dir) * 68px), 2px) scale(0.45);
+    opacity: 0;
+  }
+  14% {
+    transform: translate(calc(var(--dir) * 48px), 4px) scale(1.06, 0.9);
+    opacity: 1;
+  }
+  30% {
+    transform: translate(calc(var(--dir) * 24px), -28px) rotate(calc(var(--dir) * -20deg)) scale(0.96, 1.06);
+    opacity: 1;
+  }
+  46% {
+    transform: translate(calc(var(--dir) * -4px), -38px) rotate(calc(var(--dir) * 10deg)) scale(1.04);
+    opacity: 1;
+  }
+  64% {
+    transform: translate(0px, -16px) rotate(calc(var(--dir) * 18deg)) scale(0.98, 1.04);
+    opacity: 1;
+  }
+  76% {
+    transform: translate(0px, 4px) scale(1.1, 0.88);
+    opacity: 1;
+  }
+  88% {
+    transform: translate(0px, -3px) scale(0.98, 1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Orbit dance: both revolve around each other in a playful 180° arc before outgoing glides away. */
+@keyframes gitin-handover-orbit-out {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(calc(var(--dir) * -14px), 6px) rotate(calc(var(--dir) * -8deg)) scale(0.96);
+    opacity: 1;
+  }
+  42% {
+    transform: translate(calc(var(--dir) * 8px), -22px) rotate(calc(var(--dir) * 16deg)) scale(0.92);
+    opacity: 1;
+  }
+  62% {
+    transform: translate(calc(var(--dir) * 26px), -14px) rotate(calc(var(--dir) * -12deg)) scale(0.86);
+    opacity: 0.92;
+  }
+  86% {
+    transform: translate(calc(var(--dir) * 34px), -34px) rotate(calc(var(--dir) * 20deg)) scale(0.45);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(calc(var(--dir) * 36px), -36px) scale(0.35);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-orbit-in {
+  0% {
+    transform: translate(calc(var(--dir) * 64px), -6px) scale(0.4);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(calc(var(--dir) * 38px), -4px) rotate(calc(var(--dir) * -10deg)) scale(0.94);
+    opacity: 1;
+  }
+  42% {
+    transform: translate(calc(var(--dir) * 16px), 16px) rotate(calc(var(--dir) * 14deg)) scale(1.02);
+    opacity: 1;
+  }
+  66% {
+    transform: translate(calc(var(--dir) * -6px), -6px) rotate(calc(var(--dir) * -8deg)) scale(1.04);
+    opacity: 1;
+  }
+  82% {
+    transform: translate(0px, 2px) scale(1.04, 0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Warm bow & baton pass: polite synchronized bow face-to-face before trading spots. */
+@keyframes gitin-handover-bow-out {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  20% {
+    transform: translate(calc(var(--dir) * -14px), 0px) scale(1);
+    opacity: 1;
+  }
+  34% {
+    transform: translate(calc(var(--dir) * -12px), 3px) rotate(calc(var(--dir) * 18deg)) scale(1.02, 0.95);
+    opacity: 1;
+  }
+  46% {
+    transform: translate(calc(var(--dir) * -14px), -1px) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  58% {
+    transform: translate(calc(var(--dir) * -12px), 2px) rotate(calc(var(--dir) * 14deg)) scale(1.01, 0.97);
+    opacity: 0.96;
+  }
+  84% {
+    transform: translate(calc(var(--dir) * -18px), -30px) rotate(calc(var(--dir) * -8deg)) scale(0.5);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(calc(var(--dir) * -20px), -34px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes gitin-handover-bow-in {
+  0% {
+    transform: translate(calc(var(--dir) * 60px), 0px) scale(0.45);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(calc(var(--dir) * 34px), 0px) scale(1);
+    opacity: 1;
+  }
+  34% {
+    transform: translate(calc(var(--dir) * 32px), 3px) rotate(calc(var(--dir) * -18deg)) scale(1.02, 0.95);
+    opacity: 1;
+  }
+  46% {
+    transform: translate(calc(var(--dir) * 34px), -1px) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  64% {
+    transform: translate(calc(var(--dir) * 12px), -7px) scale(1.02);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(0px, 2px) scale(1.04, 0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
   }
 }
 
@@ -5047,6 +5469,20 @@
   .bloub-material-option:focus-visible {
     outline: 2px solid var(--color-command-blue);
     outline-offset: 1px;
+  }
+  .time-picker-col {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-tertiary-text) 35%, transparent) transparent;
+  }
+  .time-picker-col::-webkit-scrollbar {
+    width: 4px;
+  }
+  .time-picker-col::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .time-picker-col::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-tertiary-text) 35%, transparent);
   }
   .gitin-swatch {
     position: relative;

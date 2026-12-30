@@ -23,6 +23,30 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "gitinMaterial": "flat",
   "gitinColor": null,
   "gitinBodyColor": null,
+  "gitinShiftMode": "off",
+  "gitinShifts": [
+    {
+      "id": "morning",
+      "startTime": "07:00",
+      "look": "pearl",
+      "material": "flat"
+    },
+    {
+      "id": "afternoon",
+      "startTime": "14:00",
+      "look": "cloud",
+      "material": "flat"
+    },
+    {
+      "id": "night",
+      "startTime": "20:00",
+      "look": "ghost",
+      "material": "flat"
+    }
+  ],
+  "gitinRandomIntervalDays": 1,
+  "gitinRandomLook": null,
+  "gitinRandomLastDate": null,
   "welcomePending": false
 }
 
@@ -52,6 +76,20 @@ export const GITIN_MATERIALS = [
   "sticker",
   "matrix"
 ] as const
+
+export const GITIN_SHIFT_MODES = [
+  "off",
+  "schedule",
+  "random"
+] as const
+
+export const MAX_GITIN_SHIFTS = 8
+
+export const MIN_GITIN_RANDOM_DAYS = 1
+
+export const MAX_GITIN_RANDOM_DAYS = 365
+
+export const GITIN_RANDOM_HANDOVER_HOUR = 7
 
 export const MAX_CLONE_BASE_FOLDERS = 10
 

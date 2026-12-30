@@ -16,6 +16,7 @@ import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/u
 import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
 import AssistantEdge from './components/AssistantEdge'
+import { useGitinShiftSync } from './components/Gitin'
 import TopBar, { WorkbenchIconRail } from './components/TopBar'
 import { FramelessTitleBar } from './components/WindowControls'
 import PageFindHost from './components/PageFindHost'
@@ -200,6 +201,7 @@ function AppContent(): JSX.Element {
   const welcomePending = useAppSettingsStore((s) => s.settings?.welcomePending ?? false)
   useResolvedTheme(colorScheme)
   useDocumentLanguage()
+  useGitinShiftSync()
   const t = useT().common
   const compactShell = useMediaQuery(COMPACT_SHELL_QUERY)
   const narrowShell = useMediaQuery(NARROW_LAYOUT_QUERY)

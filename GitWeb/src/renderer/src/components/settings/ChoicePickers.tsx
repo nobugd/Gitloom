@@ -5,7 +5,14 @@ import { bloubShape } from '../BloubFace'
 import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { switchThemeWithTransition } from '../../lib/theme'
 import { useT } from '../../lib/i18n'
-import { DEFAULT_APP_SETTINGS, GITIN_LOOKS, GITIN_MATERIALS, type ColorSchemePreference, type GitinLook } from '../../../../shared/settings'
+import {
+  DEFAULT_APP_SETTINGS,
+  GITIN_LOOKS,
+  GITIN_MATERIALS,
+  type ColorSchemePreference,
+  type GitinLook,
+  type GitinMaterialId
+} from '../../../../shared/settings'
 import { LOCALE_NATIVE_NAMES, SUPPORTED_LOCALES, type LanguagePreference } from '../../../../shared/i18n/locales'
 
 // The tile pickers shared by Settings and the welcome screen.
@@ -139,11 +146,52 @@ export function LanguagePicker({
   )
 }
 
-/** 欢迎页和设置页共用造型选择器。经典造型保留深浅对照，Bloub 用紧凑的轮廓列表。 */
-export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChange: (value: GitinLook) => void }): JSX.Element {
+export function GitinMaterialPicker({
+  value,
+  onChange
+}: {
+  value: GitinMaterialId
+  onChange: (value: GitinMaterialId) => void
+}): JSX.Element {
   const t = useT().settings.gitin
-  const material = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
+  return (
+    <div role="radiogroup" aria-label={t.material} className="bloub-material-row">
+      <span className="text-caption font-medium text-secondary-text">{t.material}</span>
+      <div className="bloub-material-track">
+        {GITIN_MATERIALS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={option === value}
+            className="bloub-material-option"
+            onClick={() => onChange(option)}
+          >
+            {t[option]}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 欢迎页和设置页共用造型选择器。经典造型保留深浅对照，Bloub 用紧凑的轮廓列表。 */
+export function GitinLookPicker({
+  value,
+  onChange,
+  material: materialOverride,
+  onMaterialChange
+}: {
+  value: GitinLook
+  onChange: (value: GitinLook) => void
+  material?: GitinMaterialId
+  onMaterialChange?: (value: GitinMaterialId) => void
+}): JSX.Element {
+  const t = useT().settings.gitin
+  const savedMaterial = useAppSettingsStore((s) => s.settings?.gitinMaterial ?? DEFAULT_APP_SETTINGS.gitinMaterial)
   const updateSettings = useAppSettingsStore((s) => s.updateSettings)
+  const material = materialOverride ?? savedMaterial
+  const handleMaterial = onMaterialChange ?? ((gitinMaterial: GitinMaterialId) => void updateSettings({ gitinMaterial }))
   return (
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label={t.lookAria} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -193,25 +241,7 @@ export function GitinLookPicker({ value, onChange }: { value: GitinLook; onChang
           ))}
         </div>
       </div>
-      {bloubShape(value) && (
-        <div role="radiogroup" aria-label={t.material} className="bloub-material-row">
-          <span className="text-caption font-medium text-secondary-text">{t.material}</span>
-          <div className="bloub-material-track">
-            {GITIN_MATERIALS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={option === material}
-                className="bloub-material-option"
-                onClick={() => void updateSettings({ gitinMaterial: option })}
-              >
-                {t[option]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {bloubShape(value) && <GitinMaterialPicker value={material} onChange={handleMaterial} />}
     </div>
   )
 }

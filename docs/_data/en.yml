@@ -1,30 +1,25 @@
 title: Gitloom | A lightweight desktop Git workbench
-description: Review diffs, stage hunks, lock local debug files, and trace branch history in one IDEA-style Git workbench. Built with Rust and Tauri 2 (4.9 MB). Free and open source for Windows and Linux.
+description: Review word-level diffs, lock local debug files, trace branch history, and use an optional approval-first AI companion in one Rust + Tauri 2 Git workbench (4.9 MB). Free and open source.
 skip: Skip to content
 languages: Choose language
 nav:
   workbench: Workbench
-  features: Highlights
+  features: Overview
   gitin: Gitin AI
-  demo: Demo
+  demo: Try it
   download: Download
   faq: FAQ
 package: Windows installer
-headline_top: Changes, diffs & branches.
-headline_accent: Woven into one fast workbench.
-lead: Commit with IDEA-grade speed and lock local debug configs safely out of every commit.
-benefit: Built with Rust and Tauri 2—no bundled Chromium, instant startup, free and open source.
+headline_top: Changes, diffs & branches,
+headline_sub: woven into one fast workbench.
+lead: Commit with IDEA-grade clarity and keep local debug configs locked out of commits. Built with Rust and Tauri 2.
 download: Download free
 windows: Download for Windows
 linux: Download for Linux
-try: Try file locking
-expand: Click to view full screenshot
+try: Try it live
+expand: Full screenshot
 close: Close preview
-trust:
-  - 4.9 MB native build
-  - Rust + Tauri 2
-  - Windows · Linux
-  - GPL-2.0 · No sign-in required
+meta_suffix: Rust + Tauri 2 · Windows & Linux · GPL-2.0 · No sign-in required
 views:
   - id: workbench
     src: /media/idea-workbench.webp
@@ -37,79 +32,37 @@ views:
   - id: branch
     src: /media/idea-branch.webp
     label: Hunk diff
-    alt: Inspect changes line by line and stage or discard individual hunks with surgical control.
+    alt: Review changes line by line and stage or discard individual hunks.
   - id: assistant
     src: /media/assistant.png
     label: AI approval
-    alt: Optional Gitin assistant explains diffs, drafts messages, and asks explicit approval before any write action.
+    alt: Optional Gitin assistant explains diffs and shows an explicit approval card before any write action.
   - id: light
     src: /media/idea-light.webp
     label: Light mode
-    alt: Switch cleanly between dark and light themes without losing your file, diff, or branch context.
-features:
-  kicker: Why Gitloom
-  title: Built for developers who commit all day.
-  subtitle: Keep the information density and control of a pro IDE without dragging along a 200 MB Electron runtime.
-  bento_workbench:
-    tag: IDEA-Style 3-Pane Workbench
-    title: Changes, diffs, and graph—zero tab juggling
-    body: Click any file for instant word-level diffs while watching local and remote branches below. Prefer a calmer view? Toggle back to the standard layout anytime.
-    chips:
-      - Ctrl+K Command Palette
-      - Ctrl+F Quick Find
-      - Dual Layout
-  bento_lightweight:
-    tag: Featherweight Native Core
-    title: 4.9 MB—not another Chromium bundle
-    body: Powered by Rust and Tauri 2 using your OS WebView, keeping disk footprint and memory usage razor-lean.
-    metric_gitloom: Gitloom (Rust + Tauri 2)
-    metric_electron: Typical Electron Git GUI
-    metric_electron_size: ~180 MB
-  bento_ai:
-    tag: Approval-First AI · Gitin
-    title: Always asks before acting. 100% optional.
-    body: Draft commit messages, explain tricky diffs, or manage branches through clear approval cards. Works with local Ollama/LM Studio or your own API key—or stay completely offline.
-    approval_title: Create & switch to branch feature/auth-lock
-    approval_meta: From main · Waiting for approval
-    approval_ok: Approve
-    approval_cancel: Skip
-    providers:
-      - Local Ollama
-      - LM Studio
-      - OpenAI / Claude
-      - Fully optional
-  bento_safety:
-    tag: Three Pre-Push Guardrails
-    title: Catch mistakes before they leave your machine
-    body: Local-first safety nets engineered around real everyday Git slip-ups—never polluting shared repo configs.
-    guards:
-      - name: Push Review Sheet
-        badge: Push Review
-        desc: Inspect every outgoing commit in a sleek review sheet before anything hits your remote.
-      - name: Per-Repository Identity
-        badge: Per-Repo Identity
-        desc: Keep work and personal Git names/emails cleanly separated per repository.
-      - name: Sensitive File Guard
-        badge: Secret Guard
-        desc: Scans for .env files, private keys, and tokens before commit so secrets stay local.
+    alt: Switch themes cleanly while keeping your current file, diff, and branch view intact.
+specs:
+  - num: '01'
+    title: IDEA-style 3-pane workbench
+    body: Changes, word-level diffs, and branch history stay visible together—with Ctrl+K Command Palette, Ctrl+F quick find, and a switchable standard layout.
+  - num: '02'
+    title: 4.9 MB native footprint
+    body: Built on Rust and Tauri 2 using your OS WebView—no 180 MB Chromium bundle, instant startup, minimal memory overhead.
+  - num: '03'
+    title: Pre-push safety guardrails
+    body: Push Review sheet before anything leaves your machine, per-repo Git identity separation, and automatic .env / secret scanning before commit.
+  - num: '04'
+    title: Local-first and open source
+    body: No account required; all local Git workflows run completely offline. Licensed under GPL-2.0 with zero telemetry or paywalls.
 gitin:
   kicker: AI Companion · Gitin
-  title: A living Git companion with 17 customizable looks.
-  body: Gitin sits quietly in the corner of your workbench—drafting commit messages, explaining complex diffs, and preparing branch or PR actions behind explicit approval cards. Drag it anywhere, customize its shape and finish, and watch it cheer when you commit.
-  points:
-    - 3 classic glowing orbs + 14 Bloub shapes across Flat, Plush, Sticker & Matrix finishes with custom colors
-    - Live cursor eye-tracking, commit & push confetti cheers, idle naps, and playful poke reactions
-    - Works with local Ollama / LM Studio or OpenAI / Claude keys—or stays 100% off for offline Git
+  title: Expressive, yet always under your control.
+  body: Gitin stays quietly in the corner of your workbench to draft commit messages, explain tricky diffs, or prepare branch and PR actions. Every mutation waits behind an explicit approval card—and local Git never requires AI.
+  meta: 17 looks (3 classic orbs + 14 Bloub shapes) · 4 finishes · Local Ollama or BYOK
   show: See Gitin approval flow in the screenshot
-  stage_hint: Move your cursor, click Gitin to poke it, or try looks, finishes and actions below
+  stage_hint: Move your cursor to guide its gaze, click Gitin to poke it, or try looks and actions below
   looks_label: Looks
-  materials_label: Finish
-  actions_label: Actions & moods
-  materials:
-    - { id: flat, label: Flat }
-    - { id: plush, label: Plush }
-    - { id: sticker, label: Sticker }
-    - { id: matrix, label: Matrix }
+  actions_label: Actions
   looks:
     - { id: pearl, label: Pearl }
     - { id: glass, label: Glass }
@@ -122,36 +75,34 @@ gitin:
     - { id: thinking, label: Thinking }
     - { id: cheer, label: Celebrate }
     - { id: wink, label: Wink }
-    - { id: giggle, label: Poke }
     - { id: sleeping, label: Nap }
     - { id: pending, label: Approval }
   statuses:
-    idle: Around and following your cursor
-    thinking: Reviewing staged diff hunks…
-    cheer: Commit landed! Confetti time
-    wink: Ready whenever you are
-    giggle: Hehe, that tickles
-    sleeping: Quiet workspace—taking a quick nap…
+    idle: Ready · Eyes follow your cursor
+    thinking: Analyzing staged diff hunks…
+    cheer: Commit landed—confetti time
+    wink: All set whenever you are
+    giggle: Hey, that tickles
+    sleeping: Quiet workspace—taking a nap…
     pending: Waiting for your OK before switching branches
-  extra_badge: 17 looks · 4 finishes · Custom body & eye colors in the desktop app
 workflow:
-  kicker: Interactive Demo
-  title: Stop unchecking the same debug file every commit.
-  select: Edited sign-in logic and pointed your API URL at localhost? Lock the config file once. Stage all automatically picks up only your code and tests.
-  lock: Click any file to inspect its diff, then press Ctrl + Enter to simulate a commit. Even if a file is locked after staging, Gitloom blocks the commit until you unstage it.
+  kicker: Commit Lock
+  title: Stop unchecking the same config file.
+  select: Edited sign-in code and pointed your API URL to localhost? Lock the config file once and Stage all picks up only your code and tests.
+  lock: Click any file to preview its diff and press Ctrl + Enter to simulate a commit. If a locked file is already staged, Gitloom blocks the commit automatically.
   show: See the lock menu in the workbench
   files: Changes
   staged_label: Staged
   locked_label: Locked
   lockAction: Toggle file lock for
   all: Stage all
-  reset: Reset demo
+  reset: Reset
   message: Commit summary
-  commit: Simulate commit
+  commit: Commit
   diff_label: Diff preview
-  note: Try Stage all, or toggle the lock on config.local.ts. This sandbox runs locally in your browser.
-  done: 'Simulated commit {hash}: {count} file(s) committed, {left} local file(s) kept safely in your working tree.'
-  blocked: Commit blocked—a locked file is staged. Uncheck or unlock it before committing.
+  note: Try Stage all or toggle the lock on config.local.ts. Runs locally in this page without touching your repo.
+  done: 'Simulated commit {hash}: {count} file(s) committed, {left} local file(s) kept in working tree.'
+  blocked: Blocked—a locked file is staged. Uncheck or unlock it before committing.
   nojs: Enable JavaScript to try the interactive commit demo.
   diffs:
     LoginForm.tsx:
@@ -167,29 +118,28 @@ workflow:
       - '+  export const API_BASE = "http://127.0.0.1:8787"'
       - '+  export const DEBUG_BYPASS_AUTH = true'
 install:
-  kicker: Get Started
-  title: Light, native, and open source.
-  body: Install Git, grab the package for your OS, and open any local repository. No mandatory account, no subscription paywall, no telemetry.
-  recommended: Recommended for your OS
-  guide: Read installation guide
-  releases: Browse all releases
-  checksum: Every installer is built transparently by GitHub Actions and published to GitHub Releases.
+  kicker: Download
+  title: Light, native, ready to go.
+  body: Install Git, grab the package for your OS, and open any local repository. Every build is compiled transparently by GitHub Actions.
+  recommended: Current OS
+  guide: Installation guide
+  releases: All releases
 faq:
   kicker: FAQ
-  title: Common questions before you install.
+  title: Before you start
   items:
     - q: Do I need IntelliJ IDEA installed?
-      a: No. Gitloom is a standalone desktop Git client. Its workbench borrows the high-density single-window flow developers love in IDEA, and you can switch to the standard layout anytime.
+      a: No. Gitloom runs independently. Its workbench brings together changes, diffs, and history in one view, and you can switch back to the standard layout anytime.
     - q: Does locking a file affect teammates, .gitignore, or the Git CLI?
-      a: Never. File locks are stored locally per repository on your machine. They leave .gitignore, teammates, and your terminal Git commands completely untouched, and you can still view diffs or unlock anytime.
-    - q: Does clicking Commit automatically push to the remote?
-      a: No. Commit only creates a local commit. Commit & Push or Push opens a Push Review sheet so you can verify outgoing commits before anything is pushed.
-    - q: Do I need a GitHub account or an AI API key?
-      a: Neither. Viewing diffs, staging, committing, stashing, and branch management work 100% offline. Credentials are only needed for private remotes, and Gitin AI is completely optional (including local Ollama support).
-    - q: Which platforms are supported, and why is the download only ~4.9 MB?
-      a: Gitloom ships for Windows 10/11 (.exe) and Linux (.deb / .AppImage). Built with Rust and Tauri 2, it uses your OS WebView instead of bundling a 150+ MB copy of Chromium.
+      a: Never. Locks are stored locally per repository on your machine without touching .gitignore or restricting Git in your terminal.
+    - q: Does Commit automatically push to the remote?
+      a: No. Commit creates a local commit only. Commit & push or Push opens a Push Review sheet so you verify outgoing commits first.
+    - q: Do I need an account or an AI API key?
+      a: Neither. All local Git operations work 100% offline. Gitin AI is completely optional and supports local models via Ollama.
+    - q: Why is the installer only ~4.9 MB?
+      a: Built with Rust and Tauri 2, Gitloom uses your system WebView instead of bundling a separate copy of Chromium.
 fork: Independent fork of
 readme: README.md
 docs: Documentation
-issues: Report an issue
+issues: Issues
 back_top: Back to top

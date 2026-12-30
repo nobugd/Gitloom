@@ -194,18 +194,30 @@ if (gitinMascot && gitinStage) {
   const statusesMap = statusesRaw ? JSON.parse(statusesRaw) : {}
   let oneshotTimer = 0
 
+  let popTimer = 0
+  function popMascot() {
+    window.clearTimeout(popTimer)
+    gitinMascot.classList.remove('is-pop')
+    void gitinMascot.offsetWidth
+    gitinMascot.classList.add('is-pop')
+    popTimer = window.setTimeout(() => gitinMascot.classList.remove('is-pop'), 360)
+  }
+
   function setLook(lookId) {
     gitinMascot.dataset.look = lookId
     for (const btn of lookButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.pickLook === lookId))
     }
+    popMascot()
   }
 
   function setMaterial(materialId) {
     gitinMascot.dataset.material = materialId
+    gitinStage.dataset.material = materialId
     for (const btn of materialButtons) {
       btn.setAttribute('aria-pressed', String(btn.dataset.pickMaterial === materialId))
     }
+    popMascot()
   }
 
   function setAction(actionId) {

@@ -42,7 +42,7 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # the UI only (out/renderer), no packaging
 ```
 
-Gitloom builds disable updater artifacts and automatic update checks. The upstream signing key, release endpoint and legacy Electron uninstaller hook are disconnected. Do not enable publishing until the fork has its own signing and release configuration.
+Release builds sign updater artifacts and publish a `latest.json`; the public key lives in `src-tauri/tauri.conf.json` and the private key in the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets. Local packaging builds need that key (or use `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'` to build without the updater). The legacy Electron uninstaller hook from upstream stays disconnected.
 
 ## Release
 
@@ -56,7 +56,7 @@ npm run release:minor   # or :major / :patch; "-- --dry-run" only shows the vers
 
 The script (`scripts/tag-release.mjs`) works out the next version from the latest tag — `package.json`'s version lags behind on purpose — and pushes only the tag; the `.github/workflows/gitweb-release.yml` workflow packages and publishes the Release. It needs a clean working tree and `HEAD` equal to `origin/main`.
 
-**Local, Windows only** (when CI can't package): `npm run release:local` — or `publicar-release.bat` at the repository root — packages on this machine and publishes the Release with the Windows installer.
+**Local, Windows only** (when CI can't package): `npm run release:local` — or `publicar-release.bat` at the repository root — packages and signs on this machine and publishes the Release with the Windows installer and `latest.json`. Needs `TAURI_SIGNING_PRIVATE_KEY` (key or path) and, when the key has a password, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Structure
 

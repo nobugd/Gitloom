@@ -74,6 +74,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        // Updates are signed and verified in Rust (app.rs); the webview has no
+        // updater permissions and never drives the install itself.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // The window reaches the backend through this one command, routed by
         // channel (ipc.rs): no generic file, process or HTTP access.
         .invoke_handler(tauri::generate_handler![ipc::ipc])

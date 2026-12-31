@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/Language-English-2563eb?style=for-the-badge" alt="English"></a>
-  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/语言-简体中文-e11d48?style=for-the-badge" alt="简体中文"></a>
+  <a href="README.md"><img src="docs/readme/badges/lang-en.svg" height="28" alt="English"></a>
+  <a href="README.zh-CN.md"><img src="docs/readme/badges/lang-zh.svg" height="28" alt="简体中文"></a>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="License: GPL-2.0"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0ea5e9?style=flat-square" alt="Platforms: Windows, Linux">
-  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="Latest release"></a>
+  <a href="LICENSE"><img src="docs/readme/badges/license.svg" height="28" alt="License: GPL-2.0"></a>
+  <img src="docs/readme/badges/platform.svg" height="28" alt="Platforms: Windows, Linux">
+  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="docs/readme/badges/release-en.svg" height="28" alt="Latest release"></a>
 </p>
 
 <h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>
@@ -97,7 +97,7 @@ Gitloom brings the everyday Git workflow into one focused desktop window — and
 | **Languages** | Interface and messages in English, 简体中文, Português (Brasil), and Español. AI-generated commit messages can use additional languages, including 日本語. Fresh installs start in Simplified Chinese and can switch at any time in Settings. |
 | **Diagnostics** | Built-in checks for Git, Git identity, `safe.directory`, long paths, Git LFS, SSH, credential helper, and GitHub connectivity. |
 | **Secure secrets** | Tokens and API keys are encrypted with AES-256-GCM using a key stored in Windows Credential Manager or Linux Secret Service. |
-| **Updates** | Auto-update is currently disabled in Gitloom. New versions are installed manually from Releases. |
+| **Updates** | Signed auto-update from GitHub Releases: checks in the background, downloads the new version, and installs only after you confirm the restart in About. |
 
 ---
 
@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | ba
 
 Gitloom uses the **Git CLI installed on your system**, so Git must be available on `PATH`. The Windows script installs Git via `winget` when missing; the Debian/Ubuntu script installs it via `apt`. On other systems, install Git with your package manager first.
 
-> **Note:** Auto-update is currently disabled. Download new versions from [Releases](https://github.com/nobugd/Gitloom/releases/latest) and run the installer again.
+> **Note:** Auto-update is signed and only installs after your confirmation. Installed builds older than the first auto-update-enabled release need one manual install from [Releases](https://github.com/nobugd/Gitloom/releases/latest).
 
 ---
 

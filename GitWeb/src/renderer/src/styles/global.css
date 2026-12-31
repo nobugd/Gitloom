@@ -6796,8 +6796,11 @@
 }
 .wb-column-grip { width: var(--wb-gap); border: 0; }
 .wb-stage > [role='separator'], .wb-column-grip { position: relative; z-index: 2; }
-.wb-stage > [role='separator']::after, .wb-column-grip::after {
+.wb-stage > [role='separator']::after {
   content: ''; position: absolute; inset: -3px;
+}
+.wb-column-grip::after {
+  content: ''; position: absolute; inset: 0 -3px;
 }
 .wb-row-grip, .wb-detail-grip {
   position: relative;

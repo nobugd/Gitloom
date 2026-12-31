@@ -4,8 +4,9 @@
 
 Apenas a versão mais recente publicada em
 [Releases](https://github.com/nobugd/Gitloom/releases) recebe
-correções de segurança. A atualização automática está desativada; instale a
-versão nova a partir do Release (veja o [INSTALL.md](INSTALL.md)).
+correções de segurança. A atualização automática é assinada e só instala após
+confirmação; quem estiver em uma versão anterior à ativação precisa instalar a
+versão nova uma vez a partir do Release (veja o [INSTALL.md](INSTALL.md)).
 Mantenha-o atualizado.
 
 ## Como reportar uma vulnerabilidade

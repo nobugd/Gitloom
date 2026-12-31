@@ -36,6 +36,7 @@ import {
   reposNeedingFetch
 } from '../lib/recentRepoScan'
 import { useAppSettingsStore } from './appSettingsStore'
+import { useWorkbenchLayoutStore } from './workbenchLayoutStore'
 import { getT } from '../lib/i18n'
 import { directPushBlock } from '../lib/branchProtection'
 import { readConflictedFile } from '../lib/conflicts'
@@ -78,8 +79,21 @@ interface SelectedCommit {
   selectedPath: string | null
 }
 
+interface RepoChangesContext {
+  stagedOpen: boolean
+  unstagedOpen: boolean
+  lockedOpen: boolean
+  filter: string
+  filterOpen: boolean
+  currentOnly: boolean
+  commitPanelHeight: number
+  checked: string[]
+}
+
 interface RepoViewContext {
+  view?: ViewName
   commit?: { summary: string; description: string }
+  changes?: RepoChangesContext
   history?: {
     query: string
     useRegex: boolean
@@ -98,6 +112,59 @@ interface RepoViewContext {
     selectedHash: string | null
     file: { stashHash: string; path: string } | null
   }
+}
+
+interface RepoDataSnapshot {
+  status: RepoStatus | null
+  branches: BranchInfo[]
+  remoteBranches: string[]
+  log: GraphCommit[]
+  stashes: StashEntry[]
+  selectedFile: SelectedFile | null
+  diffText: string
+  diffLoading: boolean
+  conflictContent: string | null
+  selectedCommit: SelectedCommit | null
+  commitDiffText: string
+  lastFetchedAt: number | null
+  logPath: string | null
+  logBranch: string | null
+  logScope: 'branch' | 'all'
+}
+
+const MAX_REPO_DATA_SNAPSHOTS = 16
+const repoDataSnapshots = new Map<string, RepoDataSnapshot>()
+let snapshotRepoPath: string | null = null
+
+function clearRepoDataSnapshots(): void {
+  repoDataSnapshots.clear()
+  snapshotRepoPath = null
+}
+
+function saveRepoDataSnapshot(path: string, state: RepoState): void {
+  repoDataSnapshots.delete(path)
+  repoDataSnapshots.set(path, {
+    status: state.status,
+    branches: state.branches,
+    remoteBranches: state.remoteBranches,
+    log: state.log,
+    stashes: state.stashes,
+    selectedFile: state.selectedFile,
+    diffText: state.diffText,
+    diffLoading: false,
+    conflictContent: state.conflictContent,
+    selectedCommit: state.selectedCommit,
+    commitDiffText: state.commitDiffText,
+    lastFetchedAt: state.lastFetchedAt,
+    logPath: state.logPath,
+    logBranch: state.logBranch,
+    logScope: state.logScope
+  })
+  if (repoDataSnapshots.size > MAX_REPO_DATA_SNAPSHOTS) {
+    const oldest = repoDataSnapshots.keys().next().value
+    if (oldest !== undefined && oldest !== path) repoDataSnapshots.delete(oldest)
+  }
+  snapshotRepoPath = path
 }
 
 interface RepoState {
@@ -149,6 +216,7 @@ interface RepoState {
   leaveView: (leave: () => void) => void
   selectedFile: SelectedFile | null
   diffText: string
+  diffLoading: boolean
   conflictContent: string | null
   selectedCommit: SelectedCommit | null
   commitDiffText: string
@@ -438,11 +506,14 @@ function tabBadges(state: RepoState, path: string, status: RepoStatus) {
   return { ...state.repoTabBadges, [path]: { branch, ahead, behind, localChanges: entries.length } }
 }
 
-// 切换前保存草稿，空草稿覆盖旧内容，避免已提交的消息再次出现。
+// 切换前保存草稿与当前页面，空草稿覆盖旧内容，避免已提交的消息再次出现。
 function rememberRepo(state: RepoState) {
-  const { currentRepoPath: path, status, commitSummary: summary, commitDescription: description } = state
+  const { currentRepoPath: path, status, view, commitSummary: summary, commitDescription: description } = state
   if (!path) return {}
-  state.saveViewContext(path, { commit: summary || description ? { summary, description } : undefined })
+  state.saveViewContext(path, {
+    ...(view !== 'settings' && view !== 'about' ? { view } : {}),
+    commit: summary || description ? { summary, description } : undefined
+  })
   return status ? { repoTabBadges: tabBadges(state, path, status) } : {}
 }
 
@@ -506,6 +577,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   leaveViewGuard: null,
   selectedFile: null,
   diffText: '',
+  diffLoading: false,
   conflictContent: null,
   selectedCommit: null,
   commitDiffText: '',
@@ -688,27 +760,57 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // Another repo's status, branches and log would otherwise stay on screen
       // (and drive clicks, such as opening its first file) until this one loads.
       const switching = get().currentRepoPath !== path
-      const { currentRepoPath, view } = get()
       const previous = rememberRepo(get())
-      const { history: saved, commit } = get().repoViewContext[path] ?? {}
+      const { view: savedView, history: saved, commit } = get().repoViewContext[path] ?? {}
+      if (!switching) {
+        // Reopening the active repository in place refreshes it without
+        // evicting the cached pages of the other workspace tabs.
+        if (!get().currentRepoPath || snapshotRepoPath !== path) repoDataSnapshots.clear()
+        snapshotRepoPath = path
+      } else {
+        const leavingPath = get().currentRepoPath
+        if (snapshotRepoPath !== leavingPath) repoDataSnapshots.clear()
+        if (leavingPath) saveRepoDataSnapshot(leavingPath, get())
+      }
+      const cached = switching && snapshotRepoPath !== path ? repoDataSnapshots.get(path) : undefined
+      if (cached) {
+        // Keep recently used snapshots from being evicted first.
+        repoDataSnapshots.delete(path)
+        repoDataSnapshots.set(path, cached)
+      }
+      snapshotRepoPath = path
+      useWorkbenchLayoutStore.getState().switchRepo(path)
       set({
-        ...(switching
+        ...(switching && !cached
           ? { status: null, branches: [], remoteBranches: [], log: [], stashes: [], forcePushPrompt: null, pushPreview: null, commitDiffText: '' }
+          : {}),
+        ...(cached
+          ? {
+              status: cached.status,
+              branches: cached.branches,
+              remoteBranches: cached.remoteBranches,
+              log: cached.log,
+              stashes: cached.stashes,
+              forcePushPrompt: null,
+              pushPreview: null
+            }
           : {}),
         currentRepoPath: path,
         recentRepos: recentData.repos,
         repoGroups: recentData.groups,
         ...previous,
-        view: currentRepoPath && (view === 'history' || view === 'stash') ? view : 'changes',
+        view: savedView ?? 'changes',
         lockedFiles,
-        selectedFile: null,
-        diffText: '',
-        conflictContent: null,
-        selectedCommit: null,
-        lastFetchedAt: null,
-        logPath: saved?.logPath ?? null,
-        logBranch: saved?.logBranch ?? null,
-        logScope: saved?.logScope ?? 'branch',
+        selectedFile: cached?.selectedFile ?? null,
+        diffText: cached?.diffText ?? '',
+        diffLoading: false,
+        conflictContent: cached?.conflictContent ?? null,
+        selectedCommit: cached?.selectedCommit ?? null,
+        commitDiffText: cached?.commitDiffText ?? '',
+        lastFetchedAt: cached?.lastFetchedAt ?? null,
+        logPath: cached?.logPath ?? saved?.logPath ?? null,
+        logBranch: cached?.logBranch ?? saved?.logBranch ?? null,
+        logScope: cached?.logScope ?? saved?.logScope ?? 'branch',
         historyFocus: null,
         fileInsight: null,
         rebasePlannerOpen: false,
@@ -719,6 +821,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         branchStashHint: null
       })
       await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+      // Refresh the restored diff only after status has caught up, so the right
+      // pane does not render a diff computed from stale cached status.
+      if (cached?.selectedFile && get().currentRepoPath === path) await get().refreshSelectedFile()
     } catch (err) {
       if (generation !== repoOpenGeneration) return
       set({ error: describeError(err) })
@@ -818,6 +923,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // A background refresh that ran between the rename and now failed on the
       // old path; its "folder is gone" error says nothing about the repository.
       repoOpenGeneration++
+      useWorkbenchLayoutStore.getState().moveRepo(current, follow(current))
       set({ currentRepoPath: follow(current), error: errorBefore })
       await window.api.settings.setLastRepositoryPath(follow(current))
       await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
@@ -829,6 +935,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     repoOpenGeneration++
     const closedPath = get().currentRepoPath
     if (closedPath) autoStageSkipped.delete(closedPath)
+    clearRepoDataSnapshots()
+    useWorkbenchLayoutStore.getState().switchRepo(null)
     void window.api.settings.setLastRepositoryPath(null)
     set({
       ...rememberRepo(get()),
@@ -1024,7 +1132,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
     const entry = status?.entries.find((e) => e.path === path)
     const conflicted = entry ? isConflicted(entry) : false
-    set({ selectedFile: { path, staged, conflicted }, diffText: '', conflictContent: null })
+    set({ selectedFile: { path, staged, conflicted }, diffText: '', diffLoading: true, conflictContent: null })
 
     const stillCurrent = (): boolean => {
       const selected = get().selectedFile
@@ -1040,10 +1148,10 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       const view = await readFileView(repoPath, path, staged, entry)
       if (!stillCurrent()) return
-      set(view)
+      set({ ...view, diffLoading: false })
     } catch (err) {
       if (!stillCurrent()) return
-      set({ error: describeError(err) })
+      set({ error: describeError(err), diffLoading: false })
     }
   },
 
@@ -1056,7 +1164,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const path = selectedFile.path
     const entry = status.entries.find((e) => e.path === path)
     if (!entry) {
-      set({ selectedFile: null, diffText: '', conflictContent: null })
+      set({ selectedFile: null, diffText: '', diffLoading: false, conflictContent: null })
       return
     }
 
@@ -1087,18 +1195,21 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       if (!stillCurrent()) return
       const current = get()
       if ('conflictContent' in view) {
-        if (current.conflictContent !== view.conflictContent) set({ conflictContent: view.conflictContent })
+        if (current.conflictContent !== view.conflictContent) set({ conflictContent: view.conflictContent, diffLoading: false })
+        else if (current.diffLoading) set({ diffLoading: false })
       } else if (current.diffText !== view.diffText || current.conflictContent !== null) {
-        set({ diffText: view.diffText, conflictContent: null })
+        set({ diffText: view.diffText, conflictContent: null, diffLoading: false })
+      } else if (current.diffLoading) {
+        set({ diffLoading: false })
       }
     } catch (err) {
       if (!stillCurrent()) return
-      set({ error: describeError(err) })
+      set({ error: describeError(err), diffLoading: false })
     }
   },
 
   clearSelectedFile: () => {
-    set({ selectedFile: null, diffText: '', conflictContent: null })
+    set({ selectedFile: null, diffText: '', diffLoading: false, conflictContent: null })
   },
 
   stagePaths: async (paths: string[]) => {

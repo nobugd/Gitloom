@@ -42,7 +42,7 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # solo la interfaz (out/renderer), sin empaquetar
 ```
 
-El empaquetado real corre en CI (`.github/workflows/gitweb-build.yml`, matriz Windows/Linux; Windows es la plataforma principal). Los builds de Gitloom desactivan los artefactos del actualizador y la comprobación de actualizaciones automáticas; la clave de firma, el endpoint de release y el hook del desinstalador heredado de Electron del upstream quedan desconectados. No habilites la publicación hasta que el fork tenga su propia configuración de firma y release.
+El empaquetado real corre en CI (`.github/workflows/gitweb-build.yml`, matriz Windows/Linux; Windows es la plataforma principal). Los builds de release firman los artefactos del actualizador y publican un `latest.json`; la clave pública vive en `src-tauri/tauri.conf.json` y la privada en los secrets `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Los builds locales de empaquetado necesitan esa clave (o usa `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'` para compilar sin actualizador). El hook del desinstalador heredado de Electron del upstream sigue desconectado.
 
 ## Release
 
@@ -56,7 +56,7 @@ npm run release:minor   # o :major / :patch; "-- --dry-run" solo muestra la vers
 
 El script (`scripts/tag-release.mjs`) calcula la próxima versión a partir de la última tag — la versión del `package.json` se queda atrás a propósito — y envía solo la tag; el workflow `.github/workflows/gitweb-release.yml` empaqueta y publica la Release. Exige working tree limpio y `HEAD` igual a `origin/main`.
 
-**Local, solo Windows** (cuando el CI no puede empaquetar): `npm run release:local` — o el `publicar-release.bat` en la raíz del repositorio — empaqueta en esta máquina y publica la Release con el instalador de Windows.
+**Local, solo Windows** (cuando el CI no puede empaquetar): `npm run release:local` — o el `publicar-release.bat` en la raíz del repositorio — empaqueta y firma en esta máquina y publica la Release con el instalador de Windows y `latest.json`. Necesita `TAURI_SIGNING_PRIVATE_KEY` (clave o ruta) y, si la clave tiene contraseña, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Estructura
 

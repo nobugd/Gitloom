@@ -42,7 +42,7 @@ npm run build:linux  # Linux (.AppImage/.deb)
 npm run build:web    # só a interface (out/renderer), sem empacotar
 ```
 
-Empacotamento real roda via CI (`.github/workflows/gitweb-build.yml`, matrix Windows/Linux; Windows é a plataforma principal). Os builds do Gitloom desativam os artefatos do atualizador e a verificação de atualização automática; a chave de assinatura, o endpoint de release e o hook do desinstalador legado do Electron do upstream ficam desconectados. Não habilite a publicação enquanto o fork não tiver sua própria configuração de assinatura e release.
+Empacotamento real roda via CI (`.github/workflows/gitweb-build.yml`, matrix Windows/Linux; Windows é a plataforma principal). Os builds de release assinam os artefatos do atualizador e publicam um `latest.json`; a chave pública fica em `src-tauri/tauri.conf.json` e a privada nos secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Builds locais de empacotamento precisam da chave (ou use `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'` para gerar sem atualizador). O hook do desinstalador legado do Electron do upstream continua desligado.
 
 ## Release
 
@@ -56,7 +56,7 @@ npm run release:minor   # ou :major / :patch; "-- --dry-run" só mostra a versã
 
 O script (`scripts/tag-release.mjs`) calcula a próxima versão a partir da última tag — a versão do `package.json` fica para trás de propósito — e envia só a tag; o workflow `.github/workflows/gitweb-release.yml` empacota e publica a Release. Exige working tree limpo e `HEAD` igual a `origin/main`.
 
-**Local, só Windows** (quando o CI não puder empacotar): `npm run release:local` — ou o `publicar-release.bat` na raiz do repositório — empacota nesta máquina e publica a Release com o instalador do Windows.
+**Local, só Windows** (quando o CI não puder empacotar): `npm run release:local` — ou o `publicar-release.bat` na raiz do repositório — empacota nesta máquina, assina e publica a Release com o instalador do Windows e o `latest.json`. Exige `TAURI_SIGNING_PRIVATE_KEY` (chave ou caminho) e, se houver senha, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Estrutura
 

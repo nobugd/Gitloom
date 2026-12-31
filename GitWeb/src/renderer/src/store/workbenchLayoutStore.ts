@@ -110,11 +110,31 @@ function persistPanes(panes: WorkbenchPaneSizes): void {
   }
 }
 
+interface WorkbenchRepoTools {
+  activeTool: WorkbenchLeftTool
+  activeDiffSource: WorkbenchDiffSource
+  selectedProjectFile: string | null
+  selectedStashDiff: WorkbenchStashDiff | null
+}
+
+const MAX_REPO_SESSIONS = 24
+
+const DEFAULT_REPO_TOOLS: WorkbenchRepoTools = {
+  activeTool: 'changes',
+  activeDiffSource: 'working',
+  selectedProjectFile: null,
+  selectedStashDiff: null
+}
+
+// Per-repository tool/diff-tab state, so several workspace tabs keep their own panel.
+const repoSessions = new Map<string, WorkbenchRepoTools>()
+
 interface WorkbenchLayoutState {
   headerStyle: WorkbenchHeaderStyle
   setHeaderStyle: (style: WorkbenchHeaderStyle) => void
   mode: ShellLayoutMode
   panes: WorkbenchPaneSizes
+  repoPath: string | null
   activeTool: WorkbenchLeftTool
   activeDiffSource: WorkbenchDiffSource
   selectedProjectFile: string | null
@@ -128,12 +148,16 @@ interface WorkbenchLayoutState {
   setActiveDiffSource: (source: WorkbenchDiffSource) => void
   setSelectedProjectFile: (path: string | null) => void
   setSelectedStashDiff: (stashDiff: WorkbenchStashDiff | null) => void
+  /** Saves the current repository's tool/diff tab and restores the next one's. */
+  switchRepo: (path: string | null) => void
+  moveRepo: (from: string, to: string) => void
 }
 
 export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) => ({
   mode: loadChoice(LAYOUT_MODE_KEY, 'workbench', 'standard'),
   headerStyle: loadChoice(HEADER_STYLE_KEY, 'stacked', 'unified'),
   panes: loadPaneSizes(),
+  repoPath: null,
   activeTool: 'changes',
   activeDiffSource: 'working',
   selectedProjectFile: null,
@@ -194,5 +218,41 @@ export const useWorkbenchLayoutStore = create<WorkbenchLayoutState>((set, get) =
     set((state) => ({
       selectedStashDiff,
       activeDiffSource: selectedStashDiff ? 'stash' : state.activeDiffSource === 'stash' ? 'working' : state.activeDiffSource
-    }))
+    })),
+
+  switchRepo: (path) => {
+    const state = get()
+    if (state.repoPath === path) return
+    if (state.repoPath) {
+      repoSessions.delete(state.repoPath)
+      repoSessions.set(state.repoPath, {
+        activeTool: state.activeTool,
+        activeDiffSource: state.activeDiffSource,
+        selectedProjectFile: state.selectedProjectFile,
+        selectedStashDiff: state.selectedStashDiff
+      })
+      if (repoSessions.size > MAX_REPO_SESSIONS) {
+        const oldest = repoSessions.keys().next().value
+        if (oldest !== undefined) repoSessions.delete(oldest)
+      }
+    }
+    const next = path ? repoSessions.get(path) : undefined
+    set({
+      repoPath: path,
+      activeTool: next?.activeTool ?? DEFAULT_REPO_TOOLS.activeTool,
+      activeDiffSource: next?.activeDiffSource ?? DEFAULT_REPO_TOOLS.activeDiffSource,
+      selectedProjectFile: next?.selectedProjectFile ?? DEFAULT_REPO_TOOLS.selectedProjectFile,
+      selectedStashDiff: next?.selectedStashDiff ?? DEFAULT_REPO_TOOLS.selectedStashDiff
+    })
+  },
+
+  moveRepo: (from, to) => {
+    if (from === to) return
+    const session = repoSessions.get(from)
+    if (session) {
+      repoSessions.delete(from)
+      repoSessions.set(to, session)
+    }
+    if (get().repoPath === from) set({ repoPath: to })
+  }
 }))

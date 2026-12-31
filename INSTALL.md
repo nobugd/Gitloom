@@ -12,7 +12,7 @@ Windows is the primary platform; Linux builds are published alongside it. macOS 
 | Debian / Ubuntu / Mint (x64) | `Gitloom_<version>_amd64.deb` | `apt` package |
 | Other Linux (x64) | `Gitloom_<version>_amd64.AppImage` | Single executable file |
 
-Auto-update is disabled: to update, install the new version from Releases the same way (see *Good to know*).
+Gitloom checks GitHub Releases for a signed update shortly after launch and every 10 minutes, downloads it in the background, and installs only after you confirm the restart in **About**. Builds older than the first auto-update-enabled release must be updated manually once.
 It needs **Git** installed (it uses the Git on your system).
 
 **Quick install** — one command, same steps as below:
@@ -130,5 +130,5 @@ Your settings and logins live in a `Gitloom` folder in the system's app-data dir
 
 - **Not code-signed yet.** Windows may show SmartScreen on a manual install (*More info → Run anyway*).
 - **x64 only** for Windows and Linux at the moment. Windows is the primary platform; Linux builds are published alongside it. macOS is not packaged.
-- **Auto-update is disabled.** To update on any system, install the newer release with the install scripts or the release installer in Option A.
+- **Auto-update is enabled.** The app checks for a signed update from GitHub Releases, downloads it in the background and asks before restarting to install. You can also check manually in **About**. If you are on a version older than the first auto-update-enabled release, install that release once manually.
 - Prefer to build it yourself? See [`GitWeb/README.en.md`](GitWeb/README.en.md).

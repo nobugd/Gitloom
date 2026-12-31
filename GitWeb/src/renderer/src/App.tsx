@@ -279,7 +279,11 @@ function AppContent(): JSX.Element {
   }, [currentRepoPath, githubUrl, detectRemote])
 
   useEffect(() => {
-    if (currentRepoPath && destination(project, view) !== 'native') useRepoStore.getState().setView('changes')
+    // Wait until hosting info belongs to this repository; the empty placeholder
+    // while it loads must not overwrite the page restored for the repository.
+    if (currentRepoPath && project.path === currentRepoPath && destination(project, view) !== 'native') {
+      useRepoStore.getState().setView('changes')
+    }
   }, [currentRepoPath, project, view])
 
   // Pull Requests follow the checked-out branch: switching branches (here or

@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/Language-English-2563eb?style=for-the-badge" alt="English"></a>
-  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/语言-简体中文-e11d48?style=for-the-badge" alt="简体中文"></a>
+  <a href="README.md"><img src="docs/readme/badges/lang-en.svg" height="28" alt="English"></a>
+  <a href="README.zh-CN.md"><img src="docs/readme/badges/lang-zh.svg" height="28" alt="简体中文"></a>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0-22c55e?style=flat-square" alt="许可证：GPL-2.0"></a>
-  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release&style=flat-square" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台：Windows、Linux">
+  <a href="LICENSE"><img src="docs/readme/badges/license.svg" height="28" alt="许可证：GPL-2.0"></a>
+  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="docs/readme/badges/release-zh.svg" height="28" alt="最新版本"></a>
+  <img src="docs/readme/badges/platform.svg" height="28" alt="支持平台：Windows、Linux">
 </p>
 
 <h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>
@@ -97,7 +97,7 @@ Gitloom 把日常 Git 工作流收进一个专注的桌面窗口，并内置一�
 | **语言** | 界面与提示消息支持 English、简体中文、Português（Brasil）与 Español；AI 生成的提交信息还支持包括 日本語 在内的其他语言。全新安装默认使用简体中文，可随时在设置中切换。 |
 | **诊断** | 内置 Git、Git 身份、`safe.directory`、长路径、Git LFS、SSH、凭据助手与 GitHub 连通性检查。 |
 | **安全凭据** | 令牌与 API Key 使用 AES-256-GCM 加密，密钥保存在 Windows 凭据管理器或 Linux Secret Service 中。 |
-| **更新方式** | Gitloom 当前未启用自动更新，新版本需从 Releases 手动下载安装。 |
+| **更新方式** | 从 GitHub Releases 获取签名自动更新：后台检查并下载新版本，只有你在“关于”中确认后才安装并重启。 |
 
 ---
 
@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/nobugd/Gitloom/main/install.sh | ba
 
 Gitloom 使用**系统已安装的 Git CLI**，因此 `PATH` 中必须能找到 Git。Windows 脚本会在缺少 Git 时通过 `winget` 安装；Debian/Ubuntu 脚本会通过 `apt` 安装。其他系统请先用包管理器安装 Git。
 
-> **注意：** 自动更新当前已禁用。请从 [Releases](https://github.com/nobugd/Gitloom/releases/latest) 下载新版本并重新运行安装包。
+> **注意：** 自动更新经过签名校验，并且只有你确认后才安装。早于首个支持自动更新版本的用户需要先到 [Releases](https://github.com/nobugd/Gitloom/releases/latest) 手动安装一次。
 
 ---
 

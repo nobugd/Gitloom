@@ -66,6 +66,7 @@ import { useLocale, useT } from '../lib/i18n'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
+import PreviewLoading from '../components/preview/PreviewLoading'
 
 type FlatEntry =
   | { kind: 'conflict'; entry: StatusEntry }
@@ -503,6 +504,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
   const diffText = useRepoStore((s) => s.diffText)
+  const diffLoading = useRepoStore((s) => s.diffLoading)
   const conflictContent = useRepoStore((s) => s.conflictContent)
   const isBusy = useRepoStore((s) => s.isBusy)
   const branches = useRepoStore((s) => s.branches)
@@ -546,7 +548,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const aiApiKey = useAiStore((s) => s.apiKey)
   const aiLanguage = useLocale()
   const aiNotConfigured = aiNotConfiguredMessage(aiLanguage)
-  const t = useT().changes
+  const { changes: t, topBar } = useT()
   const ui = useAiUi()
   const aiBusy = useAiStore((s) => s.isBusy)
   const explainDiff = useAiStore((s) => s.explainDiff)
@@ -576,13 +578,17 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const setCommitDraft = useRepoStore((s) => s.setCommitDraft)
   const setSummary = (value: string): void => setCommitDraft({ summary: value })
   const setDescription = (value: string): void => setCommitDraft({ description: value })
-  const [filter, setFilter] = useState('')
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [currentOnly, setCurrentOnly] = useState(false)
+  const [savedChanges] = useState(() => {
+    const { currentRepoPath: path, repoViewContext } = useRepoStore.getState()
+    return path ? repoViewContext[path]?.changes : undefined
+  })
+  const [filter, setFilter] = useState(savedChanges?.filter ?? '')
+  const [filterOpen, setFilterOpen] = useState(savedChanges?.filterOpen ?? false)
+  const [currentOnly, setCurrentOnly] = useState(savedChanges?.currentOnly ?? false)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
-  const [stagedOpen, setStagedOpen] = useState(true)
-  const [unstagedOpen, setUnstagedOpen] = useState(true)
-  const [lockedOpen, setLockedOpen] = useState(true)
+  const [stagedOpen, setStagedOpen] = useState(savedChanges?.stagedOpen ?? true)
+  const [unstagedOpen, setUnstagedOpen] = useState(savedChanges?.unstagedOpen ?? true)
+  const [lockedOpen, setLockedOpen] = useState(savedChanges?.lockedOpen ?? true)
   const [generating, setGenerating] = useState(false)
   const projectPreferences = useProjectCommitPreferences(currentRepoPath)
   const { commitTemplate, commitLanguage, commitMaxLength } = useAppSettingsStore(
@@ -648,6 +654,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
     updateSidebarWidth(expandedWidth)
   }, [effectiveSidebarWidth, inWorkbench, updateSidebarWidth])
   const [commitPanelHeight, setCommitPanelHeight] = useState(() => {
+    if (savedChanges?.commitPanelHeight !== undefined) return savedChanges.commitPanelHeight
     if (!workbench) return DEFAULT_COMMIT_PANEL_HEIGHT
     try {
       const saved = Number(localStorage.getItem(WB_HEIGHT_KEY))
@@ -897,11 +904,63 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   useEffect(() => {
     if (currentOnly && (!selectedFile || (filteredUnstaged.length === 0 && filteredLocked.length === 0))) setCurrentOnly(false)
   }, [currentOnly, selectedFile, filteredUnstaged.length, filteredLocked.length])
-  const [checkedState, setCheckedState] = useState<{ repo: string | null; keys: ReadonlySet<string> }>({
-    repo: null,
-    keys: EMPTY_CHECKED_KEYS
-  })
+  const [checkedState, setCheckedState] = useState<{ repo: string | null; keys: ReadonlySet<string> }>(() => ({
+    repo: currentRepoPath,
+    keys: new Set(savedChanges?.checked ?? [])
+  }))
   const activeCheckedKeys = checkedState.repo === currentRepoPath ? checkedState.keys : EMPTY_CHECKED_KEYS
+  // Each repository keeps its own commit-area state, swapped in place on a
+  // workspace tab switch (no remount, so the page is not refreshed).
+  const stateRepoRef = useRef(currentRepoPath)
+  const localChangesRef = useRef({
+    stagedOpen,
+    unstagedOpen,
+    lockedOpen,
+    filter,
+    filterOpen,
+    currentOnly,
+    commitPanelHeight,
+    checked: EMPTY_CHECKED_KEYS as ReadonlySet<string>
+  })
+  localChangesRef.current = {
+    stagedOpen,
+    unstagedOpen,
+    lockedOpen,
+    filter,
+    filterOpen,
+    currentOnly,
+    commitPanelHeight,
+    checked: checkedState.repo === stateRepoRef.current ? checkedState.keys : EMPTY_CHECKED_KEYS
+  }
+  useLayoutEffect(() => {
+    const previousPath = stateRepoRef.current
+    if (previousPath === currentRepoPath) return
+    if (previousPath) {
+      const previous = localChangesRef.current
+      useRepoStore.getState().saveViewContext(previousPath, {
+        changes: { ...previous, checked: [...previous.checked] }
+      })
+    }
+    const saved = currentRepoPath ? useRepoStore.getState().repoViewContext[currentRepoPath]?.changes : undefined
+    setFilter(saved?.filter ?? '')
+    setFilterOpen(saved?.filterOpen ?? false)
+    setCurrentOnly(saved?.currentOnly ?? false)
+    setStagedOpen(saved?.stagedOpen ?? true)
+    setUnstagedOpen(saved?.unstagedOpen ?? true)
+    setLockedOpen(saved?.lockedOpen ?? true)
+    setCommitPanelHeight(saved?.commitPanelHeight ?? (inWorkbench ? WB_DEFAULT_COMMIT_HEIGHT : DEFAULT_COMMIT_PANEL_HEIGHT))
+    setCheckedState({ repo: currentRepoPath, keys: new Set(saved?.checked ?? []) })
+    stateRepoRef.current = currentRepoPath
+  }, [currentRepoPath, inWorkbench])
+  useEffect(
+    () => () => {
+      const path = stateRepoRef.current
+      if (!path) return
+      const state = localChangesRef.current
+      useRepoStore.getState().saveViewContext(path, { changes: { ...state, checked: [...state.checked] } })
+    },
+    []
+  )
   const stagedPaths = useMemo(() => new Set(staged.map((e) => e.path)), [staged])
   const checkedStagedPaths = useMemo(
     () => filteredStaged.filter((e) => activeCheckedKeys.has(`staged:${e.path}`)).map((e) => e.path),
@@ -2285,6 +2344,10 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
         <div className="min-h-0 flex-1 overflow-auto">
           {selectedFile?.conflicted && conflictContent !== null ? (
             <ConflictResolver path={selectedFile.path} content={conflictContent} />
+          ) : !status && isBusy ? (
+            <PreviewLoading label={topBar.loadingFile} />
+          ) : diffLoading && selectedFile ? (
+            <PreviewLoading label={topBar.loadingFile} />
           ) : totalCount > 0 && !selectedFile ? (
             <EmptyState icon={FileDiff} tone="command" title={t.reviewTitle} hint={t.reviewHint} className="h-full justify-center p-6">
               {flatEntries.length > 0 && (

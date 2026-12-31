@@ -8,7 +8,7 @@ Gitloom é um cliente Git de desktop local-first com Windows como plataforma pri
 - Repositórios hospedados no GitHub, GitLab ou em outros servidores Git, configurados por projeto.
 - Assistente de IA supervisionado: toda ação que altera o repositório requer a sua aprovação antes de rodar; use os seus provedores de IA ou nenhum.
 - Dados, configurações e login são guardados separadamente do OpenGitDesktop.
-- A atualização automática está desativada nesta versão; instale cada versão nova pelo Releases.
+- Atualização automática assinada pelo GitHub Releases: verifica e baixa em segundo plano e só instala depois que você confirma a reinicialização em Sobre.
 
 ## Baixar e instalar
 

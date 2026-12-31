@@ -93,12 +93,14 @@ it('keeps drafts, view, badges and tab order independent of the most recent repo
     get().setCommitDraft({ summary: 'B', description: 'body' })
     get().setView('history')
     await get().openRepository(a.path)
-    expect(get().view).toBe('history')
+    // Each repository restores its own last view; a has none yet, so changes.
+    expect(get().view).toBe('changes')
     expect(get().commitSummary).toBe('')
     get().setCommitDraft({ summary: 'A' })
     get().setView('stash')
     await get().openRepository(b.path)
-    expect(get().view).toBe('stash')
+    // b saved 'history' when we left it above.
+    expect(get().view).toBe('history')
     expect(get().commitSummary).toBe('B')
     expect(get().commitDescription).toBe('body')
     expect(orderedGroupRepos(get().repoGroups[0], get().recentRepos)).toEqual([a, b])

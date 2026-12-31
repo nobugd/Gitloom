@@ -10,8 +10,10 @@
 //   npm run release:local -- 0.2.0   -> versão explícita
 //   npm run release:local -- --dry-run
 //
-// Gitloom publishes installers only: auto-updates are disabled.
-// No signing key or latest.json is required.
+// Auto-update is enabled: the build is signed with the updater key and the
+// Release gets a latest.json manifest (Windows only, like this script).
+// Set TAURI_SIGNING_PRIVATE_KEY (literal key or path) and, when the key has a
+// password, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 
 import { execFileSync, execSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -66,8 +68,15 @@ if (git('rev-parse', 'origin/main') !== sha) {
   fail('HEAD não é igual a origin/main. Faça push (ou pull) antes de publicar.')
 }
 
-// Gitloom ships with updater artifacts disabled, so a signing key is optional.
-// Set TAURI_SIGNING_PRIVATE_KEY only if you enable auto-updates later.
+// The updater artifacts and latest.json must be signed, or clients would
+// reject the update (and an unsigned manifest could not be trusted anyway).
+const signingKeyPath = process.env.TAURI_SIGNING_PRIVATE_KEY_PATH
+const signingKey =
+  process.env.TAURI_SIGNING_PRIVATE_KEY ||
+  (signingKeyPath && existsSync(signingKeyPath) ? readFileSync(signingKeyPath, 'utf8').trim() : '')
+if (!signingKey) {
+  fail('Defina TAURI_SIGNING_PRIVATE_KEY (ou TAURI_SIGNING_PRIVATE_KEY_PATH) para assinar a atualização.')
+}
 
 // --- Versão --------------------------------------------------------------
 
@@ -115,14 +124,14 @@ try {
   run('npm test')
 
   console.log('→ build e empacotamento do Windows')
-  const signingEnv = {}
-  run('npx tauri build --bundles nsis', { env: { ...process.env, ...signingEnv } })
+  run('npx tauri build --bundles nsis', { env: { ...process.env, TAURI_SIGNING_PRIVATE_KEY: signingKey } })
 
   // O nome que o bundler NSIS do Tauri dá ao instalador.
   const bundleDir = join('src-tauri', 'target', 'release', 'bundle', 'nsis')
   const exeName = `${productName}_${version}_x64-setup.exe`
   const exe = join(bundleDir, exeName)
-  for (const f of [exe, `${exe}.sig`]) {
+  const sig = `${exe}.sig`
+  for (const f of [exe, sig]) {
     // throw, not fail(): fail() exits on the spot and would skip the finally
     // that puts package.json and package-lock.json back.
     if (!existsSync(join(projectDir, f))) throw new Error(`Esperado mas não gerado: ${f}`)
@@ -157,8 +166,18 @@ ${compare}
   const notesPath = join(projectDir, bundleDir, 'release-notes.md')
   writeFileSync(notesPath, notes)
 
-  // Auto-updates are disabled: publish the installer only.
-  const files = [exe]
+  // O mesmo gerador do CI. Este caminho publica só Windows; o manifesto
+  // aponta para o asset fixado nesta tag.
+  const manifestPath = join(projectDir, bundleDir, 'latest.json')
+  execFileSync(process.execPath, [
+    join(projectDir, 'scripts', 'updater-manifest.mjs'),
+    manifestPath,
+    tag,
+    notesPath,
+    sig
+  ], { cwd: projectDir, stdio: 'inherit' })
+
+  const files = [exe, sig, manifestPath]
 
   console.log(`→ publicando ${tag}`)
   execFileSync(

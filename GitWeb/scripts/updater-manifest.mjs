@@ -19,6 +19,20 @@ const PLATFORMS = [
   [/\.deb$/, ['linux-x86_64-deb']]
 ]
 
+// O updater exige que a versão anunciada no manifesto seja a mesma assinada
+// dentro do trusted comment (`requireSignedVersion`). Sem essa checagem um
+// manifesto com a versão errada (ou assinaturas antigas) iria para a release e
+// todos os clientes rejeitariam a atualização.
+function checkSignedVersion(sigPath, version) {
+  const decoded = Buffer.from(readFileSync(sigPath, 'utf8').trim(), 'base64').toString('utf8')
+  const trusted = decoded.split('\n').find((line) => line.startsWith('trusted comment:')) || ''
+  const field = trusted.split('\t').find((part) => part.startsWith('version:'))
+  const signed = field ? field.slice('version:'.length).trim() : ''
+  if (signed.replace(/^v/, '') !== version) {
+    throw new Error(`${basename(sigPath)} assinado para a versão "${signed || '(ausente)'}", esperada "${version}"`)
+  }
+}
+
 /** `signatures`: caminhos dos .sig, cada um com o nome do pacote + ".sig", como na release. */
 export function updaterManifest({ version, tag, notes, signatures }) {
   const platforms = {}
@@ -26,9 +40,10 @@ export function updaterManifest({ version, tag, notes, signatures }) {
     const asset = basename(sigPath).replace(/\.sig$/, '')
     const keys = PLATFORMS.find(([pattern]) => pattern.test(asset))?.[1]
     if (!keys) continue
+    checkSignedVersion(sigPath, version)
     const entry = {
       signature: readFileSync(sigPath, 'utf8').trim(),
-      url: `https://github.com/${REPO}/releases/download/${tag}/${asset}`
+      url: `https://github.com/${REPO}/releases/download/${tag}/${encodeURIComponent(asset)}`
     }
     for (const key of keys) platforms[key] = entry
   }

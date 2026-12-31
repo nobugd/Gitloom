@@ -69,16 +69,6 @@ function WorkbenchView(): JSX.Element {
   const [maxBottomHeight, setMaxBottomHeight] = useState<number>(WORKBENCH_BOUNDS.bottomHeight.max)
   const [stageWidth, setStageWidth] = useState(0)
 
-  // Clear project file and stash diff selections when switching repositories.
-  const prevRepoRef = useRef(currentRepoPath)
-  useEffect(() => {
-    if (prevRepoRef.current !== currentRepoPath) {
-      prevRepoRef.current = currentRepoPath
-      setSelectedProjectFile(null)
-      setSelectedStashDiff(null)
-    }
-  }, [currentRepoPath, setSelectedProjectFile, setSelectedStashDiff])
-
   // Keep bottom dock height safely bounded relative to the actual window height
   // so dragging or resizing the window can never collapse the upper workspace.
   useEffect(() => {

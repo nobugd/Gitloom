@@ -20,6 +20,10 @@ use crate::msg;
 const UPDATE_REPOSITORY: &str = "nobugd/Gitloom";
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(8);
 const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+// A hung connection must not leave the updater stuck on Checking/Downloading
+// forever; the timer or the About button could then never start another check.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// What the About view shows, sent on `app:update-status` at every change.
 #[derive(Debug, Clone, Serialize)]
@@ -61,10 +65,15 @@ fn updater() -> std::sync::MutexGuard<'static, Updater> {
     UPDATER.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-// No Gitloom signing key or release feed is configured. Keep every path
-// disabled (startup, manual check, install), including in packaged builds.
+// Packaged builds update themselves from the signed GitHub release feed;
+// `tauri dev`/debug builds must never replace the developer's binary (nor
+// reach the network during tests).
 fn updates_enabled() -> bool {
-    false
+    !cfg!(debug_assertions)
+}
+
+fn timeout_message() -> Value {
+    serde_json::to_value(msg!("updater.timeout")).expect("a message serializes")
 }
 
 fn broadcast(ctx: &Ctx, status: UpdateStatus) -> UpdateStatus {
@@ -127,8 +136,11 @@ pub async fn check_for_updates(ctx: &Ctx) -> UpdateStatus {
     }
     broadcast(ctx, UpdateStatus::Checking);
     let found = match app.updater() {
-        Ok(updater) => updater.check().await,
-        Err(err) => Err(err),
+        Ok(updater) => match tokio::time::timeout(CHECK_TIMEOUT, updater.check()).await {
+            Ok(result) => result.map_err(|err| describe_update_error(&err)),
+            Err(_) => Err(timeout_message()),
+        },
+        Err(err) => Err(describe_update_error(&err)),
     };
     match found {
         Ok(None) => broadcast(ctx, UpdateStatus::NotAvailable { version: app.package_info().version.to_string() }),
@@ -141,7 +153,7 @@ pub async fn check_for_updates(ctx: &Ctx) -> UpdateStatus {
             tauri::async_runtime::spawn(async move { download(&ctx, update, version, notes).await });
             status
         }
-        Err(err) => broadcast(ctx, UpdateStatus::Error { message: describe_update_error(&err) }),
+        Err(message) => broadcast(ctx, UpdateStatus::Error { message }),
     }
 }
 
@@ -150,8 +162,9 @@ async fn download(ctx: &Ctx, update: Update, version: String, release_notes: Opt
     let mut transferred = 0u64;
     let progress_ctx = ctx.clone();
     let (progress_version, progress_notes) = (version.clone(), release_notes.clone());
-    let downloaded = update
-        .download(
+    let downloaded = tokio::time::timeout(
+        DOWNLOAD_TIMEOUT,
+        update.download(
             move |chunk, content_length| {
                 transferred += chunk as u64;
                 let total = content_length.unwrap_or(0);
@@ -166,17 +179,21 @@ async fn download(ctx: &Ctx, update: Update, version: String, release_notes: Opt
                 });
             },
             || {},
-        )
-        .await;
+        ),
+    )
+    .await;
     match downloaded {
-        Ok(bytes) => {
+        Ok(Ok(bytes)) => {
             if let Some((_, slot)) = updater().pending.as_mut() {
                 *slot = Some(bytes);
             }
             broadcast(ctx, UpdateStatus::Downloaded { version, release_notes });
         }
-        Err(err) => {
+        Ok(Err(err)) => {
             broadcast(ctx, UpdateStatus::Error { message: describe_update_error(&err) });
+        }
+        Err(_) => {
+            broadcast(ctx, UpdateStatus::Error { message: timeout_message() });
         }
     }
 }
@@ -273,11 +290,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fork_has_no_upstream_update_or_uninstall_hook() {
+    fn updater_is_signed_pinned_and_off_in_debug() {
         let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        assert!(!updates_enabled());
-        assert!(conf["plugins"].get("updater").is_none());
-        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], false);
+        assert_eq!(updates_enabled(), !cfg!(debug_assertions));
+        let updater = &conf["plugins"]["updater"];
+        assert!(updater["pubkey"].as_str().is_some_and(|key| !key.is_empty()));
+        assert_eq!(updater["requireSignedVersion"], true);
+        assert_eq!(
+            updater["endpoints"],
+            serde_json::json!(["https://github.com/nobugd/Gitloom/releases/latest/download/latest.json"])
+        );
+        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], true);
         assert!(conf["bundle"]["windows"]["nsis"].get("installerHooks").is_none());
         assert_eq!(conf["identifier"], "io.github.nobugd.gitloom");
         assert_eq!(crate::USER_DATA_DIR, "Gitloom");

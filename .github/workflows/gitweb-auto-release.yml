@@ -202,11 +202,16 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: GitWeb
           tauriScript: npx tauri
           releaseId: ${{ needs.prepare.outputs.release_id }}
+          # The release job builds latest.json once after both platforms have
+          # uploaded their signed installers (no manifest race, fixed tag URLs).
           uploadUpdaterJson: false
+          retryAttempts: 2
           args: ${{ matrix.args }}
 
   release:
@@ -254,6 +259,28 @@ jobs:
           } > release-notes.md
           echo "----- release-notes.md -----"
           cat release-notes.md
+
+      - name: Build updater manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          if [ ! -f GitWeb/scripts/updater-manifest.mjs ] ||
+             ! grep -q '"createUpdaterArtifacts": true' GitWeb/src-tauri/tauri.conf.json; then
+            echo "Commit predates auto-update; no latest.json to build."
+            exit 0
+          fi
+          mkdir -p sigs
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID/assets" --paginate \
+            --jq '.[] | select(.name | endswith(".sig")) | [.id, .name] | @tsv' |
+            while IFS=$'\t' read -r id name; do
+              gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$id" > "sigs/$name"
+            done
+          node GitWeb/scripts/updater-manifest.mjs latest.json "$TAG" release-notes.md sigs/*.sig
+          gh release upload "$TAG" latest.json --clobber --repo "$GH_REPO"
 
       - name: Publish GitHub Release
         env:

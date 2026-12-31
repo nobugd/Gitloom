@@ -235,7 +235,8 @@ const ptBR = {
   updater: {
     releasesUnavailable: (repo: string) =>
       `Não foi possível consultar as releases de ${repo}. Verifique sua conexão e tente de novo.`,
-    onlyInstalled: 'As atualizações automáticas estão desativadas nesta versão.'
+    onlyInstalled: 'As atualizações automáticas estão desativadas nesta versão.',
+    timeout: 'A verificação ou o download da atualização expirou. Verifique a conexão e tente de novo.'
   }
 }
 
@@ -468,7 +469,8 @@ const en: MainMessages = {
   updater: {
     releasesUnavailable: (repo) =>
       `Could not read the releases of ${repo}. Check your connection and try again.`,
-    onlyInstalled: 'Automatic updates are disabled in this build.'
+    onlyInstalled: 'Automatic updates are disabled in this build.',
+    timeout: 'The update check or download timed out. Check your connection and try again.'
   }
 }
 
@@ -700,7 +702,8 @@ const es: MainMessages = {
   updater: {
     releasesUnavailable: (repo) =>
       `No se pudieron consultar las releases de ${repo}. Revisa tu conexión e inténtalo de nuevo.`,
-    onlyInstalled: 'Las actualizaciones automáticas están desactivadas en esta versión.'
+    onlyInstalled: 'Las actualizaciones automáticas están desactivadas en esta versión.',
+    timeout: 'La comprobación o la descarga de la actualización agotó el tiempo de espera. Revisa tu conexión e inténtalo de nuevo.'
   }
 }
 
@@ -907,7 +910,8 @@ const zhCN: MainMessages = {
   },
   updater: {
     releasesUnavailable: (repo) => `无法获取 ${repo} 的发布版本。请检查网络连接后重试。`,
-    onlyInstalled: '本版本暂未启用自动更新。'
+    onlyInstalled: '本版本暂未启用自动更新。',
+    timeout: '检查或下载更新超时，请检查网络连接后重试。'
   }
 }
 

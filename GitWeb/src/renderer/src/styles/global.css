@@ -7804,3 +7804,34 @@
 }
 .file-editor .cm-lineNumbers .cm-gutterElement { min-width: 4ch; padding: 0 10px; }
 .file-editor .cm-activeLine, .file-editor .cm-activeLineGutter { background: var(--color-hover-overlay); }
+.file-editor .cm-line.cm-inline-diff-added { background: var(--color-success-green-soft); box-shadow: inset 2px 0 0 var(--color-success-green); }
+.file-editor .cm-line.cm-inline-diff-modified { background: var(--color-command-blue-soft); box-shadow: inset 2px 0 0 var(--color-diff-hunk-ink); }
+.file-editor .cm-line.cm-inline-diff-deleted-marker { box-shadow: inset 2px 0 0 var(--color-danger-red); }
+.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-added { color: var(--color-success-green); }
+.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-modified { color: var(--color-diff-hunk-ink); }
+.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted { color: var(--color-danger-red); }
+.file-editor .cm-inline-diff-original {
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+  background: var(--color-danger-red-soft);
+  box-shadow: inset 2px 0 0 var(--color-danger-red);
+  color: var(--color-code-ink);
+  font: 13px/22px var(--font-mono);
+}
+.file-editor .cm-inline-diff-original-row { display: flex; min-height: 22px; }
+.file-editor .cm-inline-diff-original-num {
+  flex: 0 0 5ch;
+  padding: 0 8px 0 10px;
+  text-align: right;
+  color: var(--color-danger-red);
+  opacity: 0.85;
+  user-select: none;
+}
+.file-editor .cm-inline-diff-original-sign {
+  flex: 0 0 1.25rem;
+  text-align: center;
+  color: var(--color-danger-red);
+  user-select: none;
+}
+.file-editor .cm-inline-diff-original-code { flex: 1; padding-right: 1rem; white-space: pre; }

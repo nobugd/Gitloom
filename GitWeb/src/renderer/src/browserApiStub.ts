@@ -964,7 +964,10 @@ function installBrowserApiStub(): void {
       },
       writeRepoFile: async (_cwd, file, content) => { editedFiles.set(file.replace(/\\/g, '/'), content) },
       resolveRepoPath: async (_cwd, path) => `${DEMO_PATH}\\${path.replace(/\//g, '\\')}`,
-      pathExists: async () => true
+      pathExists: async () => true,
+      copyRepoEntry: async () => undefined,
+      moveRepoEntry: async () => undefined,
+      deleteRepoEntry: async () => undefined
     },
     baseFolder: {
       suggest: async () => 'C:\\Users\\demo\\Documents\\GitHub',

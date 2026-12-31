@@ -17,10 +17,10 @@ import FileTypeIcon from './FileTypeIcon'
 import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
-import { basename } from '../lib/path'
+import { basename, displayFolder, joinPath } from '../lib/path'
 import { isConflicted, type StatusEntry } from '../../../shared/git'
 import { useT } from '../lib/i18n'
-import { ancestorFolders } from './FileContextMenu'
+import FileContextMenu, { ancestorFolders, type FileContextMenuTarget } from './FileContextMenu'
 import { prefersReducedMotion } from '../lib/disintegrate'
 
 function entryStatusCode(entry: StatusEntry): string {
@@ -41,6 +41,39 @@ function statusInkClass(code?: string): string {
 
 const DEPTH_STEP = 18
 const BASE_PAD = 8
+const REPO_ENTRY_DRAG_TYPE = 'application/x-gitloom-repo-entry'
+
+interface ExplorerClipboard {
+  /** Copy leaves the entry in place; cut moves it on paste. */
+  mode: 'copy' | 'cut'
+  /** Repository-relative path of the file or folder being transferred. */
+  path: string
+  /** Repository the path belongs to, so switching repos never pastes a stale entry. */
+  repo: string
+}
+
+function normalizeEntryPath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+function movedEntryPath(path: string, source: string, destDir: string): string {
+  const sourcePath = normalizeEntryPath(source)
+  const name = sourcePath.slice(sourcePath.lastIndexOf('/') + 1)
+  const destination = normalizeEntryPath(destDir)
+  const target = destination ? `${destination}/${name}` : name
+  if (path === sourcePath) return target
+  if (path.startsWith(`${sourcePath}/`)) return target + path.slice(sourcePath.length)
+  return path
+}
+
+function canDropInto(source: string, destDir: string): boolean {
+  const sourcePath = normalizeEntryPath(source)
+  const destination = normalizeEntryPath(destDir)
+  if (!sourcePath) return false
+  if (destination === sourcePath || destination.startsWith(`${sourcePath}/`)) return false
+  const parent = sourcePath.includes('/') ? sourcePath.slice(0, sourcePath.lastIndexOf('/')) : ''
+  return parent !== destination
+}
 
 export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: () => void }): JSX.Element {
   const repoPath = useRepoStore((s) => s.currentRepoPath)
@@ -56,6 +89,10 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set())
+  const [menu, setMenu] = useState<{ x: number; y: number; target: FileContextMenuTarget } | null>(null)
+  const [clipboard, setClipboard] = useState<ExplorerClipboard | null>(null)
+  const [draggingPath, setDraggingPath] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const requestIdRef = useRef(0)
   const searchButtonRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -119,6 +156,7 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
   )
 
   const repoName = repoPath ? basename(repoPath) : t.projectFiles
+  const activeClipboard = clipboard && clipboard.repo === repoPath ? clipboard : null
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus()
@@ -159,19 +197,159 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
     })
   }
 
+  function reportFileError(err: unknown): void {
+    useRepoStore.getState().setError(err instanceof Error ? err.message : String(err))
+  }
+
+  async function copyText(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  async function refreshAfterFileChange(): Promise<void> {
+    await loadFiles()
+    try {
+      await useRepoStore.getState().refreshStatus()
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  function openContextMenu(e: React.MouseEvent, target: FileContextMenuTarget): void {
+    e.preventDefault()
+    e.stopPropagation()
+    setMenu({ x: e.clientX, y: e.clientY, target })
+  }
+
+  function stageClipboard(mode: 'copy' | 'cut', path: string): void {
+    if (!repoPath) return
+    setClipboard({ mode, path, repo: repoPath })
+    setMenu(null)
+  }
+
+  async function showInExplorer(path: string): Promise<void> {
+    if (!repoPath) return
+    try {
+      await window.api.shell.showItemInFolder(repoPath, path)
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  async function deleteEntry(path: string): Promise<void> {
+    if (!repoPath) return
+    try {
+      await window.api.fs.deleteRepoEntry(repoPath, path)
+      if (clipboard?.repo === repoPath && clipboard.path === path) setClipboard(null)
+      const deletedPath = normalizeEntryPath(path)
+      if (selectedFile && (normalizeEntryPath(selectedFile) === deletedPath || normalizeEntryPath(selectedFile).startsWith(`${deletedPath}/`))) {
+        setSelectedFile(null)
+      }
+      await refreshAfterFileChange()
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  async function moveEntry(source: string, destDir: string): Promise<void> {
+    if (!repoPath || !canDropInto(source, destDir)) return
+    try {
+      await window.api.fs.moveRepoEntry(repoPath, source, destDir)
+      if (clipboard?.repo === repoPath && clipboard.mode === 'cut' && clipboard.path === source) setClipboard(null)
+      if (selectedFile) {
+        const updated = movedEntryPath(selectedFile, source, destDir)
+        if (updated !== selectedFile) setSelectedFile(updated)
+      }
+      const destination = normalizeEntryPath(destDir)
+      if (destination) {
+        setExpandedFolders((prev) => (prev.has(destination) ? prev : new Set(prev).add(destination)))
+      }
+      await refreshAfterFileChange()
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  async function pasteInto(destDir: string): Promise<void> {
+    if (!repoPath || !activeClipboard) return
+    if (activeClipboard.mode === 'cut') {
+      await moveEntry(activeClipboard.path, destDir)
+      return
+    }
+    try {
+      await window.api.fs.copyRepoEntry(repoPath, activeClipboard.path, destDir)
+      const destination = normalizeEntryPath(destDir)
+      if (destination) {
+        setExpandedFolders((prev) => (prev.has(destination) ? prev : new Set(prev).add(destination)))
+      }
+      await refreshAfterFileChange()
+    } catch (err) {
+      reportFileError(err)
+    }
+  }
+
+  function startDrag(e: React.DragEvent<HTMLElement>, path: string): void {
+    e.stopPropagation()
+    e.dataTransfer.setData(REPO_ENTRY_DRAG_TYPE, path)
+    e.dataTransfer.effectAllowed = 'move'
+    setDraggingPath(path)
+    setMenu(null)
+  }
+
+  function endDrag(): void {
+    setDraggingPath(null)
+    setDropTarget(null)
+  }
+
+  function dragOver(e: React.DragEvent<HTMLElement>, destDir: string): void {
+    if (!draggingPath || !canDropInto(draggingPath, destDir)) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
+    if (dropTarget !== destDir) setDropTarget(destDir)
+  }
+
+  function dragLeave(e: React.DragEvent<HTMLElement>, destDir: string): void {
+    const next = e.relatedTarget
+    if (next instanceof Node && e.currentTarget.contains(next)) return
+    setDropTarget((current) => (current === destDir ? null : current))
+  }
+
+  function drop(e: React.DragEvent<HTMLElement>, destDir: string): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const source = e.dataTransfer.getData(REPO_ENTRY_DRAG_TYPE) || draggingPath
+    setDropTarget(null)
+    setDraggingPath(null)
+    if (source) void moveEntry(source, destDir)
+  }
+
   function renderNodes(nodes: PathTreeNode<string>[], depth: number): JSX.Element[] {
     return nodes.map((node) => {
       const padLeft = BASE_PAD + depth * DEPTH_STEP
       if (node.kind === 'folder') {
         const expanded = needle ? true : expandedFolders.has(node.path)
+        const cutting = activeClipboard?.mode === 'cut' && activeClipboard.path === node.path
         return (
           <li key={`dir:${node.path}`}>
             <button
               type="button"
               onClick={() => toggleFolder(node.path)}
+              onContextMenu={(e) => openContextMenu(e, { path: node.path, kind: 'folder' })}
+              draggable
+              onDragStart={(e) => startDrag(e, node.path)}
+              onDragEnd={endDrag}
+              onDragOver={(e) => dragOver(e, node.path)}
+              onDragLeave={(e) => dragLeave(e, node.path)}
+              onDrop={(e) => drop(e, node.path)}
               aria-expanded={expanded}
               style={{ paddingLeft: padLeft }}
-              className="nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text"
+              className={`nl-tree-row w-full text-left text-[12.5px] text-secondary-text hover:text-primary-text ${
+                dropTarget === node.path ? 'bg-command-blue-soft text-primary-text ring-1 ring-inset ring-command-blue/60' : ''
+              } ${cutting ? 'opacity-55' : ''} ${draggingPath === node.path ? 'opacity-45' : ''}`}
             >
               <span className="flex items-center justify-center text-tertiary-text">
                 {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
@@ -202,17 +380,24 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
       const filePath = node.fullPath
       const code = statusMap.get(filePath)
       const active = selectedFile === filePath
+      const cutting = activeClipboard?.mode === 'cut' && activeClipboard.path === filePath
 
       return (
         <li key={`file:${filePath}`}>
           <button
             type="button"
             onClick={() => setSelectedFile(filePath)}
+            onContextMenu={(e) => openContextMenu(e, { path: filePath, kind: 'file' })}
+            draggable
+            onDragStart={(e) => startDrag(e, filePath)}
+            onDragEnd={endDrag}
             data-project-file={filePath.replace(/\\/g, '/')}
             style={{ paddingLeft: padLeft }}
             title={filePath}
             aria-current={active ? 'true' : undefined}
-            className={`nl-tree-row w-full text-left text-[12.5px] ${active ? 'is-active text-primary-text font-medium' : 'text-secondary-text hover:text-primary-text'}`}
+            className={`nl-tree-row w-full text-left text-[12.5px] ${
+              active ? 'is-active text-primary-text font-medium' : 'text-secondary-text hover:text-primary-text'
+            } ${cutting ? 'opacity-55' : ''} ${draggingPath === filePath ? 'opacity-45' : ''}`}
           >
             <span aria-hidden className="text-center text-command-blue">{dirtyFiles.has(repoPath + '\0' + filePath) && '●'}</span>
             <span className="flex items-center justify-center">
@@ -326,7 +511,15 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
           <p className="px-2.5 py-4 text-center text-caption text-tertiary-text">{t.noProjectFiles}</p>
         ) : (
           <div>
-            <div className="mb-0.5 flex h-6 items-center gap-1.5 px-1.5 text-[12px] font-semibold text-primary-text/90">
+            <div
+              onContextMenu={(e) => openContextMenu(e, { path: '', kind: 'folder', root: true })}
+              onDragOver={(e) => dragOver(e, '')}
+              onDragLeave={(e) => dragLeave(e, '')}
+              onDrop={(e) => drop(e, '')}
+              className={`mb-0.5 flex h-6 items-center gap-1.5 rounded-sm px-1.5 text-[12px] font-semibold text-primary-text/90 ${
+                dropTarget === '' ? 'bg-command-blue-soft ring-1 ring-inset ring-command-blue/60' : ''
+              }`}
+            >
               <FolderOpen size={13} className="shrink-0 text-tertiary-text" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{repoName}</span>
               <span className="shrink-0 text-[10.5px] font-normal tabular-nums text-tertiary-text">
@@ -340,6 +533,27 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
           </div>
         )}
       </div>
+      <FileContextMenu
+        open={menu !== null}
+        x={menu?.x ?? 0}
+        y={menu?.y ?? 0}
+        target={menu?.target ?? null}
+        fullPath={
+          repoPath && menu?.target && !menu.target.root
+            ? displayFolder(joinPath(repoPath, menu.target.path))
+            : repoPath
+        }
+        fileExists
+        onClose={() => setMenu(null)}
+        onCopy={(text) => void copyText(text)}
+        onCopyName={(path) => void copyText(basename(path))}
+        onCopyEntry={(path) => stageClipboard('copy', path)}
+        onCutEntry={(path) => stageClipboard('cut', path)}
+        onPasteEntry={(dest) => void pasteInto(dest)}
+        canPaste={activeClipboard !== null}
+        onDeleteEntry={(path) => void deleteEntry(path)}
+        onShowInExplorer={(path) => void showInExplorer(path)}
+      />
     </div>
   )
 }

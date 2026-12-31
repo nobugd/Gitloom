@@ -10,13 +10,14 @@ interface Props {
   filePath: string
   content: string
   truncated?: boolean
+  baseContent?: string | null
   onChange?: (text: string) => void
   saving?: boolean
   headerLeft?: ReactNode
   headerRight?: ReactNode
 }
 
-export default function MarkdownFilePreview({ repoPath, filePath, content, truncated, onChange, saving, headerLeft, headerRight }: Props): JSX.Element {
+export default function MarkdownFilePreview({ repoPath, filePath, content, truncated, baseContent, onChange, saving, headerLeft, headerRight }: Props): JSX.Element {
   const messages = useT()
   const t = messages.topBar.previewTools
   const [mode, setMode] = useState(onChange ? 'source' : 'preview')
@@ -68,7 +69,7 @@ export default function MarkdownFilePreview({ repoPath, filePath, content, trunc
       </div>
       <div className="flex min-h-0 flex-1 divide-x divide-default-border">
         <div className={mode === 'preview' ? 'hidden' : 'flex min-w-0 flex-1'}>
-          <CodePreview {...{ content, filePath, truncated, onChange, saving }} hideToolbar />
+          <CodePreview {...{ content, filePath, truncated, baseContent, onChange, saving }} hideToolbar />
         </div>
         {mode !== 'source' && <div className="min-w-0 flex-1 overflow-auto bg-midnight-base">
           <article className="hljs preview-markdown mx-auto max-w-[840px] select-text px-8 py-6 text-body leading-[1.7] text-primary-text [&_img]:max-w-full [&_img]:rounded-md">

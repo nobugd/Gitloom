@@ -581,6 +581,190 @@ pub fn resolve_repo_path(cwd: &str, relative_path: &str) -> AppResult<String> {
     resolve_within_repo(cwd, relative_path)
 }
 
+// --- Copying, moving and deleting entries in the working tree -----------------
+
+/// The real path of the entry itself: the parent is resolved so links or
+/// Windows aliases inside the repo cannot lead outside it, while the last
+/// name is kept so deleting or moving a link acts on the link, not its target.
+fn resolve_entry_in_repo(cwd: &str, relative_path: &str) -> AppResult<(PathBuf, String)> {
+    let lexical = resolve_within_repo(cwd, relative_path)?;
+    let root = resolve(cwd, "");
+    if paths::same_path(&lexical, &root) {
+        bail!(msg!("paths.rootEntry"));
+    }
+    let real_root = realpath(&root)?;
+    let parent = Path::new(&lexical)
+        .parent()
+        .map(text)
+        .ok_or_else(|| AppError::from(msg!("paths.rootEntry")))?;
+    let name = Path::new(&lexical)
+        .file_name()
+        .map(|name| name.to_os_string())
+        .ok_or_else(|| AppError::from(msg!("paths.rootEntry")))?;
+    let real_parent = realpath(&parent)?;
+    let entry = Path::new(&real_parent).join(name);
+    let entry_text = text(&entry);
+    if !is_same_or_inside(&real_root, &entry_text) {
+        bail!(msg!("paths.outsideRepo", relative_path));
+    }
+    if is_inside_git_dir(&real_root, &entry_text) {
+        bail!(msg!("paths.insideGitDir", relative_path));
+    }
+    Ok((entry, real_root))
+}
+
+fn resolve_destination_dir(cwd: &str, dest_dir: &str) -> AppResult<String> {
+    let (dest, _) = resolve_real_outside_git_dir(cwd, dest_dir, inside_git_dir_refusal)?;
+    let meta = fs::metadata(&dest).map_err(|err| io_error(&err, "stat", &dest))?;
+    if !meta.is_dir() {
+        bail!(AppError::raw(format!("ENOTDIR: not a directory, stat '{dest}'")));
+    }
+    Ok(dest)
+}
+
+fn entry_name(path: &Path) -> AppResult<std::ffi::OsString> {
+    path.file_name()
+        .map(|name| name.to_os_string())
+        .ok_or_else(|| AppError::from(msg!("paths.rootEntry")))
+}
+
+fn refuse_existing_entry(real_root: &str, target: &Path) -> AppResult<()> {
+    if fs::symlink_metadata(target).is_ok() {
+        let relative = to_repo_relative(real_root, &text(target));
+        let shown = if relative.is_empty() { text(target) } else { relative };
+        bail!(msg!("paths.entryExists", shown));
+    }
+    Ok(())
+}
+
+/// `name` plus " - Copy", " - Copy 2"… in `dir` until the path is free.
+fn unique_copy_path(dir: &Path, name: &std::ffi::OsStr, is_dir: bool) -> PathBuf {
+    let original = dir.join(name);
+    if fs::symlink_metadata(&original).is_err() {
+        return original;
+    }
+    let path = Path::new(name);
+    let (stem, ext) = if is_dir { (None, None) } else { (path.file_stem(), path.extension()) };
+    for attempt in 1u32.. {
+        let label = if attempt == 1 { " - Copy".to_string() } else { format!(" - Copy {attempt}") };
+        let candidate = match (stem, ext) {
+            (Some(stem), Some(ext)) => {
+                let mut value = stem.to_os_string();
+                value.push(&label);
+                value.push(".");
+                value.push(ext);
+                value
+            }
+            _ => {
+                let mut value = name.to_os_string();
+                value.push(&label);
+                value
+            }
+        };
+        let path = dir.join(&candidate);
+        if fs::symlink_metadata(&path).is_err() {
+            return path;
+        }
+    }
+    unreachable!()
+}
+
+fn copy_entry(source: &Path, target: &Path) -> AppResult<()> {
+    let source_text = text(source);
+    let target_text = text(target);
+    let meta = fs::symlink_metadata(source).map_err(|err| io_error(&err, "lstat", &source_text))?;
+    if meta.file_type().is_symlink() {
+        bail!(msg!("paths.cannotCopyLink", source_text));
+    }
+    if meta.is_dir() {
+        fs::create_dir(target).map_err(|err| io_error(&err, "mkdir", &target_text))?;
+        let copied = (|| -> AppResult<()> {
+            let children = fs::read_dir(source).map_err(|err| io_error(&err, "scandir", &source_text))?;
+            for child in children {
+                let child = child.map_err(AppError::from)?;
+                copy_entry(&child.path(), &target.join(child.file_name()))?;
+            }
+            Ok(())
+        })();
+        if copied.is_err() {
+            let _ = fs::remove_dir_all(target);
+        }
+        copied
+    } else {
+        fs::copy(source, target).map(|_| ()).map_err(|err| io_error(&err, "copyfile", &target_text))
+    }
+}
+
+/// Copies `source` into `dest_dir`, renaming the copy instead of overwriting.
+pub fn copy_repo_entry(cwd: &str, source: &str, dest_dir: &str) -> AppResult<()> {
+    let (source_text, real_root) = resolve_real_outside_git_dir(cwd, source, inside_git_dir_refusal)?;
+    let source_path = PathBuf::from(&source_text);
+    if paths::same_path(&source_text, &real_root) {
+        bail!(msg!("paths.rootEntry"));
+    }
+    let dest = resolve_destination_dir(cwd, dest_dir)?;
+    let meta = match fs::metadata(&source_path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => bail!(msg!("shell.fileNotFound", source)),
+        Err(err) => return Err(io_error(&err, "stat", &source_text)),
+    };
+    if !meta.is_file() && !meta.is_dir() {
+        bail!(msg!("paths.rootEntry"));
+    }
+    let name = entry_name(&source_path)?;
+    let target = Path::new(&dest).join(&name);
+    if meta.is_dir() && is_same_or_inside(&text(&source_path), &text(&target)) {
+        bail!(msg!("paths.copyIntoSelf", source));
+    }
+    let target = unique_copy_path(Path::new(&dest), &name, meta.is_dir());
+    copy_entry(&source_path, &target)
+}
+
+/// Moves `source` into `dest_dir`; an existing target is never overwritten.
+pub fn move_repo_entry(cwd: &str, source: &str, dest_dir: &str) -> AppResult<()> {
+    let (source_path, real_root) = resolve_entry_in_repo(cwd, source)?;
+    let dest = resolve_destination_dir(cwd, dest_dir)?;
+    let name = entry_name(&source_path)?;
+    let target = Path::new(&dest).join(&name);
+    if paths::same_path(&text(&source_path), &text(&target)) {
+        return Ok(());
+    }
+    let meta = match fs::symlink_metadata(&source_path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => bail!(msg!("shell.fileNotFound", source)),
+        Err(err) => return Err(io_error(&err, "lstat", &text(&source_path))),
+    };
+    if meta.is_dir() && is_same_or_inside(&text(&source_path), &text(&target)) {
+        bail!(msg!("paths.copyIntoSelf", source));
+    }
+    refuse_existing_entry(&real_root, &target)?;
+    match fs::rename(&source_path, &target) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::CrossesDevices => {
+            copy_entry(&source_path, &target)?;
+            fsops::fs_rm(text(&source_path), true, false).map_err(fs_error)
+        }
+        Err(err) => Err(io_error(&err, "rename", &text(&source_path))),
+    }
+}
+
+/// Sends a working-tree entry to the OS trash, permanently deleting it only
+/// where there is no trash, as the existing untracked discard does.
+pub async fn delete_repo_entry(cwd: &str, relative_path: &str) -> AppResult<()> {
+    let (owned_cwd, owned_path) = (cwd.to_string(), relative_path.to_string());
+    let (target, _) = blocking(move || resolve_entry_in_repo(&owned_cwd, &owned_path)).await?;
+    match fs::symlink_metadata(&target) {
+        Ok(_) => {}
+        Err(err) if err.kind() == io::ErrorKind::NotFound => bail!(msg!("shell.fileNotFound", relative_path)),
+        Err(err) => return Err(io_error(&err, "lstat", &text(&target))),
+    }
+    if super::repo::trash_item(target.clone()).await.is_err() {
+        let target_text = text(&target);
+        blocking(move || fsops::fs_rm(target_text, true, false)).await.map_err(fs_error)?;
+    }
+    Ok(())
+}
+
 // --- Files the AI agent is allowed to see -------------------------------------
 //
 // One rule, enforced in the backend so no UI caller can forget it: tracked
@@ -1152,6 +1336,18 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             let path = string(0)?;
             json(blocking(move || path_exists(&path)).await)?
         }
+        "fs:copyRepoEntry" => {
+            let (cwd, source, dest_dir) = (string(0)?, string(1)?, string(2)?);
+            json(blocking(move || copy_repo_entry(&cwd, &source, &dest_dir)).await?)?
+        }
+        "fs:moveRepoEntry" => {
+            let (cwd, source, dest_dir) = (string(0)?, string(1)?, string(2)?);
+            json(blocking(move || move_repo_entry(&cwd, &source, &dest_dir)).await?)?
+        }
+        "fs:deleteRepoEntry" => {
+            let (cwd, path) = (string(0)?, string(1)?);
+            json(delete_repo_entry(&cwd, &path).await?)?
+        }
 
         "git:listFiles" => {
             let pattern: Option<String> = args.get(1)?;
@@ -1677,6 +1873,59 @@ mod tests {
         let mut globbed = list_repo_files(&dir.0, Some("file[1].txt"), false).await.unwrap();
         globbed.sort();
         assert_eq!(globbed, ["file1.txt", "file[1].txt"]);
+    }
+
+    #[test]
+    fn copies_and_moves_entries_inside_the_repo_without_overwriting() {
+        let dir = plain_repo("entry-ops");
+        let cwd = text(&dir.0);
+        write_file(&dir, "a.txt", "a\n");
+        fs::create_dir_all(dir.path("dest")).unwrap();
+        copy_repo_entry(&cwd, "a.txt", "dest").unwrap();
+        assert_eq!(read_file(&dir, "dest/a.txt"), "a\n");
+        // Copying into the same folder gets a new name instead of overwriting.
+        copy_repo_entry(&cwd, "a.txt", "dest").unwrap();
+        assert_eq!(read_file(&dir, "dest/a - Copy.txt"), "a\n");
+        copy_repo_entry(&cwd, "a.txt", "").unwrap();
+        assert_eq!(read_file(&dir, "a - Copy.txt"), "a\n");
+
+        write_file(&dir, "b.txt", "b\n");
+        copy_repo_entry(&cwd, "b.txt", "dest").unwrap();
+        fs::write(dir.path("dest/b.txt"), "existing\n").unwrap();
+        let err = move_repo_entry(&cwd, "b.txt", "dest").unwrap_err();
+        assert_eq!(key(err), "paths.entryExists");
+        assert_eq!(read_file(&dir, "b.txt"), "b\n");
+        assert_eq!(read_file(&dir, "dest/b.txt"), "existing\n");
+        move_repo_entry(&cwd, "a.txt", "").unwrap();
+        assert!(Path::new(&dir.path("a.txt")).exists());
+
+        fs::create_dir_all(dir.path("pkg/sub")).unwrap();
+        write_file(&dir, "pkg/sub/c.txt", "c\n");
+        copy_repo_entry(&cwd, "pkg", "dest").unwrap();
+        assert_eq!(read_file(&dir, "dest/pkg/sub/c.txt"), "c\n");
+        fs::create_dir_all(dir.path("dest2")).unwrap();
+        move_repo_entry(&cwd, "pkg", "dest2").unwrap();
+        assert!(!Path::new(&dir.path("pkg")).exists());
+        assert_eq!(read_file(&dir, "dest2/pkg/sub/c.txt"), "c\n");
+        assert_eq!(key(copy_repo_entry(&cwd, "dest", "dest").unwrap_err()), "paths.copyIntoSelf");
+    }
+
+    #[tokio::test]
+    async fn deletes_entries_inside_the_repo_and_refuses_links_that_escape() {
+        let dir = plain_repo("entry-delete");
+        let cwd = text(&dir.0);
+        write_file(&dir, "gone.txt", "x\n");
+        delete_repo_entry(&cwd, "gone.txt").await.unwrap();
+        assert!(!Path::new(&dir.path("gone.txt")).exists());
+
+        let outside = TempDir::new("entry-outside");
+        write_file(&outside, "secret.txt", "keep\n");
+        link_dir(&text(&outside.0), &dir.path("leak"));
+        assert_eq!(key(copy_repo_entry(&cwd, "leak/secret.txt", "").unwrap_err()), "paths.outsideRepo");
+        assert_eq!(key(move_repo_entry(&cwd, "leak/secret.txt", "").unwrap_err()), "paths.outsideRepo");
+        assert_eq!(key(delete_repo_entry(&cwd, "leak/secret.txt").await.unwrap_err()), "paths.outsideRepo");
+        assert_eq!(read_file(&outside, "secret.txt"), "keep\n");
+        assert_eq!(key(copy_repo_entry(&cwd, ".git/config", "").unwrap_err()), "paths.insideGitDir");
     }
 
     #[test]

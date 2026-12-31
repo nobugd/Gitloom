@@ -456,7 +456,7 @@ async fn rename_case_only(cwd: &Path, from: &str, to: &str) -> AppResult<()> {
 }
 
 /// Electron's shell.trashItem (the fs_trash command): the OS recycle bin.
-async fn trash_item(path: PathBuf) -> Result<(), String> {
+pub(super) async fn trash_item(path: PathBuf) -> Result<(), String> {
     #[cfg(test)]
     if let Some(result) = tests::fake_trash(&path) {
         return result;

@@ -323,7 +323,13 @@ const createApi = (invoke: Invoke) => ({
       invoke('fs:writeRepoFile', cwd, path, content),
     resolveRepoPath: (cwd: string, path: string): Promise<string> =>
       invoke('fs:resolveRepoPath', cwd, path),
-    pathExists: (fullPath: string): Promise<boolean> => invoke('fs:pathExists', fullPath)
+    pathExists: (fullPath: string): Promise<boolean> => invoke('fs:pathExists', fullPath),
+    copyRepoEntry: (cwd: string, source: string, destDir: string): Promise<void> =>
+      invoke('fs:copyRepoEntry', cwd, source, destDir),
+    moveRepoEntry: (cwd: string, source: string, destDir: string): Promise<void> =>
+      invoke('fs:moveRepoEntry', cwd, source, destDir),
+    deleteRepoEntry: (cwd: string, path: string): Promise<void> =>
+      invoke('fs:deleteRepoEntry', cwd, path)
   },
   baseFolder: {
     suggest: (): Promise<string> => invoke('baseFolder:suggest'),

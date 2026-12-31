@@ -135,6 +135,10 @@ const ptBR = {
   paths: {
     outsideRepo: (path: string) => `O caminho "${path}" fica fora do repositório.`,
     insideGitDir: (path: string) => `"${path}" está dentro de .git/, cujos arquivos internos o app não lê nem altera por aqui.`,
+    rootEntry: 'A raiz do repositório não pode ser copiada, movida nem excluída.',
+    entryExists: (path: string) => `Já existe "${path}" nesse destino.`,
+    copyIntoSelf: (path: string) => `Não é possível copiar ou mover "${path}" para dentro dela mesma.`,
+    cannotCopyLink: (path: string) => `Não é possível copiar o link simbólico "${path}".`,
     gitTimedOut: (command: string, seconds: number) => `O comando git ${command} não respondeu em ${seconds} s e foi interrompido.`
   },
   shell: {
@@ -373,6 +377,10 @@ const en: MainMessages = {
   paths: {
     outsideRepo: (path) => `Path "${path}" escapes the repository root.`,
     insideGitDir: (path) => `"${path}" is inside .git/, whose internal files the app does not read or change here.`,
+    rootEntry: 'The repository root cannot be copied, moved or deleted.',
+    entryExists: (path) => `"${path}" already exists there.`,
+    copyIntoSelf: (path) => `"${path}" cannot be copied or moved into itself.`,
+    cannotCopyLink: (path) => `The symbolic link "${path}" cannot be copied.`,
     gitTimedOut: (command, seconds) => `git ${command} timed out after ${seconds}s.`
   },
   shell: {
@@ -606,6 +614,10 @@ const es: MainMessages = {
   paths: {
     outsideRepo: (path) => `La ruta "${path}" queda fuera del repositorio.`,
     insideGitDir: (path) => `"${path}" está dentro de .git/, cuyos archivos internos la app no lee ni modifica por aquí.`,
+    rootEntry: 'La raíz del repositorio no se puede copiar, mover ni eliminar.',
+    entryExists: (path) => `"${path}" ya existe en ese destino.`,
+    copyIntoSelf: (path) => `"${path}" no se puede copiar ni mover dentro de sí mismo.`,
+    cannotCopyLink: (path) => `No se puede copiar el enlace simbólico "${path}".`,
     gitTimedOut: (command, seconds) => `El comando git ${command} no respondió en ${seconds} s y se interrumpió.`
   },
   shell: {
@@ -824,6 +836,10 @@ const zhCN: MainMessages = {
   paths: {
     outsideRepo: (path) => `路径“${path}”超出了仓库根目录的范围。`,
     insideGitDir: (path) => `“${path}”位于 .git/ 中，应用不会在此读取或修改该目录的内部文件。`,
+    rootEntry: '无法复制、移动或删除仓库根目录。',
+    entryExists: (path) => `该位置已存在“${path}”。`,
+    copyIntoSelf: (path) => `无法将“${path}”复制或移动到其自身内部。`,
+    cannotCopyLink: (path) => `无法复制符号链接“${path}”。`,
     gitTimedOut: (command, seconds) => `git ${command} 执行超时（${seconds} 秒）。`
   },
   shell: {

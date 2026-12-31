@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Archive, ChevronRight, ExternalLink, FileClock, FileCode2, FolderOpen, Lock, LockOpen, Trash2 } from 'lucide-react'
+import { Archive, ChevronRight, ClipboardPaste, Copy, ExternalLink, FileClock, FileCode2, FolderOpen, Lock, LockOpen, Scissors, Trash2 } from 'lucide-react'
 import { useT } from '../lib/i18n'
 import { toIgnorePattern } from '../lib/path'
 
@@ -9,6 +9,10 @@ export interface FileContextMenuTarget {
   conflicted?: boolean
   /** Untracked files skip git rm --cached after ignore. */
   untracked?: boolean
+  /** Known node kind when the path has no trailing slash (a project-tree folder). */
+  kind?: 'file' | 'folder'
+  /** The repository root: only folder paste and reveal actions apply. */
+  root?: boolean
 }
 
 interface FileContextMenuProps {
@@ -27,6 +31,12 @@ interface FileContextMenuProps {
   onDiscard?: (paths: string | string[]) => void
   onIgnore?: (patterns: string[], paths: string[], stopTracking: boolean) => void
   onCopy: (text: string) => void
+  onCopyName?: (path: string) => void
+  onCopyEntry?: (path: string) => void
+  onCutEntry?: (path: string) => void
+  onPasteEntry?: (destination: string) => void
+  canPaste?: boolean
+  onDeleteEntry?: (path: string) => void
   onShowInExplorer?: (path: string) => void
   onOpenDefault?: (path: string) => void
   /** Opens the working-tree source of the file in the workbench preview. */
@@ -85,6 +95,12 @@ function FileContextMenu({
   onDiscard,
   onIgnore,
   onCopy,
+  onCopyName,
+  onCopyEntry,
+  onCutEntry,
+  onPasteEntry,
+  canPaste = false,
+  onDeleteEntry,
   onShowInExplorer,
   onOpenDefault,
   onOpenSource,
@@ -136,7 +152,11 @@ function FileContextMenu({
 
       const root = ref.current
       if (!root) return
-      const items = Array.from(root.querySelectorAll<HTMLElement>(':scope > [role="menuitem"], :scope > .relative > [role="menuitem"]'))
+      const items = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          ':scope > [role="menuitem"]:not([disabled]), :scope > .relative > [role="menuitem"]:not([disabled])'
+        )
+      )
       if (items.length === 0) return
       const index = items.indexOf(document.activeElement as HTMLElement)
 
@@ -179,7 +199,7 @@ function FileContextMenu({
 
     // Focus first actionable item when the menu opens.
     requestAnimationFrame(() => {
-      const first = ref.current?.querySelector<HTMLElement>('[role="menuitem"]')
+      const first = ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
       first?.focus()
     })
 
@@ -197,9 +217,10 @@ function FileContextMenu({
 
   if (!open || !target) return null
 
-  const isDirectory = target.path.replace(/\\/g, '/').endsWith('/')
+  const isRoot = Boolean(target.root)
+  const isDirectory = target.kind ? target.kind === 'folder' : target.path.replace(/\\/g, '/').endsWith('/')
   const folders = ancestorFolders(target.path)
-  const ext = isDirectory ? '' : fileExtension(target.path)
+  const ext = isDirectory || isRoot ? '' : fileExtension(target.path)
   const relativeNative = target.path.replace(/\//g, '\\')
   const canIgnore = !target.conflicted
 
@@ -223,6 +244,12 @@ function FileContextMenu({
   const showLock = Boolean(onToggleLock && !target.conflicted)
   const showStash = Boolean(onStash && !target.conflicted)
   const hasTopActions = showLock || showStash || Boolean(onDiscard)
+  const showTimeline = Boolean(onShowTimeline && !target.untracked && !isDirectory && !isRoot)
+  const showIgnore = Boolean(canIgnore && onIgnore && !isRoot)
+  const hasEntryActions = Boolean(
+    !isRoot && (onCopyEntry || onCutEntry || (isDirectory && onPasteEntry) || onDeleteEntry)
+  )
+  const hasGitSections = Boolean(hasTopActions || showTimeline || showIgnore)
   const hasFileActions = Boolean(fileExists && (onOpenSource || onShowInExplorer || onOpenDefault))
 
   return (
@@ -270,7 +297,7 @@ function FileContextMenu({
         </button>
       )}
 
-      {onShowTimeline && !target.untracked && !isDirectory && (
+      {showTimeline && onShowTimeline && (
         <>
           {hasTopActions && <Separator />}
           <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onShowTimeline(target.path))}>
@@ -280,7 +307,7 @@ function FileContextMenu({
         </>
       )}
 
-      {canIgnore && onIgnore && (
+      {showIgnore && onIgnore && (
         <>
           <Separator />
           <button
@@ -354,18 +381,81 @@ function FileContextMenu({
         </>
       )}
 
-      <Separator />
-      <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopy(fullPath ?? target.path))}>
-        {t.copyFullPath}
-      </button>
-      <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopy(relativeNative))}>
-        {t.copyRelativePath}
-      </button>
+      {hasEntryActions && (
+        <>
+          {hasGitSections && <Separator />}
+          {onCopyEntry && (
+            <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopyEntry(target.path))}>
+              <Copy size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.copyEntry}</span>
+            </button>
+          )}
+          {onCutEntry && (
+            <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCutEntry(target.path))}>
+              <Scissors size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.cutEntry}</span>
+            </button>
+          )}
+          {isDirectory && onPasteEntry && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!canPaste}
+              className={`${ITEM} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`}
+              onClick={() => canPaste && run(() => onPasteEntry(target.path))}
+            >
+              <ClipboardPaste size={14} className="shrink-0 text-secondary-text" aria-hidden />
+              <span>{t.pasteEntry}</span>
+            </button>
+          )}
+          {onDeleteEntry && (
+            <button
+              type="button"
+              role="menuitem"
+              className={ITEM_DANGER}
+              onClick={() => run(() => onDeleteEntry(target.path))}
+            >
+              <Trash2 size={14} className="shrink-0 opacity-90" aria-hidden />
+              <span>{t.delete}</span>
+            </button>
+          )}
+        </>
+      )}
+
+      {isRoot && onPasteEntry && (
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!canPaste}
+          className={`${ITEM} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`}
+          onClick={() => canPaste && run(() => onPasteEntry(target.path))}
+        >
+          <ClipboardPaste size={14} className="shrink-0 text-secondary-text" aria-hidden />
+          <span>{t.pasteEntry}</span>
+        </button>
+      )}
+
+      {!isRoot && (
+        <>
+          {(hasGitSections || hasEntryActions) && <Separator />}
+          <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopy(fullPath ?? target.path))}>
+            {t.copyFullPath}
+          </button>
+          <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopy(relativeNative))}>
+            {t.copyRelativePath}
+          </button>
+          {onCopyName && (
+            <button type="button" role="menuitem" className={ITEM} onClick={() => run(() => onCopyName(target.path))}>
+              {t.copyFileName}
+            </button>
+          )}
+        </>
+      )}
 
       {hasFileActions && (
         <>
-          <Separator />
-          {onOpenSource && !isDirectory && (
+          {(hasGitSections || hasEntryActions || (isRoot && onPasteEntry)) && <Separator />}
+          {onOpenSource && !isDirectory && !isRoot && (
             <button
               type="button"
               role="menuitem"

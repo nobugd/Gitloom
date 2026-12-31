@@ -1,3 +1,5 @@
+import { diffArrays } from 'diff'
+
 export interface DiffHunk {
   header: string
   lines: string[]
@@ -270,6 +272,102 @@ function classifyLoose(line: string): AnnotatedDiffLine['kind'] {
 
 type LineEdit = { kind: 'eq' | 'del' | 'add'; text: string }
 
+export type InlineLineStatus = 'unchanged' | 'added' | 'modified'
+
+export interface InlineDeletedLine {
+  number: number
+  text: string
+}
+
+export interface InlineDeletedBlock {
+  /** 0-based current line index after which the original lines are shown; -1 before the first line. */
+  afterRow: number
+  lines: InlineDeletedLine[]
+  /** Index into `changes` for linking a deleted block back to its insertion/replacement change. */
+  change: number
+}
+
+export interface InlineChange {
+  /** 0-based first row in the current content changed by this group. */
+  startRow: number
+  /** Number of current rows added or replaced; 0 for a pure deletion. */
+  added: number
+  /** Removed original lines, in their original order. */
+  deleted: InlineDeletedLine[]
+  /** 1-based line number in the original text where this change starts. */
+  oldStart: number
+}
+
+export interface InlineFileDiff {
+  statuses: InlineLineStatus[]
+  blocks: InlineDeletedBlock[]
+  changes: InlineChange[]
+  changeCount: number
+}
+
+/**
+ * Line-level edits of `after` against `before` for an inline source view.
+ * `statuses` is indexed by the lines of `after.split('\n')`; removed lines keep
+ * their original 1-based numbers in `blocks` so they can be rendered as the
+ * original content next to the current file.
+ */
+export function inlineFileDiff(before: string | null, after: string): InlineFileDiff | null {
+  const oldLines = before === null ? [] : splitLines(before)
+  const newLines = splitLines(after)
+  const statuses: InlineLineStatus[] = Array.from({ length: after.split('\n').length }, () => 'unchanged')
+  const blocks: InlineDeletedBlock[] = []
+  const changes: InlineChange[] = []
+  let changeCount = 0
+  let oldLine = 1
+  let newRow = 0
+
+  const edits = diffLines(oldLines, newLines)
+  for (let i = 0; i < edits.length;) {
+    // `diffLines` 返回连续编辑；同一组里的删除与新增合成一个修改块。
+    const edit = edits[i]
+    if (edit.kind === 'eq') {
+      oldLine++
+      newRow++
+      i++
+      continue
+    }
+    changeCount++
+    const startRow = newRow
+    const oldStart = oldLine
+    const deleted: InlineDeletedLine[] = []
+    while (i < edits.length && edits[i].kind !== 'eq') {
+      const current = edits[i]
+      if (current.kind === 'del') {
+        deleted.push({ number: oldLine, text: current.text })
+        oldLine++
+      } else {
+        newRow++
+      }
+      i++
+    }
+    const added = newRow - startRow
+    const changeIndex = changes.length
+    changes.push({ startRow, added, deleted, oldStart })
+    if (deleted.length > 0) {
+      blocks.push({ afterRow: added > 0 ? startRow + added - 1 : startRow - 1, lines: deleted, change: changeIndex })
+    }
+    if (added > 0) {
+      const status: InlineLineStatus = deleted.length > 0 ? 'modified' : 'added'
+      for (let row = startRow; row < startRow + added && row < statuses.length; row++) statuses[row] = status
+    }
+  }
+
+  if (changeCount === 0) return null
+  return { statuses, blocks, changes, changeCount }
+}
+
+/** The change block a gutter/hover target at this 0-based current row belongs to. */
+export function inlineChangeAt(diff: InlineFileDiff, row: number): InlineChange | null {
+  const direct = diff.changes.find((change) => change.added > 0 && row >= change.startRow && row < change.startRow + change.added)
+  if (direct) return direct
+  return diff.changes.find((change) => change.added === 0 && Math.max(0, change.startRow - 1) === row) ?? null
+}
+
 export function unifiedPreview(path: string, before: string, after: string): string {
   if (before === after) return `--- a/${path}\n+++ b/${path}\n@@ arquivo inalterado @@\n`
   const oldLines = splitLines(before)
@@ -291,103 +389,18 @@ export function changedLineNumbers(before: string, after: string): number[] {
 }
 
 function diffLines(a: string[], b: string[]): LineEdit[] {
-  let start = 0
-  while (start < a.length && start < b.length && a[start] === b[start]) start++
-  let endA = a.length
-  let endB = b.length
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-    endA--
-    endB--
-  }
-
-  const prefix = a.slice(0, start).map((text) => ({ kind: 'eq' as const, text }))
-  const suffix = a.slice(endA).map((text) => ({ kind: 'eq' as const, text }))
-  const midA = a.slice(start, endA)
-  const midB = b.slice(start, endB)
-
-  if (midA.length === 0) return [...prefix, ...midB.map((text) => ({ kind: 'add' as const, text })), ...suffix]
-  if (midB.length === 0) return [...prefix, ...midA.map((text) => ({ kind: 'del' as const, text })), ...suffix]
-  // Myers keeps a copy of its table per edit: the sum bounds that memory, which
-  // a product alone does not (one line against 250,000).
-  if (midA.length * midB.length > 250_000 || midA.length + midB.length > 2_000) {
-    return [
-      ...prefix,
-      ...midA.map((text) => ({ kind: 'del' as const, text })),
-      ...midB.map((text) => ({ kind: 'add' as const, text })),
-      ...suffix
-    ]
-  }
-
-  return [...prefix, ...myersDiff(midA, midB), ...suffix]
-}
-
-function myersDiff(a: string[], b: string[]): LineEdit[] {
-  const n = a.length
-  const m = b.length
-  const max = n + m
-  const offset = max
-  const v = new Int32Array(2 * max + 1)
-  const trace: Int32Array[] = []
-  v[offset + 1] = 0
-
-  for (let d = 0; d <= max; d++) {
-    trace.push(Int32Array.from(v))
-    for (let k = -d; k <= d; k += 2) {
-      let x =
-        k === -d || (k !== d && v[offset + k - 1] < v[offset + k + 1])
-          ? v[offset + k + 1]
-          : v[offset + k - 1] + 1
-      let y = x - k
-      while (x < n && y < m && a[x] === b[y]) {
-        x++
-        y++
-      }
-      v[offset + k] = x
-      if (x >= n && y >= m) return backtrackMyers(trace, a, b, d)
-    }
-  }
-  return [...a.map((text) => ({ kind: 'del' as const, text })), ...b.map((text) => ({ kind: 'add' as const, text }))]
-}
-
-function backtrackMyers(trace: Int32Array[], a: string[], b: string[], dHit: number): LineEdit[] {
+  if (a.length === 0) return b.map((text) => ({ kind: 'add' as const, text }))
+  if (b.length === 0) return a.map((text) => ({ kind: 'del' as const, text }))
+  // 线性空间 Myers（diffArrays）：远距离少量修改仍是局部改动，超时只作为
+  // 极端完全重写文件的保护，不再按中间段大小把所有行当作替换。
+  const changes = diffArrays(a, b, { timeout: 1_000 })
+  if (!changes) return [...a.map((text) => ({ kind: 'del' as const, text })), ...b.map((text) => ({ kind: 'add' as const, text }))]
   const edits: LineEdit[] = []
-  let x = a.length
-  let y = b.length
-  const offset = a.length + b.length
-
-  for (let d = dHit; d > 0; d--) {
-    const v = trace[d]
-    const k = x - y
-    const prevK = k === -d || (k !== d && v[offset + k - 1] < v[offset + k + 1]) ? k + 1 : k - 1
-    const prevX = v[offset + prevK]
-    const prevY = prevX - prevK
-    while (x > prevX && y > prevY) {
-      edits.push({ kind: 'eq', text: a[x - 1] })
-      x--
-      y--
-    }
-    if (x === prevX) {
-      edits.push({ kind: 'add', text: b[y - 1] })
-      y--
-    } else {
-      edits.push({ kind: 'del', text: a[x - 1] })
-      x--
-    }
+  for (const change of changes) {
+    const kind = change.added ? 'add' : change.removed ? 'del' : 'eq'
+    for (const text of change.value) edits.push({ kind, text })
   }
-  while (x > 0 && y > 0) {
-    edits.push({ kind: 'eq', text: a[x - 1] })
-    x--
-    y--
-  }
-  while (x > 0) {
-    edits.push({ kind: 'del', text: a[x - 1] })
-    x--
-  }
-  while (y > 0) {
-    edits.push({ kind: 'add', text: b[y - 1] })
-    y--
-  }
-  return edits.reverse()
+  return edits
 }
 
 function formatUnified(path: string, edits: LineEdit[]): string {

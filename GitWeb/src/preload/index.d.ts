@@ -247,6 +247,9 @@ export interface Api {
     writeRepoFile: (cwd: string, path: string, content: string) => Promise<void>
     resolveRepoPath: (cwd: string, path: string) => Promise<string>
     pathExists: (fullPath: string) => Promise<boolean>
+    copyRepoEntry: (cwd: string, source: string, destDir: string) => Promise<void>
+    moveRepoEntry: (cwd: string, source: string, destDir: string) => Promise<void>
+    deleteRepoEntry: (cwd: string, path: string) => Promise<void>
   }
   /** The welcome screen's folder for repositories: a suggestion, its checks, and creating it. */
   baseFolder: {

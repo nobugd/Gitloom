@@ -65,6 +65,7 @@ function Preview({ repoPath, filePath, onClose, reload }: Props & { reload: () =
   const Icon = previewIcons[kind]
   const binary = kind === 'image' || kind === 'pdf'
   const [original, setOriginal] = useState<string>()
+  const [head, setHead] = useState<{ key: string; content: string | null }>()
   const [error, setError] = useState('')
   const [truncated, setTruncated] = useState(false)
   const onOpenDefault = () => void window.api.shell.openPath(repoPath, filePath)
@@ -87,6 +88,23 @@ function Preview({ repoPath, filePath, onClose, reload }: Props & { reload: () =
     }).catch(() => { if (active) setError(t.previewTools.readFailed) })
     return () => { active = false }
   }, [repoPath, filePath, binary, t, key])
+
+  useEffect(() => {
+    if (binary) return
+    let active = true
+    // 工作区原文对比 HEAD，修改过的文件在源码视图里直接标出变更并展示原始行。
+    window.api.git.diffFileContents(repoPath, filePath, 'staged').then((diff) => {
+      if (!active) return
+      if (diff.binary || diff.tooLarge) {
+        setHead({ key, content: null })
+        return
+      }
+      const entry = useRepoStore.getState().status?.entries.find((item) => item.path === filePath)
+      const isNew = Boolean(entry && (entry.index === '?' || entry.index === 'A' || entry.worktree === '?' || entry.worktree === 'A'))
+      setHead({ key, content: diff.oldContent ?? (isNew || diff.newContent !== null ? '' : null) })
+    }, () => { if (active) setHead({ key, content: null }) })
+    return () => { active = false }
+  }, [repoPath, filePath, binary, key])
 
   // 只让能无损往返的文本进入编辑器。BOM 不参与全选替换，保存时还原原始换行。
   const source = useMemo(() => {
@@ -171,6 +189,7 @@ function Preview({ repoPath, filePath, onClose, reload }: Props & { reload: () =
 
   const chrome = { headerLeft, headerRight }
   const edit = { filePath, truncated, onChange, saving: Boolean(draft?.saving), ...chrome }
+  const headContent = head?.key === key ? head.content : undefined
 
   return (
     <div ref={pane} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-midnight-base">
@@ -187,8 +206,8 @@ function Preview({ repoPath, filePath, onClose, reload }: Props & { reload: () =
           : kind === 'pdf' ? <PdfPreview {...props} {...chrome} />
           : error ? <>{fallbackBar}<PreviewError message={error} onOpenDefault={onOpenDefault} /></>
           : original === undefined || content === undefined ? <>{fallbackBar}<PreviewLoading label={t.loadingFile} /></>
-          : kind === 'markdown' ? <MarkdownFilePreview {...edit} repoPath={repoPath} content={content} />
-          : <CodePreview {...edit} content={content} />}
+          : kind === 'markdown' ? <MarkdownFilePreview {...edit} repoPath={repoPath} content={content} baseContent={headContent} />
+          : <CodePreview {...edit} content={content} baseContent={headContent} />}
       </Suspense>
     </div>
   )

@@ -42,6 +42,7 @@ jobs:
       sha: ${{ steps.ver.outputs.sha }}
       previous_tag: ${{ steps.ver.outputs.previous_tag }}
       release_id: ${{ steps.draft.outputs.release_id }}
+      signed: ${{ steps.signing.outputs.enabled }}
     defaults:
       run:
         working-directory: GitWeb
@@ -83,6 +84,27 @@ jobs:
       # Gate: nothing gets tagged or published unless this passes.
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate updater signing secrets
+        id: signing
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          enabled=true
+          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            enabled=false
+          else
+            printf 'gitloom signing preflight\n' > "$RUNNER_TEMP/signing-test.txt"
+            if ! npx tauri signer sign --app-version 0.0.0 "$RUNNER_TEMP/signing-test.txt" >/dev/null 2>&1; then
+              enabled=false
+            fi
+          fi
+          if [[ "$enabled" != "true" ]]; then
+            echo "::warning title=Updater signing skipped::TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD cannot sign; publishing unsigned installers without latest.json."
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
       - name: Lint
         run: npm run lint
@@ -198,12 +220,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Disable updater artifacts when signing is unavailable
+        if: needs.prepare.outputs.signed != 'true'
+        run: |
+          node -e "const fs=require('node:fs'); const p='src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.bundle.createUpdaterArtifacts=false; fs.writeFileSync(p, JSON.stringify(c,null,2)+'\\n')"
+
       - name: Build and upload installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.signed == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.signed == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           projectPath: GitWeb
           tauriScript: npx tauri
@@ -260,7 +287,12 @@ jobs:
           echo "----- release-notes.md -----"
           cat release-notes.md
 
+      - name: Note unsigned release
+        if: needs.prepare.outputs.signed != 'true'
+        run: printf '\n> **Aviso:** esta versão foi publicada sem atualização automática assinada porque os segredos de assinatura não estão configurados.\n' >> release-notes.md
+
       - name: Build updater manifest
+        if: needs.prepare.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

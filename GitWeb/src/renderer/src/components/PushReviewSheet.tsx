@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, m } from 'motion/react'
 import {
@@ -43,6 +43,18 @@ function cleanRemoteLabel(url: string | null): string | null {
     .replace(/^https?:\/\/(?:[^@]+@)?/, '')
     .replace(/^git@([^:]+):/, '$1/')
     .replace(/\.git$/, '')
+}
+
+// 弹窗收起和胶囊跟随共用视口坐标。助手隐藏时留出顶部工具栏，靠边时保证长分支名仍在窗口内。
+function pushCenter(pill: HTMLDivElement | null) {
+  const orb = document.querySelector('.edge-orb:not([data-hidden])')?.getBoundingClientRect()
+  if (!orb?.width) return { x: window.innerWidth / 2, y: Math.max(76, window.innerHeight * 0.2) }
+  const margin = (pill?.offsetWidth ?? 0) / 2 + 12
+  const gap = (pill?.offsetHeight ?? 36) / 2 + 10
+  return {
+    x: Math.max(margin, Math.min(window.innerWidth - margin, orb.left + orb.width / 2)),
+    y: orb.top >= gap * 2 ? orb.top - gap : orb.bottom + gap
+  }
 }
 
 // 胶囊在仓库页面之外渲染，切换工作区时仍显示发起推送时的目标。
@@ -176,6 +188,21 @@ function PushReviewSheet(): JSX.Element | null {
   }, [pushPreview, canLaunch, pushBranch, targetLabel])
 
   const panel = useRef<HTMLDivElement>(null)
+  const pill = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!activity) return
+    // 拖动和回弹都通过 transform 完成，尺寸监听捕获不到。只在胶囊存在时更新位置，不触发 React 重绘。
+    let frame: number
+    const follow = () => {
+      const el = pill.current
+      if (!el) return
+      const { x, y } = pushCenter(el)
+      el.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`
+      frame = requestAnimationFrame(follow)
+    }
+    follow()
+    return () => cancelAnimationFrame(frame)
+  }, [activity])
   const closeButton = useRef<HTMLButtonElement>(null)
   useFocusTrap(panel, Boolean(pushPreview), { onEscape: closePushPreview, initialFocusRef: closeButton })
 
@@ -256,10 +283,18 @@ function PushReviewSheet(): JSX.Element | null {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit="leave"
             variants={{
-              leave: (launch: boolean) => launch
-                ? { y: window.innerHeight / 2 - 32, scaleX: 0.34, scaleY: 0.06, borderRadius: 40,
-                    transition: { duration: 0.24, ease: [0.32, 0, 0.2, 1] } }
-                : { opacity: 0, y: -10, scale: 0.985 }
+              leave: (launch: boolean) => {
+                if (!launch) return { opacity: 0, y: -10, scale: 0.985 }
+                const { x, y } = pushCenter(pill.current)
+                const dialog = panel.current!
+                return {
+                  x: x - dialog.offsetLeft - dialog.offsetWidth / 2,
+                  y: y - dialog.offsetTop - dialog.offsetHeight / 2,
+                  scaleX: (pill.current?.offsetWidth ?? 240) / dialog.offsetWidth,
+                  scaleY: 36 / dialog.offsetHeight, borderRadius: 40,
+                  transition: { duration: 0.24, ease: [0.32, 0, 0.2, 1] }
+                }
+              }
             }}
             transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
             className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
@@ -541,7 +576,7 @@ function PushReviewSheet(): JSX.Element | null {
     </div>
     <AnimatePresence propagate>
       {activity && (
-        <m.div key="push-progress" className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center"
+        <m.div key="push-progress" ref={pill} className="pointer-events-none fixed left-0 top-0 z-40 flex w-max"
           initial={{ opacity: 0, y: -10, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 5 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
           <div role={activity.phase === 'failed' ? 'alert' : 'status'} aria-atomic="true"

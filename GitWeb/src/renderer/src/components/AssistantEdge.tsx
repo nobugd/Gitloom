@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, m } from 'motion/react'
 import { CornerDownRight, ListChecks, MessageSquare, MessageSquarePlus, Pin, PinOff, SlidersHorizontal, Smile, Trash2 } from 'lucide-react'
 import { countPendingGates, useAiStore, type ChatUiMessage } from '../store/aiStore'
+import { useRepoStore } from '../store/repoStore'
 import { useT } from '../lib/i18n'
 import { prefersReducedMotion } from '../lib/disintegrate'
 import { openSettings } from '../lib/openAiSettings'
@@ -123,7 +124,10 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
   // A reply counts as read once the chat has been open with it.
   if (panelOpen && seenReply !== lastReply) setSeenReply(lastReply)
   const mood = useGitinMood(!panelOpen && !isBusy && lastReply !== null && lastReply !== seenReply)
-  const status = useGitinStatus(mood)
+  // 推送借用工作表情，保留助手的待确认、错误和未读提醒，不额外显示打字气泡。
+  const pushing = useRepoStore((s) => s.pushActivity?.phase === 'pushing')
+  const face = pushing && (mood === 'idle' || mood === 'sleeping') ? 'working' : mood
+  const status = useGitinStatus(face)
 
   useLayoutEffect(() => {
     if (!menu) return
@@ -319,7 +323,7 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
         }}
       >
         <GitinFace
-          mood={mood}
+          mood={face}
           gaze
           live
           happy={dragging}

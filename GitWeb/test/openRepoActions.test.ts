@@ -54,10 +54,48 @@ beforeEach(() => {
   github.getSession = vi.fn(async () => null)
   useRepoStore.setState({
     currentRepoPath: '/A', status: status('a-main'), branches: [], isBusy: false, error: null,
-    switchBlocked: null, forcePushPrompt: null, view: 'changes', leaveViewGuard: null, selectedFile: null
+    switchBlocked: null, forcePushPrompt: null, pushActivity: null, pushPreview: null, view: 'changes', leaveViewGuard: null, selectedFile: null
   })
   usePullRequestStore.setState({
     remote: { host: 'github.com', owner: 'me', repo: 'r' } as never, user: { login: 'me' } as never, pullRequests: [], detail: null, lastMerged: null, error: null
+  })
+})
+
+describe('后台推送', () => {
+  it('确认立即释放预览，重复操作只发送一次，完成后显示原推送目标', async () => {
+    let finish!: () => void
+    git.push = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    repo().openPushPreview('a-main', 'sync')
+    const task = repo().pushBranch('a-main', 'origin/a-main')
+    expect(repo().pushPreview).toBeNull()
+    expect(repo().pushActivity?.phase).toBe('pushing')
+    repo().openPushPreview('a-main', 'push')
+    expect(await repo().pushBranch('a-main', 'origin/a-main')).toBe(false)
+    expect(git.push).toHaveBeenCalledTimes(1)
+    expect(git.push).toHaveBeenCalledWith('/A', 'a-main', false)
+    finish()
+    expect(await task).toBe(true)
+    expect(repo().pushActivity).toEqual({ repoPath: '/A', target: 'origin/a-main', phase: 'done' })
+    expect(repo().isBusy).toBe(false)
+  })
+
+  it('遇到已推送历史改写时交还原来的强推确认，不自动强推', async () => {
+    const rewritten = allTranslations((messages) => messages.main.git.historyRewritten)[0]
+    git.push = vi.fn().mockRejectedValue(new Error(rewritten))
+    repo().openPushPreview('a-main', 'push')
+    expect(await repo().pushBranch('a-main', 'origin/a-main')).toBe(false)
+    expect(repo()).toMatchObject({ pushActivity: null, pushPreview: null, forcePushPrompt: { branch: 'a-main' } })
+    expect(git.push).toHaveBeenCalledTimes(1)
+  })
+
+  it('旧仓库推送失败时不覆盖新仓库的错误或忙碌状态', async () => {
+    repo().openPushPreview('a-main', 'push')
+    await openAnotherDuring(git, 'push', (d) => {
+      useRepoStore.setState({ isBusy: true, error: 'B' })
+      d.reject(new Error('推送失败'))
+    }, () => repo().pushBranch('a-main', 'origin/a-main'))
+    expect(repo()).toMatchObject({ currentRepoPath: '/B', error: 'B', isBusy: true,
+      pushActivity: { phase: 'failed', repoPath: '/A', error: '推送失败' } })
   })
 })
 

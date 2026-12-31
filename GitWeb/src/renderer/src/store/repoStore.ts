@@ -188,6 +188,7 @@ interface RepoState {
   remoteBranches: string[]
   /** Set when a push was refused because already-pushed commits were rewritten locally. */
   forcePushPrompt: { branch: string } | null
+  pushActivity: { repoPath: string; target: string; phase: 'pushing' | 'done' | 'failed'; error?: string } | null
   pushPreview: { branch: string; mode: 'push' | 'publish' | 'sync' } | null
   /** A switch git refused because it would overwrite these local changes. */
   switchBlocked: { from: string; target: string; remote: boolean; files: string[] } | null
@@ -310,7 +311,7 @@ interface RepoState {
   setLogBranch: (branch: string | null) => Promise<void>
   setLogScope: (scope: 'branch' | 'all') => Promise<void>
   updateBranch: (name: string) => Promise<void>
-  pushBranch: (name: string) => Promise<boolean>
+  pushBranch: (name: string, target: string) => Promise<boolean>
   openPushPreview: (branch: string, mode: 'push' | 'publish' | 'sync') => void
   closePushPreview: () => void
   /**
@@ -567,6 +568,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   remoteBranches: [],
   forcePushPrompt: null,
   pushPreview: null,
+  pushActivity: null,
   switchBlocked: null,
   worktreeBlocked: null,
   branchStashHint: null,
@@ -1690,30 +1692,41 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  openPushPreview: (branch, mode) => set({ pushPreview: { branch, mode }, error: null }),
+  openPushPreview: (branch, mode) => {
+    if (get().pushActivity?.phase === 'pushing') return
+    set({ pushPreview: { branch, mode }, pushActivity: null, error: null })
+  },
   closePushPreview: () => set({ pushPreview: null }),
 
-  pushBranch: async (name) => {
-    const { currentRepoPath, status, remoteBranches } = get()
-    if (!currentRepoPath) return false
+  pushBranch: async (name, target) => {
+    const { currentRepoPath, status, remoteBranches, pushPreview, pushActivity } = get()
+    if (!currentRepoPath || pushPreview?.branch !== name || pushActivity?.phase === 'pushing') return false
+    const task = { repoPath: currentRepoPath, target }
     const generation = repoOpenGeneration
     const needsUpstream =
       status?.branch === name ? !status.upstream : !remoteBranches.some((r) => r.endsWith(`/${name}`))
-    set({ isBusy: true, error: null })
+    // 在首次 await 前撤掉确认框并锁定本次目标。推送可能整合上游，保留当前仓库的 Git 写操作保护。
+    set({ isBusy: true, error: null, pushPreview: null, pushActivity: { ...task, phase: 'pushing' } })
     try {
+      // 有待推送提交的同步也走同一宿主入口，由宿主先 fetch 并按需整合上游。
       await window.api.git.push(currentRepoPath, name, needsUpstream)
-      set({ lastFetchedAt: Date.now() })
-      await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+      if (generation === repoOpenGeneration) {
+        set({ lastFetchedAt: Date.now() })
+        await Promise.all([get().refreshStatus(), get().refreshBranches(), get().refreshLog()])
+      }
+      set({ pushActivity: { ...task, phase: 'done' } })
       return true
     } catch (err) {
-      if (isHistoryRewritten(err)) {
-        if (generation === repoOpenGeneration) set({ forcePushPrompt: { branch: name }, pushPreview: null })
+      if (generation === repoOpenGeneration && isHistoryRewritten(err)) {
+        set({ forcePushPrompt: { branch: name }, pushActivity: null })
       } else {
-        set({ error: describeError(err) })
+        const error = describeError(err)
+        set({ pushActivity: { ...task, phase: 'failed', error }, ...(generation === repoOpenGeneration ? { error } : {}) })
       }
       return false
     } finally {
-      set({ isBusy: false })
+      // 切换仓库后，旧请求不能解锁新仓库正在进行的操作。
+      if (generation === repoOpenGeneration) set({ isBusy: false })
     }
   },
 

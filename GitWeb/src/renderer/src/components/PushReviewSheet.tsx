@@ -16,6 +16,7 @@ import {
 import { isTopOverlay, useFocusTrap } from '../lib/useFocusTrap'
 import { useRepoStore } from '../store/repoStore'
 import DiffViewer from './DiffViewer'
+import { basename } from '../lib/path'
 import { commitTimestamp } from '../lib/commitTimestamp'
 import { useLocale, useT } from '../lib/i18n'
 import type { CommitFile, CommitFileStat, CommitSummary } from '../../../shared/git'
@@ -44,21 +45,14 @@ function cleanRemoteLabel(url: string | null): string | null {
     .replace(/\.git$/, '')
 }
 
-type PushPhase = 'idle' | 'pushing' | 'done'
-
-/**
- * Top-anchored Departure Sheet for Push / Publish confirmation.
- * Visualizes the local -> remote route, lists outgoing commits along an amber
- * timeline rail with per-commit file stats & inline diff preview, and animates
- * a luminous trajectory beam + landed confirmation on actual push.
- */
+// 胶囊在仓库页面之外渲染，切换工作区时仍显示发起推送时的目标。
 function PushReviewSheet(): JSX.Element | null {
   const pushPreview = useRepoStore((s) => s.pushPreview)
   const closePushPreview = useRepoStore((s) => s.closePushPreview)
   const currentRepoPath = useRepoStore((s) => s.currentRepoPath)
   const status = useRepoStore((s) => s.status)
   const remoteBranches = useRepoStore((s) => s.remoteBranches)
-  const sync = useRepoStore((s) => s.sync)
+  const activity = useRepoStore((s) => s.pushActivity)
   const pushBranch = useRepoStore((s) => s.pushBranch)
   const repoError = useRepoStore((s) => s.error)
 
@@ -79,10 +73,8 @@ function PushReviewSheet(): JSX.Element | null {
   const [fileCache, setFileCache] = useState<Record<string, CachedCommitFiles>>({})
   const [expandedFile, setExpandedFile] = useState<{ path: string; diff: string; loading: boolean } | null>(null)
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null)
-  const [phase, setPhase] = useState<PushPhase>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
   const [nowRef] = useState(() => new Date())
-  const closeTimerRef = useRef<number | undefined>(undefined)
 
   const openKey = pushPreview ? `${currentRepoPath ?? ''}:${pushPreview.branch}:${pushPreview.mode}` : null
   const [shownKey, setShownKey] = useState<string | null>(null)
@@ -95,11 +87,17 @@ function PushReviewSheet(): JSX.Element | null {
     setFileCache({})
     setFileError(null)
     setExpandedFile(null)
-    setPhase('idle')
     setLocalError(null)
   }
 
-  useEffect(() => () => window.clearTimeout(closeTimerRef.current), [])
+  const dismiss = useCallback(() => {
+    if (useRepoStore.getState().pushActivity === activity) useRepoStore.setState({ pushActivity: null })
+  }, [activity])
+  useEffect(() => {
+    if (activity?.phase !== 'done') return
+    const timer = window.setTimeout(dismiss, 1800)
+    return () => window.clearTimeout(timer)
+  }, [activity, dismiss])
 
   const branch = pushPreview?.branch ?? ''
   const mode = pushPreview?.mode ?? 'push'
@@ -172,39 +170,14 @@ function PushReviewSheet(): JSX.Element | null {
 
   const selectedCommit = commits.find((c) => c.hash === selectedHash) ?? null
   const selectedDetails = selectedHash ? fileCache[selectedHash] : undefined
-  const canLaunch = phase === 'idle' && !loadingCommits && (total > 0 || isNewRemote)
-
-  const handleClose = useCallback(() => {
-    if (phase === 'pushing') return
-    window.clearTimeout(closeTimerRef.current)
-    closePushPreview()
-  }, [phase, closePushPreview])
-
-  const handleLaunch = useCallback(async () => {
-    if (!pushPreview || !canLaunch) return
-    setLocalError(null)
-    setPhase('pushing')
-    const isCurrentBranch = status?.branch === pushPreview.branch
-    const ok =
-      isCurrentBranch && pushPreview.mode === 'sync'
-        ? await sync()
-        : await pushBranch(pushPreview.branch)
-    if (ok) {
-      setPhase('done')
-      closeTimerRef.current = window.setTimeout(() => {
-        closePushPreview()
-      }, 900)
-    } else {
-      // If forcePushPrompt took over, pushPreview is already cleared by repoStore.
-      setPhase('idle')
-      const err = useRepoStore.getState().error
-      if (err) setLocalError(err)
-    }
-  }, [pushPreview, canLaunch, status?.branch, sync, pushBranch, closePushPreview])
+  const canLaunch = !loadingCommits && (total > 0 || isNewRemote)
+  const handleLaunch = useCallback(() => {
+    if (pushPreview && canLaunch) void pushBranch(pushPreview.branch, targetLabel)
+  }, [pushPreview, canLaunch, pushBranch, targetLabel])
 
   const panel = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
-  useFocusTrap(panel, Boolean(pushPreview), { onEscape: handleClose, initialFocusRef: closeButton })
+  useFocusTrap(panel, Boolean(pushPreview), { onEscape: closePushPreview, initialFocusRef: closeButton })
 
   useEffect(() => {
     if (!pushPreview) return
@@ -212,7 +185,7 @@ function PushReviewSheet(): JSX.Element | null {
       if (e.defaultPrevented || e.isComposing || !isTopOverlay(panel.current)) return
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
-        void handleLaunch()
+        handleLaunch()
       } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && commits.length > 1) {
         e.preventDefault()
         const idx = commits.findIndex((c) => c.hash === selectedHash)
@@ -248,33 +221,29 @@ function PushReviewSheet(): JSX.Element | null {
   }
 
   const heading = mode === 'publish' ? t.publishTitle : mode === 'sync' ? t.syncTitle : t.title
-  const confirmLabel =
-    phase === 'pushing'
-      ? t.pushingTo(targetLabel)
-      : phase === 'done'
-        ? t.pushedTo(targetLabel)
-        : mode === 'publish'
-          ? t.confirmPublish(branch)
-          : mode === 'sync'
-            ? t.confirmSync(total)
-            : t.confirmPush(total)
-  const displayError = localError ?? (phase === 'idle' ? repoError : null)
+  const confirmLabel = mode === 'publish' ? t.confirmPublish(branch) : mode === 'sync' ? t.confirmSync(total) : t.confirmPush(total)
+  const displayError = localError ?? repoError
   const remoteHostLabel = cleanRemoteLabel(remoteUrl)
 
   return createPortal(
-    // 外层按需卸载弹窗时，仍让遮罩和面板完成退出动画。
-    <AnimatePresence propagate>
+    <>
+    {/* 退出动画期间立即释放焦点与鼠标，避免遮罩继续拦截工作区。 */}
+    <div inert={!pushPreview}>
+    <AnimatePresence propagate custom={Boolean(activity)}>
       {pushPreview && (
         <m.div
           key="push-sheet-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit="fade"
+          variants={{ fade: (launch: boolean) => ({
+            opacity: 0, transition: { duration: launch ? 0.26 : 0.16, ease: 'easeOut' }
+          }) }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim/80 px-4 pt-6 pb-[min(7vh,56px)] backdrop-blur-[3px]"
           role="presentation"
           onClick={(e) => {
-            if (e.target === e.currentTarget) handleClose()
+            if (e.target === e.currentTarget) closePushPreview()
           }}
         >
           <m.div
@@ -283,10 +252,15 @@ function PushReviewSheet(): JSX.Element | null {
             role="dialog"
             aria-modal="true"
             aria-label={heading}
-            data-phase={phase}
             initial={{ opacity: 0, y: -14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.985 }}
+            exit="leave"
+            variants={{
+              leave: (launch: boolean) => launch
+                ? { y: window.innerHeight / 2 - 32, scaleX: 0.34, scaleY: 0.06, borderRadius: 40,
+                    transition: { duration: 0.24, ease: [0.32, 0, 0.2, 1] } }
+                : { opacity: 0, y: -10, scale: 0.985 }
+            }}
             transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
             className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
           >
@@ -294,17 +268,11 @@ function PushReviewSheet(): JSX.Element | null {
         <header className="shrink-0 border-b border-default-border bg-coal-raised/45 px-5 pt-4 pb-3.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={`flex size-6 shrink-0 items-center justify-center rounded-[7px] border transition-colors duration-200 ${
-                  phase === 'done'
-                    ? 'border-success-green/40 bg-success-green-soft text-success-green'
-                    : 'border-command-blue/35 bg-command-blue-soft text-command-blue'
-                }`}
-              >
-                {phase === 'done' ? <Check size={13} strokeWidth={2.5} aria-hidden /> : <UploadCloud size={13} aria-hidden />}
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-[7px] border border-command-blue/35 bg-command-blue-soft text-command-blue">
+                <UploadCloud size={13} aria-hidden />
               </span>
               <h2 className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-primary-text">
-                {phase === 'done' ? t.pushedTo(targetLabel) : heading}
+                {heading}
               </h2>
               {remoteHostLabel && (
                 <span className="hidden truncate font-mono text-[11px] text-tertiary-text sm:inline">
@@ -315,8 +283,7 @@ function PushReviewSheet(): JSX.Element | null {
             <button
               type="button"
               ref={closeButton}
-              onClick={handleClose}
-              disabled={phase === 'pushing'}
+              onClick={closePushPreview}
               aria-label={common.close}
               className="btn-ghost size-7 shrink-0 px-0 disabled:opacity-35"
             >
@@ -333,43 +300,16 @@ function PushReviewSheet(): JSX.Element | null {
 
             <div className="push-track relative flex h-6 min-w-0 flex-1 items-center justify-center overflow-hidden">
               <span className="push-track-line" aria-hidden />
-              {phase === 'pushing' && <span className="push-track-beam" aria-hidden />}
-              <span
-                className={`relative z-10 inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors duration-200 ${
-                  phase === 'done'
-                    ? 'border-success-green/45 bg-obsidian-panel text-success-green'
-                    : phase === 'pushing'
-                      ? 'border-command-blue/45 bg-obsidian-panel text-command-blue'
-                      : 'border-warning-amber/35 bg-obsidian-panel text-warning-amber'
-                }`}
-              >
-                {phase === 'pushing' ? (
-                  <Loader2 size={10} className="animate-spin" aria-hidden />
-                ) : phase === 'done' ? (
-                  <Check size={10} strokeWidth={2.5} aria-hidden />
-                ) : (
-                  <ArrowRight size={10} aria-hidden />
-                )}
-                <span>
-                  {loadingCommits
-                    ? t.loadingCommits
-                    : phase === 'done'
-                      ? t.pushedTo(targetLabel)
-                      : t.commitsReady(total)}
-                </span>
+              <span className="relative z-10 inline-flex items-center gap-1.5 rounded-pill border border-warning-amber/35 bg-obsidian-panel px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-warning-amber">
+                <ArrowRight size={10} aria-hidden />
+                {loadingCommits ? t.loadingCommits : t.commitsReady(total)}
               </span>
             </div>
 
-            <span
-              className={`inline-flex h-7 max-w-[40%] shrink-0 items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] font-medium transition-colors duration-300 ${
-                phase === 'done'
-                  ? 'push-land-pop border-success-green/50 bg-success-green-soft text-success-green'
-                  : 'border-default-border bg-obsidian-panel text-primary-text'
-              }`}
-            >
-              <Cloud size={12} className={`shrink-0 ${phase === 'done' ? 'text-success-green' : 'text-command-blue'}`} aria-hidden />
+            <span className="inline-flex h-7 max-w-[40%] shrink-0 items-center gap-1.5 rounded-[7px] border border-default-border bg-obsidian-panel px-2.5 text-[12px] font-medium text-primary-text">
+              <Cloud size={12} className="shrink-0 text-command-blue" aria-hidden />
               <span className="truncate font-mono">{targetLabel}</span>
-              {isNewRemote && phase !== 'done' && (
+              {isNewRemote && (
                 <span className="rounded-pill bg-command-blue-soft px-1.5 py-px text-[10px] font-semibold text-command-blue">
                   {t.newRemoteBadge}
                 </span>
@@ -409,9 +349,7 @@ function PushReviewSheet(): JSX.Element | null {
                         {commits.length > 1 && (index > 0 || !isLast) && (
                           <span
                             aria-hidden
-                            className={`pointer-events-none absolute left-3 w-[1.5px] transition-colors duration-300 ${
-                              phase === 'done' ? 'bg-success-green/60' : 'bg-warning-amber/45'
-                            } ${
+                            className={`pointer-events-none absolute left-3 w-[1.5px] transition-colors duration-300 bg-warning-amber/45 ${
                               index === 0
                                 ? 'top-[15.5px] -bottom-0.5'
                                 : isLast
@@ -422,6 +360,7 @@ function PushReviewSheet(): JSX.Element | null {
                         )}
                         <button
                           type="button"
+                          aria-label={commit.shortHash + ' · ' + commit.summary}
                           onClick={() => {
                             setSelectedHash(commit.hash)
                             setExpandedFile(null)
@@ -431,11 +370,7 @@ function PushReviewSheet(): JSX.Element | null {
                           }`}
                         >
                           <span className="relative z-10 mt-[5px] flex size-[9px] shrink-0 items-center justify-center">
-                            {phase === 'done' ? (
-                              <span className="size-[9px] rounded-full bg-success-green transition-transform duration-200" />
-                            ) : (
-                              <span className="size-[9px] rounded-full border-[1.75px] border-warning-amber bg-obsidian-panel" />
-                            )}
+                            <span className="size-[9px] rounded-full border-[1.75px] border-warning-amber bg-obsidian-panel" />
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="truncate text-[12px] font-medium leading-[17px] text-primary-text" title={commit.summary}>
@@ -583,8 +518,7 @@ function PushReviewSheet(): JSX.Element | null {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={handleClose}
-              disabled={phase === 'pushing'}
+              onClick={closePushPreview}
               className="btn-secondary h-[30px] px-3 text-[12px]"
             >
               {common.cancel}
@@ -593,19 +527,9 @@ function PushReviewSheet(): JSX.Element | null {
               type="button"
               onClick={() => void handleLaunch()}
               disabled={!canLaunch}
-              className={`push-launch-btn inline-flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[12px] font-medium transition-[background-color,scale,opacity] duration-150 enabled:active:scale-[0.98] disabled:opacity-45 ${
-                phase === 'done'
-                  ? 'bg-success-green text-white'
-                  : 'btn-primary'
-              }`}
+              className="push-launch-btn btn-primary rounded-[7px] px-3.5 text-[12px] disabled:opacity-45"
             >
-              {phase === 'pushing' ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden />
-              ) : phase === 'done' ? (
-                <Check size={13} strokeWidth={2.6} className="push-land-pop" aria-hidden />
-              ) : (
-                <UploadCloud size={13} aria-hidden />
-              )}
+              <UploadCloud size={13} aria-hidden />
               <span>{confirmLabel}</span>
             </button>
           </div>
@@ -613,7 +537,33 @@ function PushReviewSheet(): JSX.Element | null {
           </m.div>
         </m.div>
       )}
-    </AnimatePresence>,
+    </AnimatePresence>
+    </div>
+    <AnimatePresence propagate>
+      {activity && (
+        <m.div key="push-progress" className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center"
+          initial={{ opacity: 0, y: -10, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 5 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
+          <div role={activity.phase === 'failed' ? 'alert' : 'status'} aria-atomic="true"
+            className="relative flex h-9 max-w-[min(80vw,480px)] items-center gap-2 overflow-hidden rounded-pill border border-default-border bg-obsidian-panel px-3.5 text-caption font-medium text-primary-text shadow-floating">
+            {activity.phase === 'pushing' ? <Loader2 size={14} className="shrink-0 animate-spin text-command-blue" aria-hidden />
+              : activity.phase === 'done' ? <Check size={14} className="shrink-0 text-success-green" aria-hidden />
+              : <AlertTriangle size={14} className="shrink-0 text-danger-red" aria-hidden />}
+            <span className={activity.error ? 'pointer-events-auto truncate' : 'truncate'} title={activity.error}>
+              {activity.repoPath !== currentRepoPath && `${basename(activity.repoPath)} · `}
+              {activity.phase === 'pushing' ? t.pushingTo(activity.target)
+                : activity.phase === 'done' ? t.pushedTo(activity.target) : `${activity.target} · ${activity.error}`}
+            </span>
+            {activity.phase === 'pushing' && <span className="push-track-beam" aria-hidden />}
+            {activity.phase === 'failed' && (
+              <button type="button" className="btn-ghost pointer-events-auto size-6 shrink-0 px-0" title={common.close}
+                aria-label={common.close} onClick={dismiss}><X size={13} aria-hidden /></button>
+            )}
+          </div>
+        </m.div>
+      )}
+    </AnimatePresence>
+    </>,
     document.body
   )
 }

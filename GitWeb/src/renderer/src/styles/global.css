@@ -7300,8 +7300,7 @@
 .wb-history-menu-item svg { color: var(--color-tertiary-text); flex-shrink: 0; }
 .wb-history-menu-item:disabled { opacity: .4; }
 
-/* Push Departure Sheet: luminous local->remote trajectory beam & landing pop
-   (sheet entrance/exit itself is driven by Motion spring AnimatePresence). */
+/* 推送确认框的分支连线及悬浮胶囊的进度光带。 */
 .push-track-line {
   position: absolute;
   inset-inline: 0;
@@ -7315,12 +7314,9 @@
   );
   transition: background-color 240ms ease;
 }
-.push-sheet[data-phase='done'] .push-track-line {
-  background: color-mix(in srgb, var(--color-success-green) 65%, transparent);
-}
 .push-track-beam {
   position: absolute;
-  top: 50%;
+  bottom: 0;
   left: 0;
   width: 38%;
   height: 2px;
@@ -7329,35 +7325,14 @@
   background: linear-gradient(90deg, transparent, var(--color-command-blue), transparent);
   animation: push-beam-glide 950ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.push-land-pop {
-  animation: push-land-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes push-backdrop-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes push-sheet-in {
-  from { opacity: 0; transform: translateY(-16px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 @keyframes push-beam-glide {
   0% { transform: translate(-40%, -50%); opacity: 0; }
   25% { opacity: 1; }
   75% { opacity: 1; }
   100% { transform: translate(260%, -50%); opacity: 0; }
 }
-@keyframes push-land-pop {
-  0% { transform: scale(0.86); }
-  60% { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .push-sheet-backdrop,
-  .push-sheet,
-  .push-track-beam,
-  .push-land-pop {
-    animation: none;
-  }
+  .push-track-beam { animation: none; }
 }
 
 /* Global Command Palette (cmdk) */

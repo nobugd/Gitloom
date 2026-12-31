@@ -145,6 +145,7 @@ const DEFAULT_CHAT_WIDTH = 400
 const INBOX_POLL_MS = 5 * 60 * 1000
 
 function App(): JSX.Element {
+  const showPush = useRepoStore((s) => Boolean(s.pushPreview || s.pushActivity))
   const [show, setShow] = useState(false)
   useEffect(() => {
     const open = (): void => setShow(true)
@@ -167,6 +168,9 @@ function App(): JSX.Element {
   return (
     <>
       <AppContent />
+      <Suspense fallback={null}>
+        <AnimatePresence>{showPush && <PushReviewSheet />}</AnimatePresence>
+      </Suspense>
       <PageFindHost />
       <FileDraftGuard />
       {show && <Suspense fallback={null}><ShortcutsDialog close={() => setShow(false)} /></Suspense>}
@@ -190,7 +194,6 @@ function AppContent(): JSX.Element {
   const [restored, setRestored] = useState(false)
   const fileInsightOpen = useRepoStore((s) => s.fileInsight !== null)
   const rebasePlannerOpen = useRepoStore((s) => s.rebasePlannerOpen)
-  const pushPreviewOpen = useRepoStore((s) => s.pushPreview !== null)
   const colorScheme = useAppSettingsStore((s) => s.settings?.colorScheme ?? 'system')
   const darkSurface = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   const welcomePending = useAppSettingsStore((s) => s.settings?.welcomePending ?? false)
@@ -623,9 +626,6 @@ function AppContent(): JSX.Element {
       </div>
 
       {rebasePlannerOpen && <Suspense fallback={null}><RebasePlannerDialog /></Suspense>}
-      <Suspense fallback={null}>
-        <AnimatePresence>{pushPreviewOpen && <PushReviewSheet />}</AnimatePresence>
-      </Suspense>
       </div>
     </div>
     {aboutLayer}

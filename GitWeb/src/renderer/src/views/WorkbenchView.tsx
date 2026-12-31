@@ -49,6 +49,7 @@ function WorkbenchView(): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
   const selectedCommit = useRepoStore((s) => s.selectedCommit)
+  const clearSelectedCommit = useRepoStore((s) => s.clearSelectedCommit)
   const commitDiffText = useRepoStore((s) => s.commitDiffText)
   const log = useRepoStore((s) => s.log)
 
@@ -308,20 +309,35 @@ function WorkbenchView(): JSX.Element {
           </div>
         )}
         {selectedCommit && (
-          <button
-            type="button"
-            onClick={() => setActiveDiffSource('commit')}
-            className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center gap-1.5 rounded-sm border px-2 text-caption font-medium leading-4 transition-colors ${
+          <div
+            className={`flex h-7 max-w-[min(36vw,440px)] shrink-0 items-center rounded-sm border transition-colors ${
               showCommitDiff
                 ? 'border-default-border bg-active-overlay text-primary-text'
                 : 'border-transparent text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
             }`}
-            title={selectedCommit.selectedPath ?? selectedCommitInfo?.summary ?? t.commitDiff}
           >
-            <GitCommitHorizontal size={12} className="shrink-0 text-warning-amber" aria-hidden />
-            <span className="font-mono text-tertiary-text">{selectedCommitInfo?.shortHash ?? selectedCommit.hash.slice(0, 7)}</span>
-            {selectedCommit.selectedPath && <span className="truncate">{fileBase(selectedCommit.selectedPath)}</span>}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveDiffSource('commit')}
+              className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-caption font-medium leading-4"
+              title={selectedCommit.selectedPath ?? selectedCommitInfo?.summary ?? t.commitDiff}
+            >
+              <GitCommitHorizontal size={12} className="shrink-0 text-warning-amber" aria-hidden />
+              <span className="font-mono text-tertiary-text">{selectedCommitInfo?.shortHash ?? selectedCommit.hash.slice(0, 7)}</span>
+              {selectedCommit.selectedPath && <span className="truncate">{fileBase(selectedCommit.selectedPath)}</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearSelectedCommit()
+                if (activeDiffSource === 'commit') setActiveDiffSource('working')
+              }}
+              aria-label={t.commitDiff}
+              className="flex size-5 shrink-0 items-center justify-center rounded-sm text-tertiary-text hover:text-primary-text"
+            >
+              <X size={10} aria-hidden />
+            </button>
+          </div>
         )}
       </div>
       <span className="min-w-1 flex-1" />

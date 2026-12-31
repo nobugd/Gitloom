@@ -143,11 +143,71 @@ export function splitPatchByFile(patch: string): { path: string; diff: string }[
   return files
 }
 
-export function extractHunkPatch(file: ParsedFileDiff, hunkIndex: number): string {
-  const hunk = file.hunks[hunkIndex]
-  if (!hunk) return ''
+// Git 会把相距很近的改动合在同一个 @@ 区块中。界面和写入共用原始补丁的
+// 连续增删行边界，避免按界面序号操作时连带改动相邻的另一段。
+export function changeBlocks(hunks: DiffHunk[]) {
+  const blocks: { hunk: DiffHunk; start: number; end: number; side: 'old' | 'new'; line: number }[] = []
+  for (const hunk of hunks) {
+    let oldLine = hunk.oldStart
+    let newLine = hunk.newStart
+    for (let i = 0; i < hunk.lines.length;) {
+      const start = i
+      const before = newLine
+      // 无换行标记附属于上一行，不占行号，也不能单独形成可操作区块。
+      if (!/^[+-]/.test(hunk.lines[i])) {
+        if (!hunk.lines[i].startsWith('\\')) {
+          oldLine++
+          newLine++
+        }
+        i++
+        continue
+      }
+      while (i < hunk.lines.length && /^[+\\-]/.test(hunk.lines[i])) {
+        if (hunk.lines[i][0] === '-') oldLine++
+        if (hunk.lines[i][0] === '+') newLine++
+        i++
+      }
+      // 操作条跟在本段最后一行。纯删除只能锚定左侧的旧行号。
+      const added = newLine > before
+      blocks.push({ hunk, start, end: i, side: added ? 'new' : 'old', line: (added ? newLine : oldLine) - 1 })
+    }
+  }
+  return blocks
+}
+
+export function extractHunkPatch(file: ParsedFileDiff, blockIndex: number, reverse: boolean): string {
+  const block = changeBlocks(file.hunks)[blockIndex]
+  if (!block) return ''
+  const { hunk, start, end } = block
   const preamble = ensureDiffPreamble(file)
-  return `${preamble.join('\n')}\n${hunk.header}\n${hunk.lines.join('\n')}\n`
+  if (file.oldPath === '/dev/null' || file.newPath === '/dev/null') {
+    // 新增、删除带有文件级元数据，不能把它们混入局部补丁。
+    if (file.hunks.length !== 1 || start !== 0 || end !== hunk.lines.length) return ''
+    return [...preamble, hunk.header, ...hunk.lines, ''].join('\n')
+  }
+
+  // 正向暂存以索引为基准，反向丢弃/取消暂存以新版本为基准。
+  // 未选中的段只保留基准侧作为上下文，包含对应的「末尾无换行」标记。
+  const lines: string[] = []
+  let omitted = false
+  let delta = 0
+  for (const [i, line] of hunk.lines.entries()) {
+    if (line.startsWith('\\')) {
+      if (!omitted) lines.push(line)
+      continue
+    }
+    const selected = i >= start && i < end
+    omitted = !selected && line[0] === (reverse ? '-' : '+')
+    if (omitted) continue
+    if (selected) delta += line[0] === '+' ? 1 : -1
+    lines.push(selected ? line : ' ' + line.slice(1))
+  }
+  const base = reverse ? hunk.newStart : hunk.oldStart
+  const oldCount = reverse ? hunk.newCount - delta : hunk.oldCount
+  const newCount = oldCount + delta
+  const header = !oldCount || !newCount ? hunk.header : `@@ -${base},${oldCount} +${base},${newCount} @@`
+  const headers = preamble.filter((line) => !/^(old mode|new mode|index) /.test(line))
+  return [...headers, header, ...lines, ''].join('\n')
 }
 
 function ensureDiffPreamble(file: ParsedFileDiff): string[] {

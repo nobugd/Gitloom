@@ -16,6 +16,7 @@ import {
   Languages,
   Monitor,
   Palette,
+  RefreshCw,
   ScanSearch,
   Settings2,
   ShieldBan,
@@ -130,6 +131,20 @@ function GeneralPanel(): JSX.Element {
           </div>
         </div>
         <ReorganizeReposDialog open={reorganizeOpen} onClose={() => setReorganizeOpen(false)} />
+      </section>
+
+      <section className="flex flex-col gap-2.5">
+        <h2 className="settings-heading">{t.refresh.heading}</h2>
+        <div className="settings-group">
+          <SettingRow
+            icon={RefreshCw}
+            tone="blue"
+            label={t.refresh.auto}
+            description={t.refresh.autoHint}
+            checked={settings?.autoRefreshRepos ?? DEFAULT_APP_SETTINGS.autoRefreshRepos}
+            onChange={(checked) => updateSettings({ autoRefreshRepos: checked })}
+          />
+        </div>
       </section>
 
       <section className="flex flex-col gap-2.5">

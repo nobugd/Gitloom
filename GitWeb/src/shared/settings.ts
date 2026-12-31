@@ -89,6 +89,9 @@ export interface AppSettings {
   // When true, clones land in <base folder>/<account>/<repository> instead of
   // directly in the base folder.
   cloneOrganizeByOwner: boolean
+  // When true, the start screen checks recent repository status automatically;
+  // false leaves checks to the manual refresh buttons.
+  autoRefreshRepos: boolean
   // Name and e-mail per account; a profile with a folder is applied to the
   // repositories below it through includeIf (see main/gitIdentity.ts).
   identityProfiles: IdentityProfile[]

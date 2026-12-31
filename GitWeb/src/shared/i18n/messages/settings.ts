@@ -50,6 +50,12 @@ const ptBR = {
     organizeByOwnerHint:
       'Ao clonar, cria uma pasta para cada conta dentro da pasta escolhida: pasta › conta › repositório.'
   },
+  refresh: {
+    heading: 'Atualização dos repositórios',
+    auto: 'Atualizar o estado dos repositórios recentes automaticamente',
+    autoHint:
+      'Ativado, a tela inicial verifica todos os repositórios recentes periodicamente e ao voltar para ela. Desative para atualizar manualmente: só "Atualizar todos os repositórios" ou o botão de busca de um repositório verifica.'
+  },
   reorganize: {
     rowLabel: 'Reorganizar repositórios',
     rowHint: 'Move os repositórios que já estão no computador para pasta › conta › repositório. Mostra o que vai mudar antes de mover.',
@@ -434,6 +440,12 @@ const en: M = {
     organizeByOwnerHint:
       'When cloning, creates one folder per account inside the chosen folder: folder › account › repository.'
   },
+  refresh: {
+    heading: 'Repository refresh',
+    auto: 'Refresh recent repository status automatically',
+    autoHint:
+      'When on, the home screen checks every recent repository periodically and when you return to it. Turn off for manual refresh: only "Refresh all repositories" or a repository\u2019s fetch button checks.'
+  },
   reorganize: {
     rowLabel: 'Reorganize repositories',
     rowHint: 'Moves the repositories already on this computer to folder › account › repository. Shows what will change before moving.',
@@ -813,6 +825,12 @@ const es: M = {
     organizeByOwner: 'Organizar por cuenta',
     organizeByOwnerHint:
       'Al clonar, crea una carpeta por cuenta dentro de la carpeta elegida: carpeta › cuenta › repositorio.'
+  },
+  refresh: {
+    heading: 'Actualización de repositorios',
+    auto: 'Actualizar automáticamente el estado de los repositorios recientes',
+    autoHint:
+      'Activado, la pantalla de inicio revisa todos los repositorios recientes periódicamente y al volver a ella. Desactívalo para actualizar manualmente: solo "Actualizar todos los repositorios" o el botón de búsqueda de un repositorio comprueba.'
   },
   reorganize: {
     rowLabel: 'Reorganizar repositorios',
@@ -1194,6 +1212,12 @@ const zhCN: M = {
     organizeByOwner: '克隆时按账号分目录存放',
     organizeByOwnerHint:
       '克隆仓库时按「主文件夹 / 账号 / 仓库」自动归类，方便区分个人与公司项目。'
+  },
+  refresh: {
+    heading: '仓库状态刷新',
+    auto: '自动刷新最近仓库状态',
+    autoHint:
+      '开启时，首页会定时检查所有最近仓库，并在回到首页时立即检查。关闭后改为手动刷新：只有点击「刷新所有仓库」或单个仓库的抓取按钮才会检查状态。'
   },
   reorganize: {
     rowLabel: '重新整理仓库',

@@ -593,7 +593,7 @@ function PushReviewSheet(): JSX.Element | null {
               type="button"
               onClick={() => void handleLaunch()}
               disabled={!canLaunch}
-              className={`push-launch-btn inline-flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[12px] font-medium transition-[background-color,transform,opacity] duration-150 active:scale-[0.97] disabled:opacity-45 ${
+              className={`push-launch-btn inline-flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[12px] font-medium transition-[background-color,scale,opacity] duration-150 enabled:active:scale-[0.98] disabled:opacity-45 ${
                 phase === 'done'
                   ? 'bg-success-green text-white'
                   : 'btn-primary'

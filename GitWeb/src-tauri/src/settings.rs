@@ -64,6 +64,7 @@ pub fn default_app_settings() -> Value {
         "cloneBaseFolders": [],
         "lastCloneBaseFolder": null,
         "cloneOrganizeByOwner": false,
+        "autoRefreshRepos": true,
         "identityProfiles": [],
         "aiProtectedBranches": [],
         "aiConfirmDanger": false,
@@ -172,6 +173,7 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
     let last_clone = stored.get("lastCloneBaseFolder").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty());
     out.insert("lastCloneBaseFolder".into(), json!(last_clone));
     out.insert("cloneOrganizeByOwner".into(), pick_bool("cloneOrganizeByOwner"));
+    out.insert("autoRefreshRepos".into(), pick_bool("autoRefreshRepos"));
     out.insert("identityProfiles".into(), json!(sanitize_profiles(stored.get("identityProfiles").unwrap_or(&Value::Null))));
     out.insert("aiProtectedBranches".into(), json!(sanitize_branch_list(stored.get("aiProtectedBranches").unwrap_or(&Value::Null))));
     out.insert("aiConfirmDanger".into(), pick_bool("aiConfirmDanger"));
@@ -711,6 +713,7 @@ mod tests {
         assert_eq!(settings["cloneBaseFolders"], json!(["C:\\a\\", "D:\\b"]));
         assert_eq!(settings["lastCloneBaseFolder"], Value::Null);
         assert_eq!(settings["welcomePending"], json!(false));
+        assert_eq!(settings["autoRefreshRepos"], json!(true));
         assert_eq!(
             settings["identityProfiles"],
             json!([{ "id": "1", "account": null, "folder": null, "name": "Ana", "email": "ana@x.com" }])

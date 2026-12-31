@@ -50,6 +50,18 @@ describe('差异查看器', () => {
     }
   })
 
+  it('同一区块的纯删除和替换分开操作，末尾上下文的无换行标记不产生按钮', () => {
+    const patch = '@@ -1,4 +1,3 @@\n-first\n next\n-left\n+right\n last\n\\ No newline at end of file\n'
+    for (const full of [true, false]) {
+      const [section] = buildDiff(patch, 'a.ts', 'first\nnext\nleft\nlast', 'next\nright\nlast', full, false, true)
+      expect(section.targets).toEqual([
+        { side: 'old', line: 1, hunk: 0 },
+        { side: 'new', line: 2, hunk: 1 }
+      ])
+      expect(section.file.getSplitRightLine(2).value).toContain('right')
+    }
+  })
+
   it('二进制和纯元数据补丁保留原始说明', () => {
     const diff = 'diff --git a/icon.png b/icon.png\nBinary files a/icon.png and b/icon.png differ\n'
     const [section] = buildDiff(diff, undefined, null, null, true, false)

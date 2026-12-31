@@ -22,10 +22,21 @@ for (const [name, grammar] of Object.entries(extra)) {
   if (!diffEngine.registered(name)) diffEngine.register(name, grammar)
 }
 
+// 预览和编辑共用语法规则、体积限制及失败降级，编辑器只把标记转换为文档区间。
+export function highlightTree(code: string, lang: string, lineCount: number): RootContent[] | null {
+  if (lang === 'plaintext' || !engine.registered(lang) || lineCount > 8000 ||
+      code.length > 307200 || new TextEncoder().encode(code).length > 307200) return null
+  try {
+    return engine.highlight(lang, code).children
+  } catch {
+    return null
+  }
+}
+
 export function highlightCodeLines(code: string, lang: string): ReactNode[] {
   const plain = code.split('\n')
-  if (lang === 'plaintext' || !engine.registered(lang) || plain.length > 8000 ||
-      code.length > 307200 || new TextEncoder().encode(code).length > 307200) return plain
+  const tree = highlightTree(code, lang, plain.length)
+  if (!tree) return plain
 
   // 先解析整份源码，再逐层按换行拆开节点。跨行注释和字符串在每行保留完整父级样式。
   function split(nodes: RootContent[]): ReactNode[][] {
@@ -49,7 +60,7 @@ export function highlightCodeLines(code: string, lang: string): ReactNode[] {
     return rows
   }
   try {
-    return split(engine.highlight(lang, code).children)
+    return split(tree)
   } catch {
     return plain
   }

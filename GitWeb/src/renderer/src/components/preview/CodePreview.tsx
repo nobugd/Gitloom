@@ -1,10 +1,12 @@
 import { useT } from '../../lib/i18n'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Search, WrapText } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { detectLanguageFromPath, highlightCodeLines, languageDisplayName } from '../../lib/syntaxHighlight'
 import { isOverlayActive } from '../../lib/useFocusTrap'
 import FloatingFindBar from '../FloatingFindBar'
+
+const CodeEditor = lazy(() => import('./CodeEditor'))
 
 export const toolbar = 'flex min-h-[34px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-default-border bg-obsidian-panel px-2.5 py-1 text-caption text-secondary-text [&_button]:inline-flex [&_button]:items-center [&_button]:justify-center [&_button]:gap-1 [&_button]:rounded-sm [&_button]:px-1.5 [&_button]:py-1 [&_button]:transition-colors [&_button:hover:not(:disabled)]:bg-hover-overlay [&_button:hover:not(:disabled)]:text-primary-text [&_button[aria-pressed=true]]:bg-command-blue-soft [&_button[aria-pressed=true]]:text-command-blue [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-40'
 
@@ -15,14 +17,16 @@ interface Props {
   headerLeft?: ReactNode
   headerRight?: ReactNode
   hideToolbar?: boolean
+  onChange?: (text: string) => void
+  saving?: boolean
 }
 
-export default function CodePreview({ content, filePath, truncated, headerLeft, headerRight, hideToolbar = false }: Props): JSX.Element {
+export default function CodePreview({ content, filePath, truncated, headerLeft, headerRight, hideToolbar = false, onChange, saving = false }: Props): JSX.Element {
   const messages = useT()
   const t = messages.topBar.previewTools
   const lang = detectLanguageFromPath(filePath)
   const lines = useMemo(() => content.split('\n'), [content])
-  const tokens = useMemo(() => highlightCodeLines(content, lang), [content, lang])
+  const tokens = useMemo(() => onChange ? [] : highlightCodeLines(content, lang), [content, lang, onChange])
   const [wrap, setWrap] = useState(false)
   const [copy, setCopy] = useState('')
   const [open, setOpen] = useState(false)
@@ -31,7 +35,7 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
-  const virtual = lines.length > 400
+  const virtual = !onChange && lines.length > 400
   const list = useVirtualizer({
     count: lines.length, enabled: virtual, getScrollElement: () => scroll.current,
     estimateSize: () => 22, overscan: 8
@@ -40,11 +44,11 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
 
   // 搜索原文而非 DOM，否则虚拟列表未挂载的行无法参与查找。
   const matches = useMemo(() => {
-    const result: { row: number; start: number }[] = []
+    const result: { row: number; start: number; end: number }[] = []
     if (!open || !query) return result
     const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), sensitive ? 'g' : 'gi')
     lines.forEach((line, row) => {
-      for (const hit of line.matchAll(pattern)) result.push({ row, start: hit.index })
+      for (const hit of line.matchAll(pattern)) result.push({ row, start: hit.index, end: hit.index + query.length })
     })
     return result
   }, [lines, open, query, sensitive])
@@ -88,8 +92,8 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
         <span className={wrap ? 'min-w-0 pr-4 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'pr-4 whitespace-pre'}>
           {active?.row === i ? <>
             {line.slice(0, active.start)}
-            <mark className="rounded-[2px] bg-warning-amber/40 text-primary-text ring-1 ring-warning-amber" ref={reveal}>{line.slice(active.start, active.start + query.length)}</mark>
-            {line.slice(active.start + query.length)}
+            <mark className="rounded-[2px] bg-warning-amber/40 text-primary-text ring-1 ring-warning-amber" ref={reveal}>{line.slice(active.start, active.end)}</mark>
+            {line.slice(active.end)}
           </> : tokens[i]}
         </span>
       </div>
@@ -97,7 +101,7 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
   }
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-midnight-base">
+    <div ref={onChange ? scroll : undefined} className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-midnight-base">
       {!hideToolbar && (
         <div className={`diff-file-head ${toolbar}`}>
           {headerLeft && <div className="min-w-0 flex-1">{headerLeft}</div>}
@@ -125,14 +129,16 @@ export default function CodePreview({ content, filePath, truncated, headerLeft, 
       <FloatingFindBar open={open} inputRef={input} query={query} placeholder={t.find} className={`absolute right-3 ${hideToolbar ? 'top-2.5' : 'top-10'} z-20`}
         onQueryChange={(value) => { setQuery(value); setIndex(0) }} caseSensitive={sensitive}
         onToggleCaseSensitive={() => { setSensitive(!sensitive); setIndex(0) }}
-        activeIndex={index} matchCount={matches.length} onClose={() => setOpen(false)}
+        activeIndex={index} matchCount={matches.length} onClose={() => { setOpen(false); scroll.current?.querySelector<HTMLElement>('.cm-content')?.focus() }}
         onPrev={() => setIndex((index + matches.length - 1) % (matches.length || 1))}
         onNext={() => setIndex((index + 1) % (matches.length || 1))} />
-      <div ref={scroll} className="hljs min-h-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
-        {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
-          {list.getVirtualItems().map((item) => row(item.index, item.start))}
-        </div> : lines.map((_, i) => row(i))}
-      </div>
+      {onChange ? <CodeEditor {...{ filePath, content, wrap, active, saving, onChange }} /> : (
+        <div ref={scroll} className="hljs min-h-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
+          {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
+            {list.getVirtualItems().map((item) => row(item.index, item.start))}
+          </div> : lines.map((_, i) => row(i))}
+        </div>
+      )}
     </div>
   )
 }

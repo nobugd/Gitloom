@@ -17,6 +17,7 @@ import {
 import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS, WORKBENCH_MIN_COMMIT_LIST_WIDTH } from '../store/workbenchLayoutStore'
 import { useT } from '../lib/i18n'
+import { isOverlayActive } from '../lib/useFocusTrap'
 import ChangesView from './ChangesView'
 import { HistoryView, StashesView } from './workbenchTabs'
 import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
@@ -100,7 +101,7 @@ function WorkbenchView(): JSX.Element {
   // Alt+1 toggles the Project file explorer, matching IDEA's shortcut.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === '1') {
+      if (!isOverlayActive() && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === '1') {
         e.preventDefault()
         toggleLeftTool('project')
       }

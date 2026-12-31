@@ -12,6 +12,8 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
   return { promise, resolve, reject }
 }
 
+const readRepoFile = vi.fn()
+const writeRepoFile = vi.fn()
 const status = vi.fn()
 const stage = vi.fn()
 const unstage = vi.fn()
@@ -36,6 +38,7 @@ const deviceFlowStart = vi.fn()
 const deviceFlowPoll = vi.fn()
 vi.stubGlobal('window', {
   api: {
+    fs: { readRepoFile, writeRepoFile },
     git: {
       repositoryRoot: async (path: string) => path,
       status,
@@ -83,7 +86,7 @@ function repoStatus(branch: string, upstream: string | null, paths: string[] = [
 }
 
 beforeEach(() => {
-  for (const fn of [status, stage, unstage, graphLog, commit, push, init, initialCommit, branches, stashList, commitFiles, commitDiff, diff, applyPatch, remoteUrl]) fn.mockReset()
+  for (const fn of [readRepoFile, writeRepoFile, status, stage, unstage, graphLog, commit, push, init, initialCommit, branches, stashList, commitFiles, commitDiff, diff, applyPatch, remoteUrl]) fn.mockReset()
   for (const fn of [listPullRequests, listPullRequestFiles, listPullRequestComments, getSession, deviceFlowStart, deviceFlowPoll]) fn.mockReset()
   status.mockResolvedValue(repoStatus('main', 'origin/main'))
   graphLog.mockResolvedValue([])
@@ -349,6 +352,32 @@ describe('refreshStatus default staging', () => {
     expect(unstage).toHaveBeenCalledWith(['manual.ts'], '/repo-auto-skip')
     expect(stage).not.toHaveBeenCalled()
     expect(useRepoStore.getState().status?.entries).toEqual(unstaged.entries)
+  })
+})
+
+describe('工作区文本保存', () => {
+  it('切换仓库时同名文件的草稿互不覆盖，清除一份不影响另一份', async () => {
+    const { setFileDraft, useFileDrafts } = await import('../src/renderer/src/components/preview/FileDraftGuard')
+    const a = '/first\0README.md'
+    const b = '/second\0README.md'
+    setFileDraft(a, { original: 'one', value: 'first draft' })
+    setFileDraft(b, { original: 'two', value: 'second draft' })
+    setFileDraft(a)
+    expect(useFileDrafts.getState().has(a)).toBe(false)
+    expect(useFileDrafts.getState().get(b)?.value).toBe('second draft')
+    setFileDraft(b)
+  })
+
+  it('外部已修改时拒绝写入，成功保存时不自动暂存整份文件', async () => {
+    useRepoStore.setState({ currentRepoPath: '/edit' })
+    const save = useRepoStore.getState().saveWorkingFile
+    readRepoFile.mockResolvedValueOnce('changed').mockResolvedValueOnce('old')
+    await expect(save('/edit', 'a.txt', 'old', 'new')).rejects.toThrow()
+    expect(writeRepoFile).not.toHaveBeenCalled()
+    status.mockResolvedValue({ ...repoStatus('main', null), entries: [{ path: 'a.txt', index: 'M', worktree: 'M' }] })
+    await save('/edit', 'a.txt', 'old', 'new')
+    expect(writeRepoFile).toHaveBeenCalledWith('/edit', 'a.txt', 'new')
+    expect(stage).not.toHaveBeenCalled()
   })
 })
 

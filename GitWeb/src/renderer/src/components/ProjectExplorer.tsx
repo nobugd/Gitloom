@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Search
 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
+import { useFileDrafts } from './preview/FileDraftGuard'
 import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
@@ -42,6 +44,8 @@ const BASE_PAD = 8
 
 export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: () => void }): JSX.Element {
   const repoPath = useRepoStore((s) => s.currentRepoPath)
+  // 只在草稿文件集合变化时更新树，避免每次按键重绘整个项目。
+  const dirtyFiles = useFileDrafts(useShallow((drafts) => new Set(drafts.keys())))
   const status = useRepoStore((s) => s.status)
   const selectedFile = useWorkbenchLayoutStore((s) => s.selectedProjectFile)
   const setSelectedFile = useWorkbenchLayoutStore((s) => s.setSelectedProjectFile)
@@ -212,7 +216,7 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
             aria-current={active ? 'true' : undefined}
             className={`nl-tree-row w-full text-left text-[12.5px] ${active ? 'is-active text-primary-text font-medium' : 'text-secondary-text hover:text-primary-text'}`}
           >
-            <span aria-hidden />
+            <span aria-hidden className="text-center text-command-blue">{dirtyFiles.has(repoPath + '\0' + filePath) && '●'}</span>
             <span className="flex items-center justify-center text-tertiary-text">
               <FileIcon className={kind === 'pdf' ? 'text-danger-red/80' : undefined} size={14} strokeWidth={1.6} aria-hidden />
             </span>

@@ -1,3 +1,4 @@
+import FileDraftGuard from './components/preview/FileDraftGuard'
 import WorkspaceTabBar from './components/WorkspaceTabBar'
 import { AnimatePresence, m } from 'motion/react'
 import { createPortal } from 'react-dom'
@@ -167,6 +168,7 @@ function App(): JSX.Element {
     <>
       <AppContent />
       <PageFindHost />
+      <FileDraftGuard />
       {show && <Suspense fallback={null}><ShortcutsDialog close={() => setShow(false)} /></Suspense>}
     </>
   )
@@ -207,11 +209,19 @@ function AppContent(): JSX.Element {
 
   const [chatWidth, setChatWidth] = useState(DEFAULT_CHAT_WIDTH)
   const [lastContentView, setLastContentView] = useState<Exclude<ViewName, 'settings' | 'about'>>('changes')
+  const [lastNonAboutView, setLastNonAboutView] = useState<ViewName>(view === 'about' ? 'changes' : view)
   const draggingRef = useRef(false)
 
   if (view !== 'settings' && view !== 'about' && lastContentView !== view) {
     setLastContentView(view)
   }
+  if (view !== 'about' && lastNonAboutView !== view) {
+    setLastNonAboutView(view)
+  }
+  const aboutOpen = view === 'about'
+  // While About is open the previous screen stays mounted beneath its overlay,
+  // so leaving About reveals the same screen instead of remounting it.
+  const routeView = aboutOpen ? lastNonAboutView : view
 
   const handleChatResizeStart = useCallback(
     (e: React.MouseEvent) => {
@@ -399,17 +409,41 @@ function AppContent(): JSX.Element {
     }
   }, [inboxEnabled, refreshInbox])
 
-  const withChrome = (content: JSX.Element): JSX.Element => (
+  const withChrome = (content: JSX.Element, inactive = false): JSX.Element => (
     <div className="flex h-screen flex-col overflow-hidden bg-midnight-base">
       {currentRepoPath ? <WorkspaceTabBar compact={narrowShell} /> : <FramelessTitleBar />}
-      <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
+      <div className="min-h-0 flex-1 overflow-hidden" inert={inactive || undefined}>{content}</div>
     </div>
   )
 
-  if (welcomePending) return withChrome(<Suspense fallback={canvas}><WelcomeView /></Suspense>)
+  const reducedMotion = prefersReducedMotion()
+  const aboutLayer = (
+    <AnimatePresence>
+      {aboutOpen && (
+        <m.div
+          key="about-page"
+          className="fixed inset-0 z-50"
+          initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.994 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : {
+                  opacity: { duration: 0.22, ease: [0.16, 1, 0.3, 1] },
+                  y: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                  scale: { duration: 0.22, ease: [0.4, 0, 1, 1] }
+                }
+          }
+        >
+          {withChrome(<Suspense fallback={canvas}><AboutView /></Suspense>)}
+        </m.div>
+      )}
+    </AnimatePresence>
+  )
 
-  if (view === 'about') {
-    return withChrome(<Suspense fallback={canvas}><AboutView /></Suspense>)
+  if (welcomePending) {
+    return <>{withChrome(<Suspense fallback={canvas}><WelcomeView /></Suspense>, aboutOpen)}{aboutLayer}</>
   }
 
   // The chat's left edge resizes it, docked or out over the work.
@@ -447,17 +481,23 @@ function AppContent(): JSX.Element {
   )
 
   if (!currentRepoPath) {
-    if (view === 'messages') {
-      return withChrome(<Suspense fallback={canvas}><MessagesView /></Suspense>)
+    if (routeView === 'messages') {
+      return <>{withChrome(<Suspense fallback={canvas}><MessagesView /></Suspense>, aboutOpen)}{aboutLayer}</>
     }
-    return withChrome(
-      <div className="relative h-full overflow-hidden">
-        {restored && <InitialView />}
-        <UpdateBadge />
-        {/* Without a repository Gitin can still clone one or change the theme, but only with an AI that works. */}
-        {aiConfigured && assistantEdge(panelOpen)}
-        <SettingsSheet open={view === 'settings'} />
-      </div>
+    return (
+      <>
+        {withChrome(
+          <div className="relative h-full overflow-hidden">
+            {restored && <InitialView />}
+            <UpdateBadge />
+            {/* Without a repository Gitin can still clone one or change the theme, but only with an AI that works. */}
+            {aiConfigured && assistantEdge(panelOpen)}
+            <SettingsSheet open={routeView === 'settings'} />
+          </div>,
+          aboutOpen
+        )}
+        {aboutLayer}
+      </>
     )
   }
 
@@ -470,13 +510,14 @@ function AppContent(): JSX.Element {
   const context = <WorkbenchRepoContext inlineLabel={!unified} />
   const controls = <WorkbenchRightControls />
   const standardSidebarShell = !narrowShell && !workbenchShell
-  const settingsOpen = view === 'settings'
-  const requestedView = settingsOpen ? lastContentView : view
+  const settingsOpen = routeView === 'settings'
+  const requestedView = settingsOpen ? lastContentView : routeView
   const baseView = destination(project, requestedView) === 'native' ? requestedView : 'changes'
   const showWorkbench = workbenchShell && (baseView === 'changes' || baseView === 'history' || baseView === 'stash')
 
   return (
-    <div className="nl-shell flex h-screen flex-col overflow-hidden" data-workbench={workbenchShell} data-wb-header={workbenchMode}>
+    <>
+    <div className="nl-shell flex h-screen flex-col overflow-hidden" data-workbench={workbenchShell} data-wb-header={workbenchMode} inert={aboutOpen || undefined}>
       <WorkspaceTabBar compact={narrowShell} workbenchMode={workbenchMode}
         contextSlot={unified && context} rightSlot={unified && controls} />
       <BranchDialogs />
@@ -583,6 +624,8 @@ function AppContent(): JSX.Element {
       </Suspense>
       </div>
     </div>
+    {aboutLayer}
+    </>
   )
 }
 

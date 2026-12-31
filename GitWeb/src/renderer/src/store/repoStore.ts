@@ -210,6 +210,7 @@ interface RepoState {
   clearSelectedFile: () => void
   stagePaths: (paths: string[]) => Promise<void>
   unstagePaths: (paths: string[]) => Promise<void>
+  saveWorkingFile: (repoPath: string, path: string, original: string, text: string) => Promise<void>
   /** After the app writes a repo file: a tracked edit goes to the stage; a new file stays untracked. Returns whether it was staged. */
   stageEditedFile: (repoPath: string, path: string) => Promise<boolean>
   /** Paths locked locally in this repository to prevent accidental staging or committing. */
@@ -525,7 +526,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   loadRecentRepos: async () => {
     applyRecentData(set, await window.api.recentRepos.list())
-    void get().scanRecentRepos()
+    if (useAppSettingsStore.getState().settings?.autoRefreshRepos ?? true) void get().scanRecentRepos()
   },
 
   // Fire-and-forget background scan — runs a real `git fetch` against every
@@ -1129,6 +1130,19 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
+  saveWorkingFile: async (repoPath, path, original, text) => {
+    // 比较未经换行转换的原文，外部编辑、删除或切换分支后不覆盖磁盘。
+    const disk = await window.api.fs.readRepoFile(repoPath, path, new TextEncoder().encode(original).length + 1)
+    if (disk !== original || get().currentRepoPath !== repoPath) throw new Error(getT().actions.fileChangedOnDisk)
+    await window.api.fs.writeRepoFile(repoPath, path, text)
+    if (get().currentRepoPath !== repoPath) return
+    // 直接编辑只写工作区，保留用户此前挑选的暂存内容。
+    autoStageSkipSet(repoPath).add(path)
+    await get().refreshStatus()
+    const selected = get().selectedFile
+    if (get().currentRepoPath === repoPath && selected?.path === path && !selected.staged) await get().refreshSelectedFile()
+  },
+
   stageEditedFile: async (repoPath, path) => {
     if (get().currentRepoPath !== repoPath) return false
     try {
@@ -1365,24 +1379,24 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     // 只校验点击时看到的差异，切换选择不能绕过校验。
     const stagedDiff = action === 'unstage'
     const expectedDiffText = get().diffText
-    const hadMatchingSelection = selectedFile?.path === path && selectedFile.staged === stagedDiff
+    if (selectedFile?.path !== path || selectedFile.staged !== stagedDiff) return
     set({ isHunkBusy: true })
     try {
       const diffText = await window.api.git.diff(path, currentRepoPath, stagedDiff)
       if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath) return
-      if (hadMatchingSelection && expectedDiffText !== diffText) {
+      if (expectedDiffText !== diffText) {
         const current = get().selectedFile
         if (current?.path === path && current.staged === stagedDiff) await get().selectFile(path, stagedDiff)
         throw new Error(getT().stores.fileChangedSinceDiff)
       }
       const parsed = parseFileDiff(diffText)
       if (!parsed) throw new Error(getT().stores.cannotReadHunks)
-      const patch = extractHunkPatch(parsed, hunkIndex)
+      const patch = extractHunkPatch(parsed, hunkIndex, action !== 'stage')
       if (!patch.trim()) throw new Error(getT().stores.invalidHunk)
       await window.api.git.applyPatch(currentRepoPath, patch, action !== 'discard', action !== 'stage')
       // A hunk decision is deliberate: leave the remaining hunks of that file
       // alone until the file is fully staged or discarded.
-      if (action !== 'discard') autoStageSkipSet(currentRepoPath).add(path)
+      autoStageSkipSet(currentRepoPath).add(path)
       await get().refreshStatus()
       // Another file clicked, or another repo opened, meanwhile: keep that selection.
       if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath || get().selectedFile?.path !== path) return
@@ -1393,8 +1407,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         set({ selectedFile: null, diffText: '' })
         return
       }
-      const viewStaged =
-        action === 'stage' ? !stillUnstaged && stillStaged : action === 'unstage' ? stillStaged : Boolean(selectedFile?.staged && stillStaged)
+      const viewStaged = stillStaged && (action === 'unstage' || !stillUnstaged)
       await get().selectFile(path, viewStaged)
     } catch (err) {
       if (generation === repoOpenGeneration) set({ error: describeError(err) })

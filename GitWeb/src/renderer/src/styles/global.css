@@ -854,6 +854,28 @@
     border-radius: var(--radius-sm);
   }
 
+  /* 基础层只补齐缺省反馈，组件的选中色、危险色和拖动光标仍然优先。 */
+  :where(button, a[href], summary, select, input:is([type='checkbox'], [type='radio']), [role='menuitem']):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
+  }
+
+  :where(button, [role='menuitem'], a.inbox-row-body, summary) {
+    transition: background-color 100ms ease-out, color 100ms ease-out, box-shadow 100ms ease-out;
+  }
+
+  @media (hover: hover) {
+    :where(button, [role='menuitem'], summary):hover:not(:disabled, [aria-disabled='true'], [data-disabled]) {
+      background-color: var(--color-hover-overlay);
+    }
+  }
+
+  /* 按下即刻叠加主题色，松手沿用原有过渡。长行保持原位，避免文字跳动。
+     内阴影保留开关、标签的背景色，不占用命中区的伪元素。 */
+  :where(button, [role='menuitem'], a.inbox-row-body, summary, .cmdk-item):active:not(:disabled, [aria-disabled='true'], [data-disabled='true'], [data-disabled=''], .edge-orb) {
+    box-shadow: inset 0 0 0 64px var(--color-active-overlay);
+    transition-duration: 0ms;
+  }
+
   /* Application scrollbar (DESIGN.md §4) — every scrollable surface uses
      this instead of the OS default, in both axes. The standard properties
      are scoped to engines without ::-webkit-scrollbar: in Chromium,
@@ -922,7 +944,13 @@
       animation-name: none !important;
     }
 
-    *:active {
+    /* Tailwind 单独生成 scale。只停用控件动效，保留祖先元素的定位变换。 */
+    button:hover {
+      scale: none !important;
+    }
+    :is(button, .file-check, .choice-tile):active,
+    :is(.choice-tile, .gitin-swatch):hover {
+      scale: none !important;
       transform: none !important;
     }
   }
@@ -982,7 +1010,7 @@
      fire for mouse clicks in Chromium, so without this the UI reads as
      unresponsive to anything but keyboard input. */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-button bg-action-surface px-3.5 text-body font-medium text-action-ink transition-[transform,filter,background-color,box-shadow] duration-150 h-[30px] active:scale-[0.97];
+    @apply inline-flex items-center justify-center gap-1.5 rounded-button bg-action-surface px-3.5 text-body font-medium text-action-ink transition-[scale,filter,background-color,box-shadow] duration-150 h-[30px] enabled:active:scale-[0.98];
     box-shadow: var(--shadow-button);
     transition-timing-function: var(--ease-out-expo);
   }
@@ -1000,18 +1028,23 @@
     box-shadow: inset 0 0 0 1px var(--color-default-border);
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-button border border-default-border bg-hover-overlay px-3 text-body font-medium text-primary-text transition-[background-color,border-color,transform] duration-150 h-[30px] hover:bg-primary-text/[0.09] hover:border-primary-text/20 active:scale-[0.97] active:bg-primary-text/15;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-button border border-default-border bg-hover-overlay px-3 text-body font-medium text-primary-text transition-[background-color,border-color,scale] duration-150 h-[30px] hover:bg-primary-text/[0.09] hover:border-primary-text/20 enabled:active:scale-[0.98] active:bg-primary-text/15;
     box-shadow: var(--shadow-raised);
     transition-timing-function: var(--ease-out-expo);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-sm bg-transparent px-2 text-body text-secondary-text transition-[background-color,color,transform] duration-100 h-[30px] hover:bg-hover-overlay hover:text-primary-text active:scale-[0.97] active:bg-primary-text/15;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-sm bg-transparent px-2 text-body text-secondary-text transition-[background-color,color,scale] duration-100 h-[30px] hover:bg-hover-overlay hover:text-primary-text enabled:active:scale-[0.98] active:bg-primary-text/15;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-button bg-danger-fill px-3.5 text-body font-medium text-on-danger transition-[background-color,filter,transform] duration-100 h-[30px] active:scale-[0.97] active:brightness-90;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-button bg-danger-fill px-3.5 text-body font-medium text-on-danger transition-[background-color,filter,scale] duration-100 h-[30px] enabled:active:scale-[0.98] enabled:active:brightness-90;
   }
   .btn-danger:hover:not(:disabled) {
     @apply bg-danger-fill-hover;
+  }
+  /* 按下收起悬浮阴影，松手用常规时长恢复，快速连点无需等待回弹。 */
+  :is(.btn-primary, .btn-secondary, .btn-ghost, .btn-danger, .agent-draft, .btn-agent):active:enabled {
+    transition-duration: 60ms;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.16);
   }
   .btn-clear-chat-confirm {
     background-color: var(--color-danger-quiet);
@@ -1111,6 +1144,12 @@
     animation: rise-in 420ms var(--ease-out-expo) backwards;
   }
 
+  /* About's sections follow the page layer in a tighter cadence so the whole
+     page settles before the view transition ends. */
+  .about-page .rise-in {
+    animation-duration: 360ms;
+  }
+
   /* Tab strip indicator: a rounded bar that grows from the tab's center. */
   .tab-indicator {
     position: relative;
@@ -1183,12 +1222,12 @@
      instead of the generic AI sparkle. Hover ripples the bars once around;
      while the agent reads, they keep rippling. */
   .agent-draft {
-    @apply inline-flex h-8 items-center gap-2 rounded-button border border-default-border bg-coal-raised pl-1 pr-3 text-caption font-medium text-primary-text active:scale-[0.97];
+    @apply inline-flex h-8 items-center gap-2 rounded-button border border-default-border bg-coal-raised pl-1 pr-3 text-caption font-medium text-primary-text enabled:active:scale-[0.98];
     box-shadow: var(--shadow-raised);
     transition:
       border-color 180ms ease-out,
       background-color 180ms ease-out,
-      transform 150ms var(--ease-out-expo);
+      scale 150ms var(--ease-out-expo);
   }
   .agent-draft:hover:not(:disabled) {
     border-color: color-mix(in oklab, var(--color-command-blue) 45%, transparent);
@@ -1232,12 +1271,12 @@
   }
 
   .btn-agent {
-    @apply relative inline-flex h-7 items-center gap-1.5 overflow-hidden rounded-button border border-command-blue/30 bg-command-blue-soft px-3 text-caption font-medium text-command-blue active:scale-[0.97];
+    @apply relative inline-flex h-7 items-center gap-1.5 overflow-hidden rounded-button border border-command-blue/30 bg-command-blue-soft px-3 text-caption font-medium text-command-blue enabled:active:scale-[0.98];
     box-shadow: var(--shadow-raised);
     transition:
       background-color 200ms ease-out,
       border-color 200ms ease-out,
-      transform 150ms var(--ease-out-expo);
+      scale 150ms var(--ease-out-expo);
   }
   .btn-agent::after {
     content: '';
@@ -1794,6 +1833,10 @@
     opacity: 0.22;
     transform: translateY(-50%) scaleY(1);
   }
+  /* 仓库行空白处也可打开仓库，内嵌操作只反馈自身。 */
+  .workbench-row:active:has(> button:enabled):not(:has(button:active, input:active, a:active)) {
+    box-shadow: inset 0 0 0 64px var(--color-active-overlay);
+  }
   /* Hover actions float over the row's tail instead of reserving an empty
      column for themselves; the fade lets the text under them recede. */
   .workbench-row-actions {
@@ -2237,7 +2280,7 @@
     color: var(--color-primary-text);
   }
   .chat-tool:active {
-    transform: scale(0.9);
+    transform: scale(0.96);
   }
   .chat-tool:focus-visible {
     outline: 2px solid var(--color-command-blue);
@@ -2421,7 +2464,7 @@
     transform: translateY(-1px);
   }
   .chat-send:active {
-    transform: scale(0.9);
+    transform: scale(0.96);
   }
   .chat-send:disabled {
     opacity: 1;
@@ -4744,7 +4787,7 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='2.6' fill='white'/%3E%3C/svg%3E");
   }
   .file-check:active:not(:disabled) {
-    transform: scale(0.9);
+    transform: scale(0.96);
   }
   .file-check:disabled {
     opacity: 0.35;
@@ -5601,7 +5644,7 @@
     transform: scale(1.08);
   }
   .gitin-swatch:active {
-    transform: scale(0.94);
+    transform: scale(0.96);
   }
   .gitin-swatch[aria-checked='true'],
   .gitin-swatch[data-checked] {
@@ -6922,6 +6965,10 @@
   color: var(--color-command-blue);
   background: color-mix(in srgb, var(--color-command-blue) 12%, var(--color-obsidian-panel));
 }
+/* 这些控件用阴影表示选中或悬浮，按下时在背景上加深一层，保留原有边界。 */
+:is(.nl-nav-item.is-active, .btn-agent-icon, .diff-segmented > button[aria-pressed="true"]):enabled:active {
+  background-image: linear-gradient(var(--color-active-overlay), var(--color-active-overlay));
+}
 .wb-commit-panel .btn-agent-icon:disabled:not(.is-generating) { opacity: .45; }
 .wb-commit-panel .wb-commit-actions { gap: 6px; }
 .wb-commit-panel .wb-commit-actions > button { flex: 0 1 auto; }
@@ -7099,7 +7146,7 @@
   color: var(--color-primary-text); text-align: left;
 }
 .wb-history-menu-item:hover:not(:disabled), .wb-history-menu-item:focus-visible {
-  background: var(--color-hover-overlay); outline: none;
+  background: var(--color-hover-overlay);
 }
 .wb-history-menu-item svg { color: var(--color-tertiary-text); flex-shrink: 0; }
 .wb-history-menu-item:disabled { opacity: .4; }
@@ -7192,9 +7239,6 @@
 }
 .cmdk-item[data-selected='true'] {
   background: var(--color-selection);
-}
-.cmdk-item:active {
-  transform: scale(0.992);
 }
 
 /* Radial theme transition: drive clip-path atomically in CSS so Frame 0 never
@@ -7323,7 +7367,7 @@
   background: color-mix(in oklab, var(--color-primary-text) 16%, transparent);
 }
 .find-bar-clear:active {
-  transform: scale(0.92);
+  transform: scale(0.96);
 }
 .find-bar-count {
   flex-shrink: 0;
@@ -7363,7 +7407,7 @@
   background: var(--color-command-blue-soft);
 }
 .find-bar-toggle:active {
-  transform: scale(0.94);
+  transform: scale(0.96);
 }
 .find-bar-divider {
   flex-shrink: 0;
@@ -7390,7 +7434,7 @@
   background: var(--color-hover-overlay);
 }
 .find-bar-btn:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: scale(0.96);
 }
 .find-bar-btn:disabled {
   opacity: 0.32;
@@ -7434,7 +7478,7 @@
   border-color: color-mix(in oklab, var(--color-primary-text) 16%, var(--color-default-border));
 }
 .diff-find-trigger:active {
-  transform: scale(0.94);
+  transform: scale(0.96);
 }
 
 /* Native CSS Custom Highlight API markers for zero-DOM-mutation Ctrl+F matches */
@@ -7468,7 +7512,7 @@
 }
 
 .diff-segmented > button[aria-pressed='true'] {
-  background: var(--color-active-overlay) !important;
+  background-color: var(--color-active-overlay) !important;
   color: var(--color-primary-text) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-command-blue) 32%, transparent);
 }
@@ -7641,3 +7685,16 @@
 .preview-markdown tr:nth-child(even) td {
   background: color-mix(in srgb, var(--color-coal-raised) 40%, transparent);
 }
+
+/* 由编辑器自身滚动，行号、选区和折行始终使用同一套字体度量。 */
+.file-editor .cm-editor { height: 100%; color: var(--color-code-ink); }
+.file-editor .cm-editor.cm-focused { outline: none; }
+.file-editor .cm-scroller { font: 13px/22px var(--font-mono); overflow: auto; }
+.file-editor .cm-content { caret-color: var(--color-command-blue); }
+.file-editor .cm-gutters {
+  background: var(--color-obsidian-panel);
+  color: var(--color-diff-gutter-ink);
+  border-right: 1px solid var(--color-default-border);
+}
+.file-editor .cm-lineNumbers .cm-gutterElement { min-width: 4ch; padding: 0 10px; }
+.file-editor .cm-activeLine, .file-editor .cm-activeLineGutter { background: var(--color-hover-overlay); }

@@ -144,7 +144,7 @@ function MergeMethodHint({ method }: { method: MergeMethod }): JSX.Element {
                       aria-label={t.askAiAbout(o.label)}
                       disabled={isBusy}
                       onClick={() => void askAiAbout(o.label)}
-                      className="hit-area mt-0.5 shrink-0 rounded-sm p-1 text-command-blue opacity-0 transition-[opacity,background-color,transform] duration-100 hover:bg-command-blue-soft group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 active:scale-90 disabled:opacity-30"
+                      className="hit-area mt-0.5 shrink-0 rounded-sm p-1 text-command-blue opacity-0 transition-[opacity,background-color,scale] duration-100 hover:bg-command-blue-soft group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 active:scale-[0.96] disabled:opacity-30"
                     >
                       <Bot size={14} aria-hidden />
                     </button>

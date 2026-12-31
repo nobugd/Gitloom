@@ -25,6 +25,9 @@
     "release:major": "node scripts/tag-release.mjs major"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@git-diff-view/file": "^0.1.8",
     "@git-diff-view/lowlight": "^0.1.8",
     "@git-diff-view/react": "^0.1.8",

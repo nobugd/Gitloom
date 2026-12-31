@@ -1,9 +1,9 @@
 import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changedLineNumbers, splitPatchByFile, unifiedPreview } from '../src/shared/patch'
+import { changeBlocks, extractHunkPatch, parseFileDiff, changedLineNumbers, splitPatchByFile, unifiedPreview } from '../src/shared/patch'
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -32,6 +32,32 @@ describe('unifiedPreview', () => {
   })
 
   afterEach(() => rmSync(repo, { recursive: true, force: true }))
+
+  it('同一 Git 区块的三段改动分别暂存、取消暂存、丢弃，保留 CRLF 和末行无换行', () => {
+    git(repo, 'config', 'core.autocrlf', 'false')
+    const original = 'a\r\nb\r\nc\r\nd\r\ne'
+    const edited = 'a\r\nadd\r\nb\r\nd\r\nend'
+    const file = join(repo, 'f.txt')
+    writeFileSync(file, original)
+    git(repo, 'add', 'f.txt')
+    writeFileSync(file, edited)
+    const parsed = parseFileDiff(git(repo, 'diff', '--', 'f.txt'))!
+    expect(parsed.hunks).toHaveLength(1)
+    expect(changeBlocks(parsed.hunks)).toHaveLength(3)
+    function apply(index: number, reverse: boolean, cached: boolean): void {
+      writeFileSync(join(repo, 'one.patch'), extractHunkPatch(parsed, index, reverse))
+      git(repo, 'apply', ...(cached ? ['--cached'] : []), ...(reverse ? ['--reverse'] : []), 'one.patch')
+    }
+    apply(1, false, true)
+    expect(git(repo, 'show', ':f.txt')).toBe(original.replace('c\r\n', ''))
+    expect(readFileSync(file, 'utf8')).toBe(edited)
+    git(repo, 'add', 'f.txt')
+    apply(0, true, true)
+    expect(git(repo, 'show', ':f.txt')).toBe(edited.replace('add\r\n', ''))
+    apply(2, true, false)
+    expect(readFileSync(file, 'utf8')).toBe(edited.replace('end', 'e'))
+    expect(git(repo, 'show', ':f.txt')).toBe(edited.replace('add\r\n', ''))
+  })
 
   it('ends at the last line of the file, so git applies the patch', () => {
     const before = 'one\ntwo\nthree\nfour\nfive\n'

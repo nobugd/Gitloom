@@ -58,6 +58,7 @@ const ptBR = {
   unstageHunk: 'Tirar hunk do stage',
   selectFileForDiff: 'Selecione um arquivo para ver o diff.',
   selectFileForDiffHint: 'Clique em um arquivo na lista ao lado, ou use ↑↓ com a lista em foco.',
+  showAllForHunks: 'Mostrar espaços para aplicar alterações por bloco',
   discardHunkConfirm: 'Descartar este hunk da árvore de trabalho?',
   discard: 'Descartar',
 
@@ -160,6 +161,7 @@ const en: M = {
   unstageHunk: 'Unstage hunk',
   selectFileForDiff: 'Select a file to see the diff.',
   selectFileForDiffHint: 'Click a file in the list beside this, or use ↑↓ with the list focused.',
+  showAllForHunks: 'Show whitespace to act on individual changes',
   discardHunkConfirm: 'Discard this hunk from the working tree?',
   discard: 'Discard',
 
@@ -260,6 +262,7 @@ const es: M = {
   unstageHunk: 'Quitar hunk del stage',
   selectFileForDiff: 'Selecciona un archivo para ver el diff.',
   selectFileForDiffHint: 'Haz clic en un archivo de la lista de al lado, o usa ↑↓ con la lista enfocada.',
+  showAllForHunks: 'Mostrar espacios para aplicar cambios por bloque',
   discardHunkConfirm: '¿Descartar este hunk del árbol de trabajo?',
   discard: 'Descartar',
 
@@ -355,12 +358,13 @@ const zhCN: M = {
   nextMatch: '下一个匹配项',
   closeSearch: '关闭查找',
   commentLine: (line) => `评论第 ${line} 行`,
-  stageHunk: '暂存此区块',
+  stageHunk: '保留并暂存',
   discardHunk: '丢弃此区块',
   unstageHunk: '取消暂存此区块',
   selectFileForDiff: '选择文件以查看差异。',
   selectFileForDiffHint: '点击旁边列表中的文件，或将焦点移至列表后用 ↑↓ 键选择。',
-  discardHunkConfirm: '要丢弃工作树中此区块的更改吗？',
+  showAllForHunks: '显示空白差异以逐段操作',
+  discardHunkConfirm: '丢弃此区块的更改？此操作无法撤销。',
   discard: '丢弃',
 
   conflictsIn: (n) => (n === 1 ? '以下文件中有 1 处冲突：' : `以下文件中有 ${n} 处冲突：`),

@@ -9,6 +9,7 @@ import { applyPageHighlights, clearPageHighlights } from '../lib/pageFind'
 import { findDiffMatches } from '../lib/wordDiff'
 import { diffHighlighter } from '../lib/syntaxHighlight'
 import { isOverlayActive } from '../lib/useFocusTrap'
+import ConfirmDialog from './ConfirmDialog'
 import FloatingFindBar from './FloatingFindBar'
 import CodePreview, { toolbar } from './preview/CodePreview'
 import { ImagePreview, PdfPreview } from './preview/FilePreviewer'
@@ -116,21 +117,20 @@ function DiffBody({
     return () => observer.disconnect()
   }, [])
 
-  const sections = useMemo(() => buildDiff(diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace),
-    [diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace])
+  const sections = useMemo(() => buildDiff(diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace, hunkMode !== 'none'),
+    [diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace, hunkMode])
   const targets = useMemo(() => sections.flatMap((section, index) =>
     section.targets.map((target) => ({ ...target, index }))), [sections])
   const [position, setPosition] = useState(0)
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState<number | null>(null)
   const [shown, setShown] = useState(sections)
   // 切换补丁或更改比较选项后，旧的丢弃确认不能作用于新文件。
   if (shown !== sections) {
     setShown(sections)
     setPosition(0)
-    setConfirm(false)
+    setConfirm(null)
   }
   const target = targets[position]
-  const hunk = target?.hunk ?? -1
   const viewer = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -154,7 +154,7 @@ function DiffBody({
   }, [target, split])
 
   function move(step: number): void {
-    setConfirm(false)
+    setConfirm(null)
     setPosition((position + step + targets.length) % targets.length)
   }
 
@@ -236,7 +236,34 @@ function DiffBody({
     [onCommentLine]
   )
 
-  const showHunkBar = hunkMode !== 'none' && sections.length === 1 && hunk >= 0
+  // 操作条始终绑定自身段号，与滚动位置和顶部导航互不依赖。
+  const extendData = useMemo(() => {
+    if (hunkMode === 'none' || ignoreWhitespace || sections.length !== 1) return
+    // 组件会忽略值为 0 的扩展行，传入从 1 开始的显示序号。
+    const oldFile: Record<number, { data: number }> = {}
+    const newFile: Record<number, { data: number }> = {}
+    for (const { side, line, hunk } of targets) {
+      if (hunk >= 0) (side === 'new' ? newFile : oldFile)[line] = { data: hunk + 1 }
+    }
+    return { oldFile, newFile }
+  }, [hunkMode, ignoreWhitespace, sections, targets])
+
+  const renderActions = useCallback(({ data: number }: { data: number }) => number ? (
+    <div className="flex items-center gap-2 bg-obsidian-panel px-2 py-1 font-sans text-caption select-none">
+      <span className="text-tertiary-text">{t.hunk} {number}</span>
+      {hunkMode === 'stage' ? (
+        <>
+          <button type="button" className="diff-hunk-action is-primary h-6 rounded-sm px-2"
+            disabled={hunkActionsDisabled} onClick={() => onStageHunk?.(number - 1)}>{ui.stageHunk}</button>
+          <button type="button" className="diff-hunk-action is-danger h-6 rounded-sm px-2"
+            disabled={hunkActionsDisabled} onClick={() => setConfirm(number - 1)}>{ui.discardHunk}</button>
+        </>
+      ) : (
+        <button type="button" className="diff-hunk-action is-primary h-6 rounded-sm px-2"
+          disabled={hunkActionsDisabled} onClick={() => onUnstageHunk?.(number - 1)}>{ui.unstageHunk}</button>
+      )}
+    </div>
+  ) : null, [t.hunk, ui, hunkMode, hunkActionsDisabled, onStageHunk, onUnstageHunk])
 
   return (
     <div ref={viewer} role="group" data-diff-viewer tabIndex={-1} className="relative flex h-full min-h-0 min-w-0 flex-col bg-midnight-base outline-none">
@@ -297,44 +324,6 @@ function DiffBody({
 
         {!headerPrefix && <span className="min-w-2 flex-1" />}
 
-        {showHunkBar && !confirm && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
-            <span className="font-mono text-meta tabular-nums text-tertiary-text">
-              {t.hunk} {hunk + 1}/{sections[0].hunks.length}
-            </span>
-            {hunkMode === 'stage' ? (
-              <>
-                <button
-                  type="button"
-                  disabled={hunkActionsDisabled}
-                  className="diff-hunk-action is-danger !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
-                  onClick={() => setConfirm(true)}
-                >
-                  {ui.discardHunk}
-                </button>
-                <button
-                  type="button"
-                  disabled={hunkActionsDisabled}
-                  className="diff-hunk-action is-primary !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
-                  onClick={() => onStageHunk?.(hunk)}
-                >
-                  {ui.stageHunk}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={hunkActionsDisabled}
-                className="diff-hunk-action is-primary !h-6 !rounded-pill !px-2.5 !py-0 font-sans text-meta font-medium"
-                onClick={() => onUnstageHunk?.(hunk)}
-              >
-                {ui.unstageHunk}
-              </button>
-            )}
-          </div>
-        )}
-
         {headerActions && (
           <>
             <span className="h-3.5 w-px shrink-0 bg-default-border" aria-hidden />
@@ -343,22 +332,17 @@ function DiffBody({
         )}
       </div>
 
-      {showHunkBar && confirm && (
-        <div className="flex shrink-0 items-center gap-3 border-b border-danger-red/25 bg-danger-red-soft px-3 py-1.5 text-caption text-danger-red">
-          <span>{ui.discardHunkConfirm}</span>
-          <button
-            type="button"
-            disabled={hunkActionsDisabled}
-            className="font-medium underline hover:opacity-80 disabled:opacity-50"
-            onClick={() => { setConfirm(false); onDiscardHunk?.(hunk) }}
-          >
-            {ui.discard}
-          </button>
-          <button type="button" className="text-secondary-text underline hover:text-primary-text" onClick={() => setConfirm(false)}>
-            {common.cancel}
-          </button>
-        </div>
+      {hunkMode !== 'none' && ignoreWhitespace && (
+        <button type="button" className="shrink-0 bg-command-blue-soft px-3 py-1 text-left text-caption text-command-blue"
+          onClick={() => set({ ignoreWhitespace: false })}>{ui.showAllForHunks}</button>
       )}
+      <ConfirmDialog open={confirm !== null} danger title={ui.discardHunkConfirm}
+        message={`${filePath} · ${t.hunk} ${(confirm ?? 0) + 1}`}
+        confirmLabel={ui.discard} cancelLabel={common.cancel} onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          if (confirm !== null && !hunkActionsDisabled) onDiscardHunk?.(confirm)
+          setConfirm(null)
+        }} />
 
       {split && (oldLabel || newLabel) && (
         <div className="grid shrink-0 grid-cols-2 divide-x divide-default-border border-b border-default-border bg-obsidian-panel/60 text-meta text-secondary-text">
@@ -401,6 +385,7 @@ function DiffBody({
               <DiffView diffFile={file} registerHighlighter={diffHighlighter} diffViewHighlight
                 diffViewMode={split ? DiffModeEnum.Split : DiffModeEnum.Unified}
                 diffViewWrap={wrapLines} diffViewTheme={theme} diffViewFontSize={13}
+                extendData={extendData} renderExtendLine={extendData ? renderActions : undefined}
                 diffViewAddWidget={Boolean(onCommentLine)}
                 onAddWidgetClick={onCommentLine ? handleAddWidgetClick : undefined} />
             ) : <pre className="p-4 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">{diff}</pre>}

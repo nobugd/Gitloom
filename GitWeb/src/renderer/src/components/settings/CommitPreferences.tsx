@@ -19,8 +19,8 @@ const presets = {
   branch: '[{{branch}}] {{summary}}\n\n{{description}}',
   files: '{{summary}}\n\n{{description}}\n\n{{date}} · {{branch}} ({{count}})\n{{files}}'
 }
-const chip = 'rounded-md border border-default-border px-2 py-1 text-label text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
-const chipActive = 'rounded-md border border-command-blue/45 bg-command-blue-soft px-2 py-1 text-label font-medium text-command-blue active:scale-[0.96]'
+const chip = 'rounded-md border border-default-border px-2 py-1 text-label text-secondary-text transition-[background-color,color,scale] hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
+const chipActive = 'rounded-md border border-command-blue/45 bg-command-blue-soft px-2 py-1 text-label font-medium text-command-blue transition-[background-color,color,scale] active:scale-[0.96]'
 
 export default function CommitPreferences({ repoPath, settings, locale, onSave }: Props & { repoPath?: string | null }): JSX.Element {
   const project = useProjectCommitPreferences(repoPath ?? null)

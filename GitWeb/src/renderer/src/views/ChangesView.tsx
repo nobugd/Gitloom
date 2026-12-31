@@ -108,7 +108,7 @@ function rowId(kind: FlatEntry['kind'], path: string): string {
 const LAST_COMMIT_MENU =
   'fixed z-30 w-[15.5rem] rounded-md border border-default-border bg-coal-raised p-1 shadow-floating'
 const LAST_COMMIT_ITEM =
-  'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-caption text-primary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:scale-[0.98] active:bg-primary-text/15'
+  'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-caption text-primary-text transition-colors duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:bg-primary-text/15'
 
 function LastCommitMenu({
   disabled,
@@ -402,7 +402,7 @@ function FileRow({
             title={t.unlockFile}
             aria-label={t.unlockFile}
             onClick={(e) => { e.stopPropagation(); onUnlock() }}
-            className="shrink-0 rounded-sm p-1 text-warning-amber opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-95"
+            className="shrink-0 rounded-sm p-1 text-warning-amber opacity-0 transition-[opacity,color,background-color,scale] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-[0.96]"
           >
             <LockOpen size={12} aria-hidden />
           </button>
@@ -413,7 +413,7 @@ function FileRow({
             title={staged ? t.unstageFile : t.stageFile}
             aria-label={staged ? t.unstageFile : t.stageFile}
             onClick={(e) => { e.stopPropagation(); onStageAction() }}
-            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-95"
+            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color,scale] group-hover:opacity-100 hover:bg-hover-overlay hover:text-primary-text focus-visible:opacity-100 active:scale-[0.96]"
           >
             {staged ? <Minus size={12} aria-hidden /> : <Plus size={12} aria-hidden />}
           </button>
@@ -424,7 +424,7 @@ function FileRow({
             title={t.discard}
             aria-label={t.discardFileAria(entry.path)}
             onClick={(e) => { e.stopPropagation(); onDiscard() }}
-            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-hover-overlay hover:text-danger-red focus-visible:opacity-100 active:scale-95"
+            className="shrink-0 rounded-sm p-1 text-tertiary-text opacity-0 transition-[opacity,color,background-color,scale] group-hover:opacity-100 hover:bg-hover-overlay hover:text-danger-red focus-visible:opacity-100 active:scale-[0.96]"
           >
             <RotateCcw size={12} aria-hidden />
           </button>

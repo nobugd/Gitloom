@@ -407,7 +407,10 @@ const demoBinary: Record<string, { mimeType: string; base64: string }> = {
 }
 const samplePaths = [...Object.keys(demoText), ...Object.keys(demoBinary)]
 
+const editedFiles = new Map<string, string>()
+
 function demoContent(path: string, old = false, commit = false): string {
+  if (!old && !commit && editedFiles.has(path)) return editedFiles.get(path)!
   const patch = (commit ? DEMO_COMMIT_DIFFS : DEMO_DIFFS)[path] ?? DEMO_COMMIT_DIFFS[path]
   if (!patch) return demoText[path] ?? ''
   return patch.split('\n').slice(4)
@@ -756,10 +759,12 @@ function installBrowserApiStub(): void {
         const label = commit ? refName?.slice(0, 7) : refName
         const [oldLabel, newLabel] = source === 'unstaged' ? ['Index', 'Working Tree']
           : source === 'staged' ? ['HEAD', 'Staged'] : [label + '^', label ?? '']
+        // 演示补丁没有区块之间的完整源码，拼接出的短文本不能按原始行号展开。
+        const partial = !commit && /@@ -(?!1[, ])/.test(DEMO_DIFFS[path] ?? '')
         const added = commit && DEMO_COMMIT_FILES.some((f) => f.path === path && f.status === 'A')
         return {
-          oldContent: binary || added ? null : demoContent(path, true, commit),
-          newContent: binary ? null : demoContent(path, false, commit),
+          oldContent: binary || partial || added ? null : demoContent(path, true, commit),
+          newContent: binary || partial ? null : demoContent(path, false, commit),
           oldLabel, newLabel, binary, tooLarge: false
         }
       },
@@ -957,7 +962,7 @@ function installBrowserApiStub(): void {
         const tooLarge = size > Math.min(maxBytes, 50 * 1024 * 1024)
         return { base64: tooLarge ? '' : base64, mimeType, size, tooLarge }
       },
-      writeRepoFile: async () => undefined,
+      writeRepoFile: async (_cwd, file, content) => { editedFiles.set(file.replace(/\\/g, '/'), content) },
       resolveRepoPath: async (_cwd, path) => `${DEMO_PATH}\\${path.replace(/\//g, '\\')}`,
       pathExists: async () => true
     },

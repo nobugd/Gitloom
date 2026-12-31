@@ -1,5 +1,5 @@
 import { DiffFile, DiffLineType, generateDiffFile } from '@git-diff-view/file'
-import { parseFileDiff, splitPatchByFile, type DiffHunk } from '../../../shared/patch'
+import { changeBlocks, parseFileDiff, splitPatchByFile, type DiffHunk } from '../../../shared/patch'
 import { detectLanguageFromPath, diffHighlighter } from './syntaxHighlight'
 
 // GitHub 只返回 @@ 开头的片段，当前版本的解析器还要求有文件头。
@@ -58,7 +58,7 @@ function changes(file: DiffFile, hunks: DiffHunk[]) {
 
 export function buildDiff(
   diffText: string, filePath: string | undefined, oldContent: string | null | undefined,
-  newContent: string | null | undefined, fullContext: boolean, ignoreWhitespace: boolean
+  newContent: string | null | undefined, fullContext: boolean, ignoreWhitespace: boolean, actionable = false
 ) {
   const full = oldContent != null || newContent != null
   const parts = full ? [] : splitPatchByFile(diffText)
@@ -69,9 +69,15 @@ export function buildDiff(
     const hunks = parsed?.hunks ?? []
     const lang = detectLanguageFromPath(name)
     const metadata = { fileName: name, fileLang: lang }
-    let file = full
+    // 可写视图按 Git 的实际行号排版，不能让前端重新匹配重复行后把按钮挂到另一段。
+    const blocks = actionable && !ignoreWhitespace && sections.length === 1 ? changeBlocks(hunks) : []
+    let file = full && !blocks.length
       ? generateDiffFile(name, oldContent ?? '', name, newContent ?? '', lang, lang, { ignoreWhitespace })
-      : DiffFile.createInstance({ oldFile: metadata, newFile: metadata, hunks: [patchText(name, hunks, ignoreWhitespace)] })
+      : DiffFile.createInstance({
+          oldFile: { ...metadata, content: oldContent ?? undefined },
+          newFile: { ...metadata, content: newContent ?? undefined },
+          hunks: [patchText(name, hunks, ignoreWhitespace)]
+        })
     // 没有任何变更时库不会创建可展开的区块，用首行上下文锚定两侧原文。
     if (fullContext && oldContent && newContent && !/^@@ /m.test(file._diffList[0])) {
       file = DiffFile.createInstance({
@@ -88,6 +94,9 @@ export function buildDiff(
       file.onAllExpand('split')
       file.onAllExpand('unified')
     }
-    return { name, diff, file, hunks, targets: changes(file, hunks) }
+    const targets = blocks.length
+      ? blocks.map(({ side, line }, hunk) => ({ side, line, hunk }))
+      : changes(file, hunks)
+    return { name, diff, file, hunks, targets }
   })
 }

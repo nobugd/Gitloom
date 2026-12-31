@@ -17,6 +17,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "cloneBaseFolders": [],
   "lastCloneBaseFolder": null,
   "cloneOrganizeByOwner": false,
+  "autoRefreshRepos": true,
   "identityProfiles": [],
   "aiProtectedBranches": [],
   "aiConfirmDanger": false,

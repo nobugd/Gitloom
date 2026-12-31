@@ -20,7 +20,6 @@ import {
   Pencil,
   CloudOff,
   Server,
-  DownloadCloud,
   FolderOpen,
   FolderPlus,
   Inbox,
@@ -36,6 +35,7 @@ import {
 import Github from '../components/icons/Github'
 import { createWorkspace, useRepoStore } from '../store/repoStore'
 import { useGithubAuthStore } from '../store/githubAuthStore'
+import { useAppSettingsStore } from '../store/appSettingsStore'
 import { pendingMessageCount, useInboxStore } from '../store/inboxStore'
 import GithubLoginModal from '../components/GithubLoginModal'
 import RepoPickerModal from '../components/RepoPickerModal'
@@ -404,7 +404,9 @@ function InitialView(): JSX.Element {
     }
   })
   const refreshRecentRepoChecks = useRepoStore((s) => s.refreshRecentRepoChecks)
+  const autoRefreshRepos = useAppSettingsStore((s) => s.settings?.autoRefreshRepos ?? true)
   useEffect(() => {
+    if (!autoRefreshRepos) return
     let lastFetch = Date.now()
     let lastCheck = Date.now()
     function tick(event?: Event): void {
@@ -428,7 +430,7 @@ function InitialView(): JSX.Element {
       window.removeEventListener('focus', tick)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [refreshRecentRepoChecks, visibility])
+  }, [autoRefreshRepos, refreshRecentRepoChecks, visibility])
 
   useEffect(() => {
     void loadCurrentUser('github.com').finally(() => setAccountChecked(true))
@@ -585,7 +587,7 @@ function InitialView(): JSX.Element {
         <button
           onClick={() => openRepository(repo.path)}
           disabled={isBusy || repo.missing}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-sm py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border active:scale-[0.995]"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-sm py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
         >
           <RepoLane check={check} missing={repo.missing} title={laneTitle} />
           <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -771,26 +773,25 @@ function InitialView(): JSX.Element {
             </h1>
           </div>
 
-          <nav aria-label={t.repositories} className="rise-in grid gap-1.5 [animation-delay:50ms] sm:grid-cols-3 lg:grid-cols-1">
+          {/* 主操作独占一行，次操作共享一行；完整说明保留在悬停提示和辅助描述中。 */}
+          <nav aria-label={t.repositories} className="rise-in grid gap-1 [animation-delay:50ms] sm:grid-cols-2 lg:grid-cols-1">
             <button
               type="button"
               onClick={handleOpen}
               disabled={isBusy || isScanningFolder}
-              className="group/open flex h-auto flex-col items-start gap-0.5 rounded-md bg-action-surface px-3 py-2 text-left text-action-ink shadow-[var(--shadow-button)] transition-[filter,transform] duration-150 [transition-timing-function:var(--ease-out-expo)] hover:brightness-95 active:scale-[0.98] disabled:opacity-60 sm:col-span-3 lg:col-span-1"
+              aria-busy={isScanningFolder}
+              title={t.openHint}
+              className="group/open flex h-9 items-center gap-2.5 rounded-button border border-command-blue/20 bg-command-blue-soft px-3 text-body font-medium text-primary-text transition-[background-color,border-color] duration-100 hover:border-command-blue/35 hover:bg-command-blue/15 active:bg-command-blue/20 disabled:opacity-60"
             >
-              <span className="flex w-full items-center gap-2 text-body font-semibold">
-                {isScanningFolder ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <FolderOpen size={15} aria-hidden />}
-                {t.openRepository}
-                <ArrowRight
-                  size={14}
-                  className="ml-auto transition-transform duration-200 [transition-timing-function:var(--ease-out-expo)] group-hover/open:translate-x-0.5"
-                  aria-hidden
-                />
-              </span>
-              <span className="text-meta opacity-70">{t.openHint}</span>
+              {isScanningFolder ? <Loader2 size={16} className="animate-spin text-command-blue" aria-hidden /> : <FolderOpen size={16} className="text-command-blue" aria-hidden />}
+              {t.openRepository}
+              <ArrowRight size={14} className="ml-auto text-command-blue/80 group-hover/open:text-command-blue" aria-hidden />
             </button>
-            <RailAction icon={DownloadCloud} label={t.clone} description={t.cloneHint} onClick={() => setShowClone(true)} disabled={isBusy} active={showClone} />
-            <RailAction icon={FolderPlus} label={t.create} description={t.createHint} onClick={handleCreate} disabled={isBusy} />
+            <div className="grid grid-cols-[1fr_1px_1fr] items-center gap-1">
+              <RailAction icon={CloudDownload} label={t.clone} description={t.cloneHint} onClick={() => setShowClone(true)} disabled={isBusy} active={showClone} />
+              <span className="h-3 bg-default-border" aria-hidden />
+              <RailAction icon={FolderPlus} label={t.create} description={t.createHint} onClick={handleCreate} disabled={isBusy} />
+            </div>
             <CreateRepositoryDialog
               open={createOpen}
               onClose={() => setCreateOpen(false)}
@@ -840,19 +841,17 @@ function InitialView(): JSX.Element {
           <div className="flex flex-col">
             <div className="flex min-w-0 items-center gap-2">
               {user && (
-                <span className="flex min-w-0 flex-1 items-center gap-2" title={`${t.githubAccount(user.login)} · ${t.githubConnected}`}>
+                <span
+                  className="flex min-w-0 flex-1 items-center gap-2"
+                  title={`${user.name?.trim() || user.login} (@${user.login})\n${t.githubAccount(user.login)} · ${t.githubConnected}`}
+                >
                   <span className="relative shrink-0">
                     <img src={user.avatarUrl} alt="" className="size-7 rounded-full object-cover ring-1 ring-default-border" />
-                    <span className="absolute -bottom-px -right-px size-2.5 rounded-full border-2 border-obsidian-panel bg-success-green" aria-hidden />
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-caption font-semibold leading-4 text-primary-text">{user.name || user.login}</span>
-                    <span className="flex min-w-0 items-center gap-1 text-meta leading-3.5 text-tertiary-text">
-                      <Github size={10} className="shrink-0" />
-                      <span className="truncate">{user.login}</span>
-                      <span className="sr-only">· {t.githubConnected}</span>
+                    <span className="z-10 absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-coal-raised text-primary-text ring-2 ring-obsidian-panel" aria-hidden>
+                      <Github size={10} />
                     </span>
                   </span>
+                  <span className="sr-only">{user.name?.trim() || user.login} · {t.githubConnected}</span>
                 </span>
               )}
               <nav className="ml-auto flex shrink-0 items-center">
@@ -1248,25 +1247,11 @@ function RailAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`group/rail flex items-center gap-2.5 rounded-md border px-2.5 py-1.5 text-left transition-[background-color,border-color] duration-150 ${
-        active
-          ? 'border-primary-text/15 bg-active-overlay'
-          : 'border-default-border bg-primary-text/[0.03] hover:border-primary-text/15 hover:bg-hover-overlay'
-      }`}
+      title={description}
+      className={`btn-ghost h-8 ${active ? 'bg-active-overlay text-primary-text' : ''}`}
     >
-      <span
-        className={`flex size-7 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ${
-          active
-            ? 'border-primary-text/15 bg-active-overlay text-primary-text'
-            : 'border-default-border bg-coal-raised/80 text-secondary-text group-hover/rail:text-primary-text'
-        }`}
-      >
-        <Icon size={14} />
-      </span>
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-caption font-medium text-primary-text">{label}</span>
-        <span className="truncate text-meta text-tertiary-text">{description}</span>
-      </span>
+      <Icon size={15} aria-hidden />
+      {label}
     </button>
   )
 }

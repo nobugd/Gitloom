@@ -94,7 +94,7 @@ const CHEVRON = 'ml-1 shrink-0 text-tertiary-text transition-transform duration-
 const MENU_PANEL =
   'fixed z-30 min-w-[224px] max-h-80 overflow-y-auto rounded-md border border-default-border bg-coal-raised p-1.5 shadow-floating'
 const MENU_ITEM =
-  'flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-body text-primary-text transition-[background-color,transform] duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:scale-[0.98] active:bg-primary-text/15'
+  'flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-body text-primary-text transition-colors duration-100 hover:bg-hover-overlay focus-visible:bg-hover-overlay focus-visible:outline-none active:bg-primary-text/15'
 
 interface MenuPosition {
   top: number
@@ -1588,7 +1588,7 @@ function GithubUserCard({ compact, rail = false }: { compact: boolean; rail?: bo
     return (
       <button
         type="button"
-        className="group/account flex h-7 shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-95"
+        className="group/account flex h-7 shrink-0 items-center rounded-pill transition-transform duration-100 active:scale-[0.96]"
         onClick={() => openSettings('general')}
         title={t.githubAccountTitle(displayName, user.login)}
         aria-label={t.githubAccountAria(displayName)}
@@ -1605,7 +1605,7 @@ function GithubUserCard({ compact, rail = false }: { compact: boolean; rail?: bo
   return (
     <button
       type="button"
-      className="group/account flex h-[38px] shrink-0 items-center gap-2 rounded-pill border border-default-border bg-coal-raised/70 pl-1 pr-3 text-left transition-colors hover:bg-hover-overlay active:scale-[0.98]"
+      className="group/account flex h-[38px] shrink-0 items-center gap-2 rounded-pill border border-default-border bg-coal-raised/70 pl-1 pr-3 text-left transition-[background-color,color,scale] hover:bg-hover-overlay active:scale-[0.98]"
       onClick={() => openSettings('general')}
       title={t.githubAccountTitle(displayName, user.login)}
       aria-label={t.githubAccountAria(displayName)}
@@ -1630,7 +1630,7 @@ function UpdateIconButton(): JSX.Element | null {
   return (
     <button
       type="button"
-      className={`relative ${ready ? 'flex size-7 items-center justify-center rounded-sm border border-warning-amber/50 bg-warning-amber-soft text-warning-amber transition-transform duration-100 active:scale-95' : iconBtn(false)} shrink-0`}
+      className={`relative ${ready ? 'flex size-7 items-center justify-center rounded-sm border border-warning-amber/50 bg-warning-amber-soft text-warning-amber transition-transform duration-100 active:scale-[0.96]' : iconBtn(false)} shrink-0`}
       onClick={() => setView('about')}
       title={label}
       aria-label={label}
@@ -1779,8 +1779,8 @@ function ProjectAccount({ compact, rail = false }: { compact: boolean; rail?: bo
 
 const iconBtn = (active: boolean): string =>
   active
-    ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-95'
-    : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,transform] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-95'
+    ? 'flex size-7 items-center justify-center rounded-sm border border-default-border bg-active-overlay text-primary-text transition-transform duration-100 active:scale-[0.96]'
+    : 'flex size-7 items-center justify-center rounded-sm text-secondary-text transition-[background-color,color,scale] duration-100 hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]'
 
 export function WorkbenchRepoContext({ inlineLabel }: { inlineLabel: boolean }): JSX.Element {
   return (
@@ -1802,7 +1802,7 @@ export function WorkbenchRightControls(): JSX.Element {
         onClick={openCommandPalette}
         title={`${t.commandPalette.trigger} (Ctrl+K)`}
         aria-label={t.commandPalette.trigger}
-        className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--wb-island-border)] bg-[var(--wb-island-bg)]/80 px-2 text-[11.5px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
+        className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--wb-island-border)] bg-[var(--wb-island-bg)]/80 px-2 text-[11.5px] text-secondary-text transition-[background-color,color,scale] hover:bg-hover-overlay hover:text-primary-text active:scale-[0.98]"
       >
         <Search size={12} className="shrink-0 text-tertiary-text" aria-hidden />
         <span className="hidden xl:inline">{t.commandPalette.trigger}</span>
@@ -1902,7 +1902,7 @@ function TopBar(): JSX.Element {
               onClick={openCommandPalette}
               title={`${t.commandPalette.trigger} (Ctrl+K)`}
               aria-label={t.commandPalette.trigger}
-              className="flex size-7 shrink-0 items-center justify-center rounded-[6px] text-secondary-text transition-colors hover:bg-hover-overlay hover:text-primary-text active:scale-95"
+              className="flex size-7 shrink-0 items-center justify-center rounded-[6px] text-secondary-text transition-[background-color,color,scale] hover:bg-hover-overlay hover:text-primary-text active:scale-[0.96]"
             >
               <Search size={14} aria-hidden />
             </button>

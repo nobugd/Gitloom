@@ -101,7 +101,7 @@ function StatusIcon({ status }: { status: UpdateStatus }): JSX.Element {
 
 /** Staggered entrance: each block rises in a beat after the one above it. */
 function stagger(step: number): CSSProperties {
-  return { animationDelay: `${step * 70}ms` }
+  return { animationDelay: `${step * 55}ms` }
 }
 
 /**
@@ -115,7 +115,7 @@ function BackPill({ label, onClick }: { label: string; onClick: () => void }): J
       type="button"
       onClick={onClick}
       aria-keyshortcuts="Escape"
-      className="group rise-in flex h-9 items-center gap-2 rounded-pill border border-default-border bg-obsidian-panel/80 py-1 pl-1 pr-3.5 text-body text-secondary-text shadow-[var(--shadow-raised)] backdrop-blur-md transition-[background-color,border-color,color,box-shadow,transform] duration-150 hover:border-command-blue/30 hover:bg-coal-raised hover:text-primary-text hover:shadow-[var(--shadow-command-glow),var(--shadow-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-border/70 active:scale-[0.97]"
+      className="group rise-in flex h-9 items-center gap-2 rounded-pill border border-default-border bg-obsidian-panel/80 py-1 pl-1 pr-3.5 text-body text-secondary-text shadow-[var(--shadow-raised)] backdrop-blur-md transition-[background-color,border-color,color,box-shadow,scale] duration-150 hover:border-command-blue/30 hover:bg-coal-raised hover:text-primary-text hover:shadow-[var(--shadow-command-glow),var(--shadow-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-border/70 active:scale-[0.97]"
     >
       <span className="flex size-7 items-center justify-center rounded-full bg-hover-overlay text-primary-text transition-[background-color,color] duration-150 group-hover:bg-command-blue-soft group-hover:text-command-blue">
         <ArrowLeft size={15} strokeWidth={2.25} aria-hidden className="transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
@@ -211,7 +211,7 @@ function AboutView(): JSX.Element {
           : null
 
   return (
-    <main className="relative flex h-screen flex-col overflow-hidden bg-midnight-base">
+    <main className="about-page relative flex h-full flex-col overflow-hidden bg-midnight-base">
       <header className="absolute left-0 top-0 z-10 flex items-center px-3 py-3">
         <BackPill label={t.back} onClick={handleBack} />
       </header>

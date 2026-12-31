@@ -1,12 +1,11 @@
 <p align="center">
-  <a href="README.md"><img src="docs/readme/badges/lang-en.svg" height="28" alt="English"></a>
-  <a href="README.zh-CN.md"><img src="docs/readme/badges/lang-zh.svg" height="28" alt="简体中文"></a>
+  [![中文](https://img.shields.io/badge/语言-中文-brightgreen)](README.zh-CN.md) [![English](https://img.shields.io/badge/Language-English-blue)](README.md)
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="docs/readme/badges/license.svg" height="28" alt="License: GPL-2.0"></a>
-  <img src="docs/readme/badges/platform.svg" height="28" alt="Platforms: Windows, Linux">
-  <a href="https://github.com/nobugd/Gitloom/releases/latest"><img src="docs/readme/badges/release-en.svg" height="28" alt="Latest release"></a>
+  [![License](https://img.shields.io/badge/License-GPL--2.0-brightgreen)](LICENSE)
+  ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue)
+  [![Latest release](https://img.shields.io/github/v/release/nobugd/Gitloom?label=latest%20release)](https://github.com/nobugd/Gitloom/releases/latest)
 </p>
 
 <h1 align="center"><img src="docs/assets/brand/banner.png" alt="Gitloom" width="100%"></h1>

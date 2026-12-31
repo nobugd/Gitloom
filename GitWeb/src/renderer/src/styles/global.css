@@ -619,8 +619,6 @@
   }
 }
 
-/* "Gerar com Agente" while the agent writes: a comet of light orbits the
-   tile's edge, a soft glow breathes around it, and the wand keeps casting. */
 @property --agent-orbit {
   syntax: '<angle>';
   inherits: false;
@@ -630,36 +628,6 @@
 @keyframes agent-orbit {
   to {
     --agent-orbit: 360deg;
-  }
-}
-
-@keyframes agent-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 0 transparent,
-      0 0 8px 0 color-mix(in srgb, var(--color-command-blue) 25%, transparent);
-  }
-  50% {
-    box-shadow:
-      0 0 0 3px var(--color-command-blue-soft),
-      0 0 16px 2px color-mix(in srgb, var(--color-command-blue) 45%, transparent);
-  }
-}
-
-@keyframes agent-cast {
-  0%,
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
-  25% {
-    transform: rotate(-18deg) scale(1.1);
-  }
-  50% {
-    transform: rotate(6deg) scale(1.02);
-  }
-  75% {
-    transform: rotate(-10deg) scale(1.08);
   }
 }
 
@@ -1394,44 +1362,6 @@
   /* Icon-only variant: a square tile sized like the other icon buttons. */
   .btn-agent-icon {
     @apply size-8 justify-center rounded-md px-0;
-  }
-  /* Generating: the button is disabled, but it's the busy signal, so it stays
-     fully lit instead of fading out like other disabled controls. */
-  .btn-agent-icon.is-generating {
-    opacity: 1;
-    border-color: transparent;
-    background-color: color-mix(in srgb, var(--color-command-blue) 16%, transparent);
-    animation: agent-glow 2.4s ease-in-out infinite;
-  }
-  .btn-agent-icon.is-generating::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 1.5px;
-    border-radius: inherit;
-    background: conic-gradient(
-      from var(--agent-orbit),
-      transparent 0deg,
-      color-mix(in srgb, var(--color-command-blue) 25%, transparent) 180deg,
-      var(--color-command-blue) 300deg,
-      #fff 350deg,
-      transparent 360deg
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    animation: agent-orbit 1.6s linear infinite;
-    pointer-events: none;
-  }
-  .btn-agent-icon.is-generating > svg {
-    animation: agent-cast 1.6s ease-in-out infinite;
-    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-command-blue) 70%, transparent));
-  }
-  /* Reduced motion strips the keyframes; keep a steady lit ring instead. */
-  @media (prefers-reduced-motion: reduce) {
-    .btn-agent-icon.is-generating {
-      border-color: var(--color-command-blue);
-    }
   }
 
   /* About: the app's mark on a raised tile, held by one faint concentric
@@ -7012,47 +6942,45 @@
   border-color: color-mix(in srgb, var(--color-command-blue) 58%, var(--color-default-border));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-command-blue) 14%, transparent);
 }
-/* Commit generation: move the wand button's light show to the whole composer. */
-.field.commit-composer.is-generating,
-.field.commit-composer.is-generating:hover,
-.field.commit-composer.is-generating:focus-within {
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--color-command-blue) 7%, var(--wb-surface-elevated, var(--color-obsidian-panel)));
+/* 生成时只让边缘流动，正文保持原有对比度，避免大面积明暗变化。 */
+.field.commit-composer.is-generating {
+  border-color: color-mix(in srgb, var(--color-command-blue) 30%, var(--color-default-border));
   box-shadow: none;
-  animation: agent-glow 2.4s ease-in-out infinite;
 }
-.field.commit-composer.is-generating::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--agent-orbit),
-    transparent 0deg,
-    color-mix(in srgb, var(--color-command-blue) 25%, transparent) 180deg,
-    var(--color-command-blue) 300deg,
-    #fff 350deg,
-    transparent 360deg
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  animation: agent-orbit 1.6s linear infinite;
-  pointer-events: none;
-}
-.field.commit-composer.is-generating .btn-agent-icon.is-generating {
-  animation: none;
+.field.commit-composer.is-generating .btn-agent-icon {
+  opacity: 1;
+  color: var(--color-command-blue);
   border-color: transparent;
-  background-color: transparent;
+  background: var(--color-command-blue-soft);
+  box-shadow: none;
 }
-.field.commit-composer.is-generating .btn-agent-icon.is-generating::before {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
+
+/* 两段光带在首尾都渐隐，遮罩只留下内沿的一像素，不遮挡鼠标和输入光标。 */
+@media (prefers-reduced-motion: no-preference) {
   .field.commit-composer.is-generating {
-    border-color: var(--color-command-blue);
+    border-color: transparent;
+  }
+  .field.commit-composer.is-generating::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--agent-orbit),
+      transparent 0deg,
+      var(--color-command-blue) 68deg,
+      color-mix(in srgb, var(--color-command-blue) 55%, #46d9db) 88deg,
+      transparent 128deg 174deg,
+      color-mix(in srgb, var(--color-command-blue) 48%, #9974ee) 246deg,
+      transparent 310deg
+    ) var(--color-field-border);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: agent-orbit 4.8s linear infinite;
   }
 }
 .wb-commit-panel .field textarea { display: block; font-size: var(--text-body); line-height: 20px; }

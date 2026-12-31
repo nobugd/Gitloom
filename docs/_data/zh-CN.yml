@@ -186,7 +186,7 @@ faq:
       a: 都不需要。本地查看、暂存、提交与分支管理 100% 离线可用。Gitin 助手完全可选，也支持 Ollama 等本地模型。
     - q: 为什么安装包只有约 4.9 MB？
       a: Gitloom 使用 Rust 与 Tauri 2 架构并复用系统自带 WebView，无需像 Electron 客户端那样随包附带一整套 Chromium 内核。
-fork: 独立衍生自
+fork: 基于
 readme: README.zh-CN.md
 docs: 使用文档
 issues: 问题反馈

@@ -186,7 +186,7 @@ faq:
       a: Não. Todo o fluxo local do Git funciona 100% offline. O Gitin é opcional e suporta Ollama local.
     - q: Por que o instalador tem só ~4.9 MB?
       a: Feito com Rust e Tauri 2, o Gitloom usa a WebView do sistema em vez de incluir uma cópia do Chromium.
-fork: Fork independente de
+fork: Baseado em
 readme: README.pt-BR.md
 docs: Documentação
 issues: Relatar problema

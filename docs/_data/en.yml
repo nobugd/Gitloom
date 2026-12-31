@@ -186,7 +186,7 @@ faq:
       a: Neither. All local Git operations work 100% offline. Gitin AI is completely optional and supports local models via Ollama.
     - q: Why is the installer only ~4.9 MB?
       a: Built with Rust and Tauri 2, Gitloom uses your system WebView instead of bundling a separate copy of Chromium.
-fork: Independent fork of
+fork: Based on
 readme: README.md
 docs: Documentation
 issues: Issues

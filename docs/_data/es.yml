@@ -186,7 +186,7 @@ faq:
       a: No. Todo el flujo local de Git funciona 100% sin conexión. Gitin es opcional y admite modelos locales con Ollama.
     - q: ¿Por qué el instalador pesa solo ~4.9 MB?
       a: Al estar hecho con Rust y Tauri 2 usando el WebView del sistema, evita empaquetar Chromium.
-fork: Proyecto independiente derivado de
+fork: Basado en
 readme: README.es.md
 docs: Documentación
 issues: Problemas

@@ -13,6 +13,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   "sensitiveCheckMode": "block",
   "colorScheme": "system",
   "darkSurface": "graphite",
+  "minimapStyle": "wide",
   "language": "system",
   "cloneBaseFolders": [],
   "lastCloneBaseFolder": null,
@@ -57,6 +58,11 @@ export const DARK_SURFACES = [
   "obsidian",
   "slate",
   "sapphire"
+] as const
+
+export const CODE_MINIMAP_STYLES = [
+  "wide",
+  "edge"
 ] as const
 
 export const GITIN_LOOKS = [

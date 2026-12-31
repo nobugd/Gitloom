@@ -8,6 +8,7 @@ import { useAppSettingsStore } from '../../store/appSettingsStore'
 import { switchThemeWithTransition } from '../../lib/theme'
 import { useT } from '../../lib/i18n'
 import {
+  CODE_MINIMAP_STYLES,
   DARK_SURFACES,
   type DarkSurface,
   DEFAULT_APP_SETTINGS,
@@ -102,6 +103,61 @@ export function WorkbenchHeaderStylePicker(): JSX.Element {
             </svg>
             <span className="flex w-full items-center justify-between text-body font-medium">{t[style]}<TileCheck /></span>
             <span className="text-caption text-secondary-text">{stacked ? t.stackedHint : t.unifiedHint}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function MinimapStylePicker(): JSX.Element {
+  const t = useT().settings.appearance
+  const active = useAppSettingsStore((s) => s.settings?.minimapStyle ?? DEFAULT_APP_SETTINGS.minimapStyle)
+  const updateSettings = useAppSettingsStore((s) => s.updateSettings)
+  return (
+    <div role="radiogroup" aria-label={t.minimapStyle} className="grid gap-2.5 sm:grid-cols-2">
+      {CODE_MINIMAP_STYLES.map((style) => {
+        const wide = style === 'wide'
+        return (
+          <button
+            key={style}
+            type="button"
+            role="radio"
+            aria-checked={active === style}
+            onClick={() => void updateSettings({ minimapStyle: style })}
+            className="choice-tile gap-1"
+          >
+            <svg aria-hidden viewBox="0 0 148 58" className="mb-1 h-20 w-full rounded-md border border-default-border bg-midnight-base">
+              <g stroke="var(--color-tertiary-text)" strokeOpacity=".35" strokeWidth="2" strokeLinecap="round">
+                <path d="M10 12h34 M10 19h52 M18 26h42 M10 33h28 M18 40h56 M10 47h38" />
+              </g>
+              <g strokeWidth="2" strokeLinecap="round">
+                <path d="M10 26h42" stroke="var(--color-success-green)" />
+                <path d="M10 40h56" stroke="var(--color-diff-hunk-ink)" />
+              </g>
+              {wide ? (
+                <>
+                  <rect x="104" y="4" width="38" height="50" rx="3" fill="var(--color-obsidian-panel)" stroke="var(--color-default-border)" />
+                  <g stroke="var(--color-tertiary-text)" strokeOpacity=".45" strokeWidth="2" strokeLinecap="round">
+                    <path d="M108 11h10 M115 16h18 M108 21h14 M111 26h22 M108 31h12 M115 36h20 M108 41h16 M111 46h10" />
+                  </g>
+                  <path d="M138 26v10" stroke="var(--color-success-green)" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M108 38v5 M122 38v5" stroke="var(--color-danger-red)" strokeWidth="2" strokeLinecap="round" />
+                  <rect x="106" y="12" width="34" height="30" rx="2" fill="var(--color-command-blue)" fillOpacity=".12" stroke="var(--color-command-blue)" strokeOpacity=".45" />
+                </>
+              ) : (
+                <>
+                  <path d="M141 10v12" stroke="var(--color-success-green)" strokeWidth="4" strokeLinecap="round" />
+                  <path d="M141 27v10" stroke="var(--color-diff-hunk-ink)" strokeWidth="4" strokeLinecap="round" />
+                  <path d="M141 42v7" stroke="var(--color-danger-red)" strokeWidth="4" strokeLinecap="round" />
+                  <rect x="137" y="14" width="8" height="32" rx="2" fill="var(--color-command-blue)" fillOpacity=".08" stroke="var(--color-command-blue)" strokeOpacity=".35" />
+                </>
+              )}
+            </svg>
+            <span className="flex w-full items-center justify-between text-body font-medium">
+              {wide ? t.minimapWide : t.minimapEdge}<TileCheck />
+            </span>
+            <span className="text-caption text-secondary-text">{wide ? t.minimapWideHint : t.minimapEdgeHint}</span>
           </button>
         )
       })}

@@ -2,6 +2,7 @@ import type { LanguagePreference } from './i18n/locales'
 import type { SensitiveCheckMode } from './sensitiveFiles'
 import type { IdentityProfile } from './identity'
 import {
+  CODE_MINIMAP_STYLES,
   DARK_SURFACES,
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
@@ -20,6 +21,7 @@ import {
 
 // Defined by the Rust backend (src-tauri/src/settings.rs), which applies them too.
 export {
+  CODE_MINIMAP_STYLES,
   DARK_SURFACES,
   DEFAULT_APP_SETTINGS,
   DEFAULT_COMMIT_MAX_LENGTH,
@@ -40,6 +42,8 @@ export {
  *  high-contrast variants are derived from prefers-contrast at apply time. */
 export type ColorSchemePreference = 'system' | 'dark' | 'light'
 export type DarkSurface = (typeof DARK_SURFACES)[number]
+/** 源码右侧导航图的显示方式：宽缩略图或边缘色条。 */
+export type CodeMinimapStyle = (typeof CODE_MINIMAP_STYLES)[number]
 
 /** Gitin 的经典造型及 Bloub 形象，取值与后端校验共用同一份清单。 */
 export type GitinLook = (typeof GITIN_LOOKS)[number]
@@ -80,6 +84,8 @@ export interface AppSettings {
   sensitiveCheckMode: SensitiveCheckMode
   colorScheme: ColorSchemePreference
   darkSurface: DarkSurface
+  /** 源码右侧导航图显示方式：宽缩略图或仅边缘改动色条。 */
+  minimapStyle: CodeMinimapStyle
   // Interface, main-process messages and AI replies all follow this one
   // language; `system` resolves from the OS preferred-language list.
   language: LanguagePreference

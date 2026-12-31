@@ -19,6 +19,7 @@ const FILE_NAME: &str = "settings.json";
 const AI_FILE_NAME: &str = "ai-settings.json";
 
 pub const DARK_SURFACES: [&str; 4] = ["graphite", "obsidian", "slate", "sapphire"];
+pub const CODE_MINIMAP_STYLES: [&str; 2] = ["wide", "edge"];
 
 // 保留旧版造型的存储值。Bloub 直接使用官方标识，切换语言不影响已保存的选择。
 pub const GITIN_LOOKS: [&str; 17] = [
@@ -60,6 +61,7 @@ pub fn default_app_settings() -> Value {
         "sensitiveCheckMode": "block",
         "colorScheme": "system",
         "darkSurface": "graphite",
+        "minimapStyle": "wide",
         "language": "system",
         "cloneBaseFolders": [],
         "lastCloneBaseFolder": null,
@@ -163,6 +165,7 @@ pub fn normalize_settings(stored: Value) -> Map<String, Value> {
     }
     out.insert("colorScheme".into(), pick_one_of("colorScheme", &["dark", "light", "system"]));
     out.insert("darkSurface".into(), pick_one_of("darkSurface", &DARK_SURFACES));
+    out.insert("minimapStyle".into(), pick_one_of("minimapStyle", &CODE_MINIMAP_STYLES));
     let language = stored.get("language").map(language_preference).unwrap_or("system");
     out.insert("language".into(), json!(language));
     normalize_commit_preferences(&mut out);

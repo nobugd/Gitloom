@@ -36,7 +36,7 @@ import IdentityPanel from '../components/settings/IdentityPanel'
 import AiRulesPanel from '../components/settings/AiRulesPanel'
 import GitinPanel from '../components/settings/GitinPanel'
 import GithubAccountSection from '../components/settings/GithubAccountSection'
-import { DarkSurfacePicker, LanguagePicker, ThemePicker, WorkbenchHeaderStylePicker } from '../components/settings/ChoicePickers'
+import { DarkSurfacePicker, LanguagePicker, MinimapStylePicker, ThemePicker, WorkbenchHeaderStylePicker } from '../components/settings/ChoicePickers'
 import DiagnosticsPanel from '../components/settings/DiagnosticsPanel'
 import ReorganizeReposDialog from '../components/ReorganizeReposDialog'
 import AiSettingsForm from '../components/AiSettingsForm'
@@ -236,6 +236,11 @@ function AppearancePanel(): JSX.Element {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-2.5">
+        <h2 className="settings-heading">{t.minimapStyle}</h2>
+        <MinimapStylePicker />
       </section>
 
       <section className="flex flex-col gap-2.5">

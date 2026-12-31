@@ -201,7 +201,12 @@ const ptBR = {
     themeLight: 'Claro',
     language: 'Idioma',
     languageHint: 'Sistema segue o idioma do SO. Vale para a interface, as mensagens e as respostas da IA.',
-    languageSystem: 'Sistema'
+    languageSystem: 'Sistema',
+    minimapStyle: 'Navegação do código',
+    minimapWide: 'Miniatura ampla',
+    minimapWideHint: 'Mostra uma miniatura das linhas com as alterações coloridas.',
+    minimapEdge: 'Só a borda',
+    minimapEdgeHint: 'Mostra apenas marcas coloridas na borda para indicar onde o arquivo mudou.'
   },
   security: {
     heading: 'Verificação antes do commit',
@@ -590,7 +595,12 @@ const en: M = {
     themeLight: 'Light',
     language: 'Language',
     languageHint: 'System follows the OS language. Applies to the interface, messages and AI replies.',
-    languageSystem: 'System'
+    languageSystem: 'System',
+    minimapStyle: 'Code navigation map',
+    minimapWide: 'Wide minimap',
+    minimapWideHint: 'Shows a miniature of the lines with changes highlighted in color.',
+    minimapEdge: 'Edge markers only',
+    minimapEdgeHint: 'Shows only colored marks along the edge to indicate where the file changed.'
   },
   security: {
     heading: 'Pre-commit check',
@@ -977,7 +987,12 @@ const es: M = {
     themeLight: 'Claro',
     language: 'Idioma',
     languageHint: 'Sistema sigue el idioma del SO. Se aplica a la interfaz, los mensajes y las respuestas de la IA.',
-    languageSystem: 'Sistema'
+    languageSystem: 'Sistema',
+    minimapStyle: 'Mapa de navegación del código',
+    minimapWide: 'Miniatura amplia',
+    minimapWideHint: 'Muestra una miniatura de las líneas con los cambios resaltados en color.',
+    minimapEdge: 'Solo el borde',
+    minimapEdgeHint: 'Muestra solo marcas de color en el borde para indicar dónde cambió el archivo.'
   },
   security: {
     heading: 'Verificación antes del commit',
@@ -1363,7 +1378,12 @@ const zhCN: M = {
     themeLight: '浅色',
     language: '语言',
     languageHint: '选择“跟随系统”后，将使用操作系统的语言。此设置适用于界面、消息和 AI 回复。',
-    languageSystem: '跟随系统'
+    languageSystem: '跟随系统',
+    minimapStyle: '源码缩略导航',
+    minimapWide: '宽缩略图',
+    minimapWideHint: '显示代码缩略图，并用颜色标出改动位置。',
+    minimapEdge: '仅边缘色条',
+    minimapEdgeHint: '只在文件边缘显示改动颜色标记，不显示完整缩略图。'
   },
   security: {
     heading: '提交前敏感信息扫描',

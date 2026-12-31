@@ -1,12 +1,13 @@
 import { useT } from '../../lib/i18n'
 import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Copy, FileDiff, Search, WrapText } from 'lucide-react'
+import { Check, Copy, FileDiff, Search, Undo2, WrapText } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { highlightCodeLines, detectLanguageFromPath, languageDisplayName } from '../../lib/syntaxHighlight'
 import { isOverlayActive } from '../../lib/useFocusTrap'
 import { inlineFileDiff, inlineChangeAt, type InlineChange, type InlineFileDiff, type InlineLineStatus } from '../../../../shared/patch'
 import FloatingFindBar from '../FloatingFindBar'
+import CodeMinimap from './CodeMinimap'
 
 const CodeEditor = lazy(() => import('./CodeEditor'))
 
@@ -27,10 +28,9 @@ interface Props {
 
 interface CodeDisplayRow {
   key: string
-  status: InlineLineStatus | 'deleted'
-  line?: number
-  oldLine?: number
-  text?: string
+  /** 当前文件行（0-based）及其修改状态；已删除行不再插入源码视图。 */
+  line: number
+  status: InlineLineStatus
   change?: InlineChange
 }
 
@@ -60,6 +60,12 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const [readScroller, setReadScroller] = useState<HTMLDivElement | null>(null)
+  const bindReadScroll = useCallback((node: HTMLDivElement | null) => {
+    scroll.current = node
+    setReadScroller(node)
+  }, [])
 
   const inlineDiff = useMemo<InlineFileDiff | null>(() => {
     if (baseContent === undefined || baseContent === null || truncated) return null
@@ -67,35 +73,12 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   }, [baseContent, content, truncated])
   const visibleDiff = showChanges ? inlineDiff : null
   const renderRows = useMemo<CodeDisplayRow[]>(() => {
-    if (!visibleDiff) return lines.map((_, line) => ({ key: `line:${line}`, line, status: 'unchanged' }))
-    const rows: CodeDisplayRow[] = []
-    const blocks = [...visibleDiff.blocks].sort((left, right) => left.afterRow - right.afterRow)
-    let blockIndex = 0
-    const pushBlocks = (afterRow: number): void => {
-      while (blockIndex < blocks.length && blocks[blockIndex].afterRow <= afterRow) {
-        const block = blocks[blockIndex]
-        if (block.afterRow === afterRow) {
-          const change = visibleDiff.changes[block.change]
-          for (const deleted of block.lines) {
-            rows.push({ key: `del:${blockIndex}:${deleted.number}`, oldLine: deleted.number, text: deleted.text, status: 'deleted', change })
-          }
-        }
-        blockIndex++
-      }
-    }
-    pushBlocks(-1)
-    lines.forEach((_, line) => {
-      rows.push({ key: `line:${line}`, line, status: visibleDiff.statuses[line] ?? 'unchanged', change: inlineChangeAt(visibleDiff, line) ?? undefined })
-      pushBlocks(line)
-    })
-    while (blockIndex < blocks.length) {
-      const block = blocks[blockIndex++]
-      const change = visibleDiff.changes[block.change]
-      for (const deleted of block.lines) {
-        rows.push({ key: `del:${blockIndex}:${deleted.number}`, oldLine: deleted.number, text: deleted.text, status: 'deleted', change })
-      }
-    }
-    return rows
+    return lines.map((_, line) => ({
+      key: `line:${line}`,
+      line,
+      status: visibleDiff?.statuses[line] ?? 'unchanged',
+      change: visibleDiff ? inlineChangeAt(visibleDiff, line) ?? undefined : undefined
+    }))
   }, [lines, visibleDiff])
 
   const clearHideTimer = useCallback(() => {
@@ -104,6 +87,17 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
       hideTimer.current = null
     }
   }, [])
+
+  function restoreChange(change: InlineChange): void {
+    if (!onChange) return
+    const lines = normalizeLineEndings(content).split('\n')
+    const start = Math.max(0, Math.min(change.startRow, lines.length))
+    const count = Math.min(change.added, lines.length - start)
+    lines.splice(start, count, ...change.deleted.map((line) => line.text))
+    clearHideTimer()
+    setHover(null)
+    onChange(lines.join('\n'))
+  }
   const showHover = useCallback((change: InlineChange, rect: DOMRect) => {
     clearHideTimer()
     setHover({ change, rect })
@@ -120,29 +114,55 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   const hoverLines = useMemo(() => {
     if (!hover) return null
     const change = hover.change
-    if (change.deleted.length > 0) {
-      return { rows: change.deleted.map((line) => ({ ...line, deleted: true })), note: null }
+    if (change.deleted.length === 0) return { rows: [], note: null }
+    return { rows: change.deleted.map((line) => ({ ...line, deleted: true })), note: null }
+  }, [hover])
+  const hoverRange = useMemo(() => {
+    const rows = hoverLines?.rows
+    if (!rows || rows.length === 0) return ''
+    const first = rows[0].number
+    const last = rows[rows.length - 1].number
+    return first === last ? String(first) : `${first}-${last}`
+  }, [hoverLines])
+
+  useLayoutEffect(() => {
+    const popup = popupRef.current
+    if (!popup || !hover) return
+    const margin = 8
+    const maxWidth = Math.max(1, window.innerWidth - margin * 2)
+    const maxHeight = Math.max(1, window.innerHeight - margin * 2)
+    const width = popup.offsetWidth
+    const height = popup.offsetHeight
+    const rightSpace = window.innerWidth - hover.rect.right - margin * 2
+    const leftSpace = hover.rect.left - margin * 2
+    let left = hover.rect.right + margin
+    if (width > rightSpace && width <= leftSpace) {
+      left = hover.rect.left - margin - width
+    } else if (width > rightSpace) {
+      left = Math.max(margin, window.innerWidth - margin - width)
     }
-    if (baseContent === undefined || baseContent === null) return { rows: [], note: t.originalEmpty }
-    const normalized = normalizeLineEndings(baseContent)
-    const original = normalized === '' ? [] : (normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized).split('\n')
-    if (original.length === 0) return { rows: [], note: t.originalEmpty }
-    const start = Math.max(1, change.oldStart - 2)
-    const end = Math.min(original.length, change.oldStart + 1)
-    const rows: { number: number; text: string; deleted: boolean }[] = []
-    for (let number = start; number <= end; number++) rows.push({ number, text: original[number - 1], deleted: false })
-    return { rows, note: t.originalEmpty }
-  }, [hover, baseContent, t.originalEmpty])
+    left = Math.max(margin, Math.min(left, window.innerWidth - margin - width))
+    const top = Math.max(margin, Math.min(hover.rect.top, window.innerHeight - margin - height))
+    popup.style.maxWidth = `${maxWidth}px`
+    popup.style.maxHeight = `${maxHeight}px`
+    popup.style.left = `${left}px`
+    popup.style.top = `${top}px`
+    popup.style.visibility = 'visible'
+  }, [hover, hoverLines])
   const lineRow = useMemo(() => {
     const map = new Uint32Array(lines.length)
-    renderRows.forEach((entry, row) => { if (entry.line !== undefined) map[entry.line] = row })
+    renderRows.forEach((entry, row) => { map[entry.line] = row })
     return map
   }, [renderRows, lines.length])
   const gutterWidth = useMemo(() => {
     let max = lines.length
-    for (const entry of renderRows) if (entry.oldLine !== undefined && entry.oldLine > max) max = entry.oldLine
+    if (visibleDiff) {
+      for (const change of visibleDiff.changes) {
+        for (const deleted of change.deleted) if (deleted.number > max) max = deleted.number
+      }
+    }
     return Math.max(4, String(max).length + 2)
-  }, [renderRows, lines.length])
+  }, [lines.length, visibleDiff])
   const virtual = !onChange && renderRows.length > 400
   const list = useVirtualizer({
     count: renderRows.length, enabled: virtual, getScrollElement: () => scroll.current,
@@ -192,40 +212,45 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   function row(i: number, top?: number): JSX.Element {
     const entry = renderRows[i]
     const lineIndex = entry.line
-    const line = lineIndex === undefined ? entry.text ?? '' : lines[lineIndex]
+    const line = lines[lineIndex] ?? ''
     const status = entry.status
-    const deleted = status === 'deleted'
+    const hasDeletedOriginal = Boolean(entry.change && entry.change.deleted.length > 0)
+    const deletionAnchor = hasDeletedOriginal && status === 'unchanged' && entry.change?.added === 0
     const tone = status === 'added'
       ? 'border-success-green bg-success-green-soft'
       : status === 'modified'
         ? 'border-diff-hunk-ink bg-command-blue-soft'
-        : deleted
-          ? 'border-danger-red bg-danger-red-soft'
+        : deletionAnchor
+          ? 'border-danger-red bg-danger-red-soft/40'
           : 'border-transparent hover:bg-hover-overlay/50'
     const ink = status === 'added'
       ? 'text-success-green'
       : status === 'modified'
         ? 'text-diff-hunk-ink'
-        : deleted ? 'text-danger-red' : 'text-diff-gutter-ink'
-    const sign = status === 'added' ? '+' : status === 'modified' ? '~' : deleted ? '−' : ''
+        : deletionAnchor ? 'text-danger-red' : 'text-diff-gutter-ink'
+    const sign = status === 'added' ? '+' : status === 'modified' ? '~' : ''
     return (
       <div key={entry.key} data-index={i} ref={virtual ? list.measureElement : undefined}
         style={top === undefined ? undefined : { position: 'absolute', top, minWidth: '100%' }}
-        title={deleted ? t.original : undefined}
-        className={`flex min-h-[22px] ${visibleDiff ? 'border-l-2' : ''} ${tone} ${status !== 'unchanged' ? 'min-w-full' : ''} ${wrap ? 'w-full' : 'w-max'}`}>
-        <span aria-hidden className={`mr-3.5 shrink-0 select-none border-r border-default-border/60 bg-obsidian-panel/40 pr-2.5 text-right tabular-nums ${ink}`}
+        className={`flex min-h-[22px] ${visibleDiff ? 'border-l-2' : ''} ${tone} ${status !== 'unchanged' || deletionAnchor ? 'min-w-full' : ''} ${wrap ? 'w-full' : 'w-max'}`}>
+        <span aria-hidden className={`group/gutter relative mr-3.5 shrink-0 select-none border-r border-default-border/60 bg-obsidian-panel/40 pr-2.5 text-right tabular-nums transition-colors ${ink} ${hasDeletedOriginal ? 'cursor-pointer hover:bg-danger-red-soft/50' : ''}`}
           style={{ width: `${gutterWidth}ch` }}
           onMouseEnter={entry.change && visibleDiff ? (event) => showHover(entry.change!, event.currentTarget.getBoundingClientRect()) : undefined}
-          onMouseLeave={entry.change && visibleDiff ? hideHoverSoon : undefined}>{deleted ? entry.oldLine : (lineIndex ?? 0) + 1}</span>
+          onMouseLeave={entry.change && visibleDiff ? hideHoverSoon : undefined}>
+          {hasDeletedOriginal && (
+            <span aria-hidden className="absolute left-0.5 top-1/2 size-[5px] -translate-y-1/2 rounded-full bg-danger-red ring-2 ring-danger-red/20 transition-transform duration-150 group-hover/gutter:scale-125" />
+          )}
+          {lineIndex + 1}
+        </span>
         {visibleDiff && (
           <span aria-hidden className={`w-4 shrink-0 select-none text-center ${ink}`}>{sign}</span>
         )}
         <span className={wrap ? 'min-w-0 pr-4 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'pr-4 whitespace-pre'}>
-          {!deleted && active?.row === lineIndex ? <>
+          {active?.row === lineIndex ? <>
             {line.slice(0, active.start)}
             <mark className="rounded-[2px] bg-warning-amber/40 text-primary-text ring-1 ring-warning-amber" ref={reveal}>{line.slice(active.start, active.end)}</mark>
             {line.slice(active.end)}
-          </> : lineIndex === undefined ? line : tokens[lineIndex]}
+          </> : tokens[lineIndex]}
         </span>
       </div>
     )
@@ -272,40 +297,61 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
         onPrev={() => setIndex((index + matches.length - 1) % (matches.length || 1))}
         onNext={() => setIndex((index + 1) % (matches.length || 1))} />
       {onChange ? <CodeEditor {...{ filePath, content, wrap, active, saving, onChange }}
-        inlineDiff={visibleDiff} originalLabel={t.original}
+        inlineDiff={visibleDiff}
         onInlineHover={showHover} onInlineHoverEnd={hideHoverSoon} /> : (
-        <div ref={scroll} className="hljs min-h-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
-          {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
-            {list.getVirtualItems().map((item) => row(item.index, item.start))}
-          </div> : renderRows.map((_, i) => row(i))}
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <div ref={bindReadScroll} className="hljs min-h-0 min-w-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
+            {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
+              {list.getVirtualItems().map((item) => row(item.index, item.start))}
+            </div> : renderRows.map((_, i) => row(i))}
+          </div>
+          <CodeMinimap content={content} diff={visibleDiff} scroller={readScroller} />
         </div>
       )}
       {hover && hoverLines && createPortal(
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 指针移入弹窗时保持打开，方便查看或滚动原文
-        <div role="tooltip"
-          className="fixed z-[70] w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-xl border border-default-border bg-obsidian-panel text-caption shadow-floating"
+        <div ref={popupRef} role="tooltip" data-inline-diff-tooltip
+          className="inline-diff-tooltip fixed z-[70] flex w-max flex-col overflow-hidden rounded-xl border border-default-border bg-obsidian-panel text-caption shadow-floating ring-1 ring-inset ring-primary-text/[0.04]"
           style={{
-            left: Math.max(8, Math.min(hover.rect.right + 8, window.innerWidth - 388)),
-            top: Math.max(8, Math.min(hover.rect.top, window.innerHeight - 220))
+            left: 8,
+            top: 8,
+            maxWidth: Math.max(1, window.innerWidth - 16),
+            maxHeight: Math.max(1, window.innerHeight - 16),
+            visibility: 'hidden'
           }}
           onMouseEnter={clearHideTimer}
           onMouseLeave={hideHoverSoon}>
-          <div className="flex items-center gap-2 border-b border-default-border px-3 py-2">
-            <FileDiff size={13} className="shrink-0 text-danger-red" aria-hidden />
+          <div className="flex shrink-0 items-center gap-2 border-b border-default-border bg-danger-red-soft/40 px-3 py-2">
+            <span className="grid size-5 shrink-0 place-items-center rounded-[5px] border border-danger-red/20 bg-danger-red-soft text-danger-red">
+              <FileDiff size={12} aria-hidden />
+            </span>
             <span className="font-medium text-primary-text">{t.original}</span>
-            {hover.change.deleted.length > 0 && (
-              <span className="font-mono text-meta text-tertiary-text">
-                {hover.change.deleted[0].number}
-                {hover.change.deleted.length > 1 ? `-${hover.change.deleted[hover.change.deleted.length - 1].number}` : ''}
-              </span>
-            )}
+            <div className="ml-auto flex items-center gap-1.5">
+              {hoverRange && (
+                <span className="rounded-sm bg-obsidian-panel/70 px-1.5 py-0.5 font-mono text-meta tabular-nums text-tertiary-text">
+                  {hoverRange}
+                </span>
+              )}
+              {onChange && (
+                <button
+                  type="button"
+                  title={t.restoreChange}
+                  aria-label={t.restoreChange}
+                  className="inline-flex items-center gap-1 rounded-sm border border-default-border bg-obsidian-panel/70 px-1.5 py-0.5 text-meta font-medium text-secondary-text transition-colors hover:border-command-blue/50 hover:bg-command-blue-soft hover:text-command-blue"
+                  onClick={() => restoreChange(hover.change)}
+                >
+                  <Undo2 size={11} aria-hidden />
+                  <span>{t.restoreChange}</span>
+                </button>
+              )}
+            </div>
           </div>
-          {hoverLines.note && <p className="border-b border-default-border px-3 py-2 text-meta text-tertiary-text">{hoverLines.note}</p>}
+          {hoverLines.note && <p className="shrink-0 border-b border-default-border px-3 py-2 text-meta text-tertiary-text">{hoverLines.note}</p>}
           {hoverLines.rows.length > 0 && (
-            <div className="max-h-[240px] overflow-auto py-1 font-mono text-[12px] leading-[1.65]">
+            <div className="min-h-0 min-w-0 overflow-auto overscroll-contain py-1 font-mono text-[12px] leading-[1.65]">
               {hoverLines.rows.map((line) => (
                 <div key={`${line.number}:${line.deleted ? 'd' : 'c'}:${line.text}`}
-                  className={`flex min-w-full ${line.deleted ? 'bg-danger-red-soft' : ''}`}>
+                  className={`flex w-max min-w-full ${line.deleted ? 'bg-danger-red-soft' : ''}`}>
                   <span className={`w-10 shrink-0 select-none pr-2 text-right text-meta tabular-nums ${line.deleted ? 'text-danger-red' : 'text-tertiary-text'}`}>{line.number}</span>
                   <span className={`w-4 shrink-0 select-none text-center ${line.deleted ? 'text-danger-red' : 'text-tertiary-text'}`}>{line.deleted ? '−' : ' '}</span>
                   <span className={`whitespace-pre pr-3 ${line.deleted ? 'text-[var(--color-code-ink)]' : 'text-secondary-text'}`}>{line.text}</span>

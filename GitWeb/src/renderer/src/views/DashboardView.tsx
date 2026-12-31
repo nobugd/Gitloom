@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useElementWidth } from '../lib/useElementWidth'
+import { useElementSize } from '../lib/useElementSize'
 import {
   AlertTriangle,
   CalendarDays,
+  ChartColumnStacked,
+  ChartLine,
   FileCode2,
   GitBranch,
   Loader2,
@@ -25,12 +27,12 @@ type DashboardMessages = Messages['dashboard']
 // Data shaping
 // ---------------------------------------------------------------------------
 
-type Period = '30d' | '90d' | '12m' | 'all'
+type Period = '7d' | '30d' | '90d' | '12m' | 'all'
 
-const PERIODS: Period[] = ['30d', '90d', '12m', 'all']
+const PERIODS: Period[] = ['7d', '30d', '90d', '12m', 'all']
 
 const DAY = 86_400_000
-const PERIOD_DAYS: Record<Exclude<Period, 'all'>, number> = { '30d': 30, '90d': 91, '12m': 364 }
+const PERIOD_DAYS: Record<Exclude<Period, 'all'>, number> = { '7d': 7, '30d': 30, '90d': 91, '12m': 364 }
 // Enough history for a year of a busy repo without making the log call slow.
 const LOG_LIMIT = 5000
 
@@ -40,6 +42,7 @@ const HEATMAP_ROWS = [1, 2, 3, 4, 5, 6, 0]
 // Sentinels, translated only when shown.
 const IMAGES = '\u0000images'
 const OTHER = '\u0000other'
+const OTHER_AUTHOR = '\u0000otherAuthor'
 
 const LANGUAGES: Record<string, string> = {
   ts: 'TypeScript',
@@ -108,6 +111,8 @@ interface Bin {
   label: string
   /** Long form for the tooltip. */
   title: string
+  /** Commits per contributor key inside this bin, for stacked bars. */
+  authorCounts: Map<string, number>
 }
 
 function startOfDay(ts: number): number {
@@ -147,10 +152,11 @@ function buildBins(t: DashboardMessages, times: number[], period: Period, now: n
   const bins: Bin[] = []
   const MONTHS = t.months
 
-  if (period === '30d') {
-    for (let i = 29; i >= 0; i--) {
+  if (period === '7d' || period === '30d') {
+    const days = period === '7d' ? 7 : 30
+    for (let i = days - 1; i >= 0; i--) {
       const start = addDays(today, -i)
-      bins.push({ start, end: addDays(start, 1), count: 0, label: formatDay(t, start), title: formatDay(t, start) })
+      bins.push({ start, end: addDays(start, 1), count: 0, label: formatDay(t, start), title: formatDay(t, start), authorCounts: new Map() })
     }
   } else if (period === '90d' || period === '12m') {
     const weeks = period === '90d' ? 13 : 52
@@ -162,7 +168,8 @@ function buildBins(t: DashboardMessages, times: number[], period: Period, now: n
         end: addDays(start, 7),
         count: 0,
         label: formatDay(t, start),
-        title: t.weekOf(formatDay(t, start))
+        title: t.weekOf(formatDay(t, start)),
+        authorCounts: new Map()
       })
     }
   } else {
@@ -181,7 +188,7 @@ function buildBins(t: DashboardMessages, times: number[], period: Period, now: n
       const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
       // "ago/26", not "ago 26": the daily view labels read "26 ago" (day 26).
       const label = `${MONTHS[cursor.getMonth()]}/${String(cursor.getFullYear()).slice(2)}`
-      bins.push({ start, end: next.getTime(), count: 0, label, title: t.monthOf(MONTHS[cursor.getMonth()], cursor.getFullYear()) })
+      bins.push({ start, end: next.getTime(), count: 0, label, title: t.monthOf(MONTHS[cursor.getMonth()], cursor.getFullYear()), authorCounts: new Map() })
       cursor.setMonth(cursor.getMonth() + 1)
     }
   }
@@ -205,6 +212,18 @@ interface Contributor {
   count: number
 }
 
+interface AuthorSlot {
+  key: string
+  name: string
+  color: string
+}
+
+function contributorIdentity(commit: CommitSummary): { key: string; name: string } {
+  const name = commit.authorName.trim() || commit.authorEmail.trim() || '?'
+  const key = (commit.authorEmail.trim() || commit.authorName.trim() || '?').toLowerCase()
+  return { key, name }
+}
+
 interface LanguageShare {
   name: string
   files: number
@@ -220,6 +239,7 @@ interface Stats {
   heatmap: number[][]
   heatmapMax: number
   contributors: Contributor[]
+  authorSlots: AuthorSlot[]
   contributorCount: number
   activeDays: number
   longestStreak: number
@@ -262,10 +282,12 @@ function computeStats(
     const d = new Date(time)
     heatmap[d.getDay()][d.getHours()]++
     days.add(dayKey(time))
-    const key = (c.authorEmail || c.authorName).toLowerCase()
-    const entry = people.get(key)
+    const author = contributorIdentity(c)
+    const entry = people.get(author.key)
     if (entry) entry.count++
-    else people.set(key, { key, name: c.authorName || c.authorEmail, count: 1 })
+    else people.set(author.key, { key: author.key, name: author.name, count: 1 })
+    const bin = bins.find((b) => time >= b.start && time < b.end)
+    if (bin) bin.authorCounts.set(author.key, (bin.authorCounts.get(author.key) ?? 0) + 1)
   }
 
   // Longest run of consecutive calendar days with at least one commit.
@@ -282,6 +304,15 @@ function computeStats(
 
   const weeks = Math.max(1, (Math.min(periodEnd, now) - periodStart) / (7 * DAY))
   const contributors = [...people.values()].sort((a, b) => b.count - a.count)
+  const topAuthors = contributors.slice(0, 8)
+  const authorSlots: AuthorSlot[] = topAuthors.map((person, i) => ({
+    key: person.key,
+    name: person.name,
+    color: `var(--viz-${i + 1})`
+  }))
+  if (contributors.length > topAuthors.length) {
+    authorSlots.push({ key: OTHER_AUTHOR, name: t.other, color: 'var(--viz-other)' })
+  }
 
   return {
     total: inPeriod.length,
@@ -290,6 +321,7 @@ function computeStats(
     heatmap,
     heatmapMax: Math.max(0, ...heatmap.flat()),
     contributors: contributors.slice(0, 6),
+    authorSlots,
     contributorCount: contributors.length,
     activeDays: days.size,
     longestStreak,
@@ -349,10 +381,18 @@ function initials(name: string): string {
 
 // Monotone cubic interpolation (Fritsch–Carlson): smooth, but never dips below
 // zero between two points, so the curve can't invent negative commits.
-function monotonePath(points: [number, number][]): string {
+interface MonotoneCubic {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  x: number
+  y: number
+}
+
+function monotoneCubics(points: [number, number][]): MonotoneCubic[] {
   const n = points.length
-  if (n === 0) return ''
-  if (n === 1) return `M${points[0][0]},${points[0][1]}`
+  if (n < 2) return []
   const dx: number[] = []
   const slope: number[] = []
   for (let i = 0; i < n - 1; i++) {
@@ -377,11 +417,25 @@ function monotonePath(points: [number, number][]): string {
       tangent[i + 1] = s * b * slope[i]
     }
   }
-  let d = `M${points[0][0]},${points[0][1]}`
-  for (let i = 0; i < n - 1; i++) {
+  return points.slice(0, -1).map((point, i) => {
     const h = dx[i] / 3
-    d += `C${points[i][0] + h},${points[i][1] + tangent[i] * h} ${points[i + 1][0] - h},${points[i + 1][1] - tangent[i + 1] * h} ${points[i + 1][0]},${points[i + 1][1]}`
-  }
+    const next = points[i + 1]
+    return {
+      x1: point[0] + h,
+      y1: point[1] + tangent[i] * h,
+      x2: next[0] - h,
+      y2: next[1] - tangent[i + 1] * h,
+      x: next[0],
+      y: next[1]
+    }
+  })
+}
+
+function monotonePath(points: [number, number][]): string {
+  if (points.length === 0) return ''
+  if (points.length === 1) return `M${points[0][0]},${points[0][1]}`
+  let d = `M${points[0][0]},${points[0][1]}`
+  for (const c of monotoneCubics(points)) d += `C${c.x1},${c.y1} ${c.x2},${c.y2} ${c.x},${c.y}`
   return d
 }
 
@@ -418,7 +472,7 @@ function Card({
     <section
       className={`nl-surface-card rise-in flex min-w-0 flex-col p-3.5 ${className}`}
     >
-      <header className="mb-2.5 flex items-baseline justify-between gap-2">
+      <header className="mb-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-caption font-semibold text-primary-text">{title}</h2>
           {subtitle && <p className="mt-px text-meta text-tertiary-text">{subtitle}</p>}
@@ -454,19 +508,25 @@ function Delta({ current, previous, comparison }: { current: number; previous: n
   )
 }
 
-function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
-  const [wrapRef, width] = useElementWidth<HTMLDivElement>()
+type ActivityView = 'line' | 'bars'
+
+function ActivityChart({ bins, mode, authorSlots }: { bins: Bin[]; mode: ActivityView; authorSlots: AuthorSlot[] }): JSX.Element {
+  const [wrapRef, { width, height: measuredHeight }] = useElementSize<HTMLDivElement>()
   const t = useT().dashboard
   const fmt = useFormatters()
   const gradientId = useId()
+  const barClipId = useId().replace(/:/g, '')
   const [active, setActive] = useState<number | null>(null)
-  const height = 166
+  const height = Math.max(166, measuredHeight)
   const pad = { top: 18, right: 12, bottom: 22, left: 30 }
   const innerW = Math.max(0, width - pad.left - pad.right)
   const innerH = height - pad.top - pad.bottom
   const max = niceMax(Math.max(0, ...bins.map((b) => b.count)))
   const n = bins.length
-  const x = (i: number): number => pad.left + (n <= 1 ? innerW / 2 : (i * innerW) / (n - 1))
+  const x = (i: number): number =>
+    mode === 'bars'
+      ? pad.left + (n <= 0 ? 0 : ((i + 0.5) * innerW) / n)
+      : pad.left + (n <= 1 ? innerW / 2 : (i * innerW) / (n - 1))
   const y = (v: number): number => pad.top + innerH - (v / max) * innerH
   const points: [number, number][] = bins.map((b, i) => [x(i), y(b.count)])
   const line = monotonePath(points)
@@ -475,19 +535,39 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
   const ticks = [0, max / 2, max]
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 90))))
   const peakIndex = bins.reduce((best, b, i) => (b.count > bins[best].count ? i : best), 0)
+  const barSlot = n > 0 ? innerW / n : innerW
+  const barW = Math.max(1, Math.min(22, barSlot * 0.68))
+
+  const segmentsByBin = useMemo(() => {
+    const topSlots = new Map(authorSlots.filter((slot) => slot.key !== OTHER_AUTHOR).map((slot) => [slot.key, slot]))
+    const otherSlot = authorSlots.find((slot) => slot.key === OTHER_AUTHOR)
+    return bins.map((bin) => {
+      const counts = new Map<string, number>()
+      for (const [key, count] of bin.authorCounts) {
+        const slot = topSlots.get(key) ?? otherSlot
+        if (!slot) continue
+        counts.set(slot.key, (counts.get(slot.key) ?? 0) + count)
+      }
+      return authorSlots.flatMap((slot) => {
+        const count = counts.get(slot.key) ?? 0
+        return count > 0 ? [{ ...slot, count }] : []
+      })
+    })
+  }, [authorSlots, bins])
 
   const pick = useCallback(
     (clientX: number, rect: DOMRect) => {
       if (n === 0) return
       const rel = clientX - rect.left - pad.left
-      const i = Math.round((rel / Math.max(1, innerW)) * (n - 1))
-      setActive(Math.min(n - 1, Math.max(0, i)))
+      const ratio = Math.min(1, Math.max(0, rel / Math.max(1, innerW)))
+      const i = mode === 'bars' ? Math.min(n - 1, Math.floor(ratio * n)) : Math.round(ratio * (n - 1))
+      setActive(i)
     },
-    [n, innerW, pad.left]
+    [mode, n, innerW, pad.left]
   )
 
   return (
-    <div ref={wrapRef} className="relative w-full">
+    <div ref={wrapRef} className="relative flex w-full flex-1 flex-col">
       {width > 0 && (
         // Explorable chart: focus it and the arrow keys move the readout. Still
         // announced as one picture with its summary, hence role="img".
@@ -514,6 +594,13 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
               <stop offset="0%" stopColor="var(--viz-1)" stopOpacity="0.24" />
               <stop offset="100%" stopColor="var(--viz-1)" stopOpacity="0" />
             </linearGradient>
+            {mode === 'bars' && bins.map((b, i) =>
+              b.count > 0 && segmentsByBin[i]?.length ? (
+                <clipPath key={b.start} id={`${barClipId}-${i}`}>
+                  <rect x={x(i) - barW / 2} y={y(b.count)} width={barW} height={Math.max(0, baseY - y(b.count))} rx={Math.min(3, barW / 2)} />
+                </clipPath>
+              ) : null
+            )}
           </defs>
 
           {ticks.map((tick) => (
@@ -525,32 +612,78 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
             </g>
           ))}
 
-          {bins.map((b, i) =>
+          {bins.map((b, i) => {
+            // Axis labels anchor to the plot edges (start at the left pad,
+            // end at the right pad) so the neighbouring churn chart's date
+            // row lines up with this one; interior labels sit on their bin.
+            const labelX = i === 0 ? pad.left : i === n - 1 ? width - pad.right : x(i)
             // The last label is always drawn (right-aligned); a regular one too
             // close to it would print on top of it ("23 set" + "24 set").
-            (i % labelEvery === 0 && (i === n - 1 || x(n - 1) - x(i) >= 72)) || i === n - 1 ? (
-              <text key={b.start} x={x(i)} y={height - 8} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="fill-tertiary-text text-meta">
+            return (i % labelEvery === 0 && (i === n - 1 || x(n - 1) - x(i) >= 72)) || i === n - 1 ? (
+              <text key={b.start} x={labelX} y={height - 8} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="fill-tertiary-text text-meta">
                 {b.label}
               </text>
             ) : null
-          )}
+          })}
 
-          <path d={area} fill={`url(#${gradientId})`} className="animate-[viz-fade_700ms_ease-out_both]" />
-          <path
-            d={line}
-            fill="none"
-            stroke="var(--viz-1)"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            pathLength={1}
-            strokeDasharray="1"
-            className="animate-[viz-draw_1100ms_cubic-bezier(0.16,1,0.3,1)_both]"
-          />
+          {mode === 'line' ? (
+            <>
+              <path d={area} fill={`url(#${gradientId})`} className="animate-[viz-fade_700ms_ease-out_both]" />
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--viz-1)"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                pathLength={1}
+                strokeDasharray="1"
+                className="animate-[viz-draw_1100ms_cubic-bezier(0.16,1,0.3,1)_both]"
+              />
+            </>
+          ) : (
+            <>
+              {active !== null && bins[active] && (
+                <rect x={x(active) - barSlot / 2} y={pad.top} width={barSlot} height={innerH} fill="var(--viz-grid)" />
+              )}
+              {bins.map((b, i) => {
+                if (b.count <= 0 || !segmentsByBin[i]?.length) return null
+                let cumulative = 0
+                return (
+                  <g
+                    key={b.start}
+                    clipPath={`url(#${barClipId}-${i})`}
+                    className="transition-opacity duration-150"
+                    style={{ opacity: active === null || active === i ? 1 : 0.38 }}
+                  >
+                    {segmentsByBin[i].map((segment) => {
+                      const yTop = y(cumulative + segment.count)
+                      const segmentHeight = Math.max(0.5, y(cumulative) - yTop)
+                      cumulative += segment.count
+                      return (
+                        <rect
+                          key={segment.key}
+                          x={x(i) - barW / 2}
+                          y={yTop}
+                          width={barW}
+                          height={segmentHeight}
+                          fill={segment.color}
+                          className="animate-[viz-fade_500ms_ease-out_both]"
+                          style={{ animationDelay: `${Math.min(i, 40) * 8}ms` }}
+                        />
+                      )
+                    })}
+                  </g>
+                )
+              })}
+            </>
+          )}
 
           {bins[peakIndex]?.count > 0 && active === null && (
             <g className="animate-[viz-fade_400ms_ease-out_900ms_both]">
-              <circle cx={x(peakIndex)} cy={y(bins[peakIndex].count)} r={4} fill="var(--viz-1)" stroke="var(--color-obsidian-panel)" strokeWidth={2} />
+              {mode === 'line' && (
+                <circle cx={x(peakIndex)} cy={y(bins[peakIndex].count)} r={4} fill="var(--viz-1)" stroke="var(--color-obsidian-panel)" strokeWidth={2} />
+              )}
               <text
                 x={x(peakIndex)}
                 y={y(bins[peakIndex].count) - 10}
@@ -564,7 +697,7 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
             </g>
           )}
 
-          {active !== null && bins[active] && (
+          {active !== null && bins[active] && mode === 'line' && (
             <g>
               <line x1={x(active)} x2={x(active)} y1={pad.top} y2={baseY} stroke="var(--viz-axis)" />
               <circle cx={x(active)} cy={y(bins[active].count)} r={5} fill="var(--viz-1)" stroke="var(--color-obsidian-panel)" strokeWidth={2} />
@@ -578,9 +711,22 @@ function ActivityChart({ bins }: { bins: Bin[] }): JSX.Element {
             {fmt.number(bins[active].count)} {t.commitCount(bins[active].count)}
           </p>
           <p className="flex items-center gap-1.5 text-tertiary-text">
-            <span className="h-0.5 w-3 rounded-full bg-[var(--viz-1)]" aria-hidden />
+            {mode === 'line' && <span className="h-0.5 w-3 rounded-full bg-[var(--viz-1)]" aria-hidden />}
             {bins[active].title}
           </p>
+          {segmentsByBin[active]?.length > 0 && (
+            <ul className="mt-1.5 space-y-0.5 border-t border-default-border pt-1.5">
+              {segmentsByBin[active].map((segment) => (
+                <li key={segment.key} className="flex items-center justify-between gap-3 text-meta">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: segment.color }} aria-hidden />
+                    <span className="max-w-[9rem] truncate text-secondary-text">{segment.name}</span>
+                  </span>
+                  <span className="tabular-nums text-primary-text">{segment.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Tooltip>
       )}
       <table className="sr-only">
@@ -838,7 +984,8 @@ function DashboardView(): JSX.Element {
   const branches = useRepoStore((s) => s.branches)
   const status = useRepoStore((s) => s.status)
   const stashCount = useRepoStore((s) => s.stashes.length)
-  const [period, setPeriod] = useState<Period>('12m')
+  const [period, setPeriod] = useState<Period>('7d')
+  const [activityView, setActivityView] = useState<ActivityView>('line')
   const [data, setData] = useState<RepoData | null>(() =>
     cache && cache.path === currentRepoPath ? cache.data : null
   )
@@ -1042,17 +1189,67 @@ function DashboardView(): JSX.Element {
 
               {/* Activity + Code Churn side by side */}
               <div className="grid grid-cols-1 gap-3.5 @[720px]:grid-cols-2">
-                <Card title={t.activity} subtitle={period === 'all' ? t.allHistory : t.lastPeriod(periodInfo.label)}>
-                  <ActivityChart key={period} bins={stats.bins} />
+                <Card
+                  title={t.activity}
+                  subtitle={period === 'all' ? t.allHistory : t.lastPeriod(periodInfo.label)}
+                  action={
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
+                      {activityView === 'bars' && stats.authorSlots.length > 0 && (
+                        <ul aria-label={t.contributors} className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
+                          {stats.authorSlots.map((slot) => (
+                            <li key={slot.key} className="flex min-w-0 items-center gap-1.5 text-meta text-secondary-text">
+                              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: slot.color }} aria-hidden />
+                              <span className="max-w-[7rem] truncate">{slot.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    <div
+                      role="radiogroup"
+                      aria-label={t.activityViewAria}
+                      className="flex shrink-0 items-center gap-0.5 rounded-md border border-default-border bg-midnight-base/70 p-0.5"
+                    >
+                      {(['line', 'bars'] as const).map((mode) => {
+                        const Icon = mode === 'line' ? ChartLine : ChartColumnStacked
+                        const label = mode === 'line' ? t.activityLine : t.activityBars
+                        const active = activityView === mode
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            aria-label={label}
+                            title={label}
+                            onClick={() => setActivityView(mode)}
+                            className={`grid size-6 place-items-center rounded-[5px] transition-colors ${
+                              active
+                                ? 'bg-active-overlay text-primary-text shadow-[var(--shadow-raised)]'
+                                : 'text-tertiary-text hover:text-primary-text'
+                            }`}
+                          >
+                            <Icon size={12} aria-hidden />
+                          </button>
+                        )
+                      })}
+                    </div>
+                    </div>
+                  }
+                >
+                  <div className="flex flex-1 flex-col">
+                    <ActivityChart key={`${period}-${activityView}`} bins={stats.bins} mode={activityView} authorSlots={stats.authorSlots} />
+                  </div>
                 </Card>
                 <Card title={t.churnTitle} subtitle={t.churnHint}>
-                  {churn ? (
-                    <ChurnChart key={period} points={churn.commits} bins={stats.bins} />
-                  ) : (
-                    <div className="flex h-40 items-center justify-center">
-                      <Loader2 size={15} className="animate-spin text-tertiary-text" aria-hidden />
-                    </div>
-                  )}
+                  <div className="flex flex-1 flex-col justify-end">
+                    {churn ? (
+                      <ChurnChart key={period} points={churn.commits} bins={stats.bins} />
+                    ) : (
+                      <div className="flex h-40 items-center justify-center">
+                        <Loader2 size={15} className="animate-spin text-tertiary-text" aria-hidden />
+                      </div>
+                    )}
+                  </div>
                 </Card>
               </div>
 

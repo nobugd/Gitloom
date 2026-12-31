@@ -923,6 +923,17 @@
     overscroll-behavior: contain;
   }
 
+  /* Changes file list: the native scrollbar is hidden and ChangesView draws
+     a floating thumb over the rows, so it never reserves layout width. */
+  .changes-list-scroll {
+    scrollbar-width: none;
+  }
+  .changes-list-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   /* Reduced motion: keep brief color/opacity feedback so state changes stay
      readable, but collapse decorative motion (scale, keyframed pop, layout
      easing). Spinners stay animated — their motion *is* the busy signal. */

@@ -358,7 +358,7 @@ function FileRow({
       aria-label={staged ? t.fileRowStaged(entry.path) : t.fileRowUnstaged(entry.path)}
       aria-selected={selected}
       onContextMenu={onContextMenu}
-      className={`list-row file-row group py-1 pr-1 ${dense ? 'wb-file-row' : ''} ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
+      className={`list-row file-row group py-1 pr-2 ${dense ? 'wb-file-row' : ''} ${selected ? 'is-selected' : ''} ${focused ? 'ring-1 ring-command-blue/50' : ''}`}
     >
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
         {isLockedRow ? (
@@ -689,6 +689,65 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const commitPanelDraggingRef = useRef(false)
 
   const listRef = useRef<HTMLDivElement>(null)
+  const listContentRef = useRef<HTMLDivElement>(null)
+  // Floating scrollbar thumb for the file list: overlays the rows instead of
+  // reserving native scrollbar width, and fades out when idle.
+  const [listThumb, setListThumb] = useState({ height: 0, top: 0, visible: false })
+  const listThumbHideRef = useRef<number | undefined>(undefined)
+  const updateListThumb = useCallback((show: boolean) => {
+    const el = listRef.current
+    if (!el) return
+    const { scrollTop, scrollHeight, clientHeight } = el
+    if (scrollHeight <= clientHeight + 1) {
+      setListThumb((prev) => (prev.height === 0 && !prev.visible ? prev : { height: 0, top: 0, visible: false }))
+      return
+    }
+    const thumbHeight = Math.max(24, (clientHeight * clientHeight) / scrollHeight)
+    const travel = Math.max(0, clientHeight - thumbHeight)
+    const thumbTop = travel > 0 ? (scrollTop / (scrollHeight - clientHeight)) * travel : 0
+    setListThumb((prev) => ({ height: thumbHeight, top: thumbTop, visible: show ? true : prev.visible }))
+  }, [])
+  const scheduleListThumbHide = useCallback(() => {
+    window.clearTimeout(listThumbHideRef.current)
+    listThumbHideRef.current = window.setTimeout(() => setListThumb((prev) => ({ ...prev, visible: false })), 1200)
+  }, [])
+  const pokeListThumb = useCallback(() => {
+    updateListThumb(true)
+    scheduleListThumbHide()
+  }, [scheduleListThumbHide, updateListThumb])
+  useEffect(() => {
+    const list = listRef.current
+    const content = listContentRef.current
+    updateListThumb(false)
+    if (!list || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => updateListThumb(false))
+    observer.observe(list)
+    if (content) observer.observe(content)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(listThumbHideRef.current)
+    }
+  }, [updateListThumb])
+
+  function handleListThumbPointerDown(e: React.PointerEvent<HTMLDivElement>): void {
+    const el = listRef.current
+    if (!el) return
+    e.preventDefault()
+    pokeListThumb()
+    const startY = e.clientY
+    const startScrollTop = el.scrollTop
+    const travel = Math.max(1, el.clientHeight - listThumb.height)
+    const range = el.scrollHeight - el.clientHeight
+    function onMove(event: PointerEvent): void {
+      el!.scrollTop = startScrollTop + ((event.clientY - startY) / travel) * range
+    }
+    function onUp(): void {
+      window.removeEventListener('pointermove', onMove)
+      scheduleListThumbHide()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp, { once: true })
+  }
   const summaryId = useId()
   const statusRegionId = useId()
   const narrow = useMediaQuery(NARROW_LAYOUT_QUERY)
@@ -1925,6 +1984,11 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           <div className="min-h-0 flex-1" />
         ) : (
           <div
+            className="relative flex min-h-0 flex-1 flex-col"
+            onPointerEnter={pokeListThumb}
+            onPointerLeave={scheduleListThumbHide}
+          >
+          <div
             ref={listRef}
             tabIndex={0}
             role="grid"
@@ -1935,12 +1999,13 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 : undefined
             }
             onKeyDown={handleListKeyDown}
-            className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-command-blue"
+            onScroll={pokeListThumb}
+            className="changes-list-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-command-blue"
           >
             {inWorkbench && !filteredStaged.length && !filteredUnstaged.length && filter && (
               <p className="px-3 py-2 text-caption text-tertiary-text">{t.changedFiles} · 0</p>
             )}
-            <div className="relative w-full shrink-0" style={shouldVirtualize ? { height: fileVirtualizer.getTotalSize() } : undefined}>
+            <div ref={listContentRef} className="relative w-full shrink-0" style={shouldVirtualize ? { height: fileVirtualizer.getTotalSize() } : undefined}>
               {(shouldVirtualize ? fileVirtualizer.getVirtualItems() : virtualRows.map((_, index) => ({ index, start: 0 }))).map(({ index, start }) => {
                 const row = virtualRows[index]
                 return (
@@ -1951,6 +2016,15 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
                 )
               })}
             </div>
+          </div>
+          {listThumb.height > 0 && (
+            <div
+              aria-hidden
+              onPointerDown={handleListThumbPointerDown}
+              className={`absolute right-[2px] top-0 w-[5px] touch-none rounded-full bg-tertiary-text/45 transition-opacity duration-150 hover:bg-tertiary-text/80 ${listThumb.visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+              style={{ height: listThumb.height, transform: `translateY(${listThumb.top}px)` }}
+            />
+          )}
           </div>
         )}
 

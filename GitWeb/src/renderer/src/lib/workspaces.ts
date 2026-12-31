@@ -3,9 +3,30 @@ import { pathKey } from './path'
 
 export const WORKSPACE_COLORS = ['viz-1', 'viz-2', 'viz-3', 'viz-4', 'viz-5', 'viz-6', 'viz-7', 'viz-8'] as const
 export type WorkspaceColor = typeof WORKSPACE_COLORS[number]
+/** Extra swatches for the custom-colour palette; any #rrggbb is also accepted. */
+export const CUSTOM_WORKSPACE_COLORS = [
+  '#3b82f6', '#0ea5e9', '#06b6d4', '#14b8a6',
+  '#10b981', '#22c55e', '#84cc16', '#eab308',
+  '#f59e0b', '#f97316', '#ef4444', '#ec4899',
+  '#d946ef', '#a855f7', '#8b5cf6', '#6366f1'
+] as const
+
+/** Preset keys and lowercase #rrggbb share one stored `color` field. */
+export function normalizeWorkspaceColor(color?: string | null): string | null {
+  if (!color) return null
+  const value = color.trim().toLowerCase()
+  if (WORKSPACE_COLORS.some((key) => key === value)) return value
+  return /^#[0-9a-f]{6}$/.test(value) ? value : null
+}
 
 export function workspaceColorVar(color?: string | null): string | null {
-  return WORKSPACE_COLORS.some((key) => key === color) ? 'var(--' + color + ')' : null
+  const normalized = normalizeWorkspaceColor(color)
+  if (!normalized) return null
+  return normalized.startsWith('#') ? normalized : 'var(--' + normalized + ')'
+}
+
+export function isCustomWorkspaceColor(color?: string | null): boolean {
+  return Boolean(normalizeWorkspaceColor(color)?.startsWith('#'))
 }
 
 export function nextWorkspaceColor(groups: RepoGroup[]): WorkspaceColor {

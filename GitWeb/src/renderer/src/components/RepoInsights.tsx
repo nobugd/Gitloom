@@ -101,7 +101,10 @@ export function ChurnChart({ points, bins }: { points: ChurnPoint[]; bins: Perio
       </div>
 
       <div ref={wrapRef} className="relative" onPointerLeave={() => setActive(null)} role="img" aria-label={t.churnAria}>
-        <div className="churn-chart flex h-[132px] items-stretch" style={{ gap: barGap }}>
+        {/* Same plot insets as the activity chart beside it (30px axis gutter,
+            12px right), so bars and the first/last date labels line up. */}
+        <div className="pl-[30px] pr-3">
+          <div className="churn-chart flex h-[132px] items-stretch" style={{ gap: barGap }}>
           {series.map((s, i) => (
             <div
               key={bins[i]?.start ?? i}
@@ -126,14 +129,15 @@ export function ChurnChart({ points, bins }: { points: ChurnPoint[]; bins: Perio
               </div>
             </div>
           ))}
-        </div>
-        <div className="mt-2 flex justify-between text-meta text-tertiary-text" aria-hidden>
-          <span>{bins[0]?.label}</span>
-          {bins.length > 2 && <span>{bins[Math.floor(bins.length / 2)]?.label}</span>}
-          <span>{bins[bins.length - 1]?.label}</span>
+          </div>
+          <div className="mt-2 flex justify-between text-meta text-tertiary-text" aria-hidden>
+            <span>{bins[0]?.label}</span>
+            {bins.length > 2 && <span>{bins[Math.floor(bins.length / 2)]?.label}</span>}
+            <span>{bins[bins.length - 1]?.label}</span>
+          </div>
         </div>
         {active !== null && bins[active] && wrapWidth > 0 && (
-          <HoverTip x={((active + 0.5) / n) * wrapWidth} y={8}>
+          <HoverTip x={30 + ((active + 0.5) / n) * Math.max(0, wrapWidth - 42)} y={8}>
             <p className="font-medium text-primary-text">{bins[active].title}</p>
             <p className="tabular-nums">
               <span className="text-diff-add-ink">+{fmt.number(series[active].additions)}</span>{' '}

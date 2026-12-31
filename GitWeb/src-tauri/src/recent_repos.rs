@@ -189,11 +189,25 @@ fn normalize(raw: Option<Value>) -> StoredFile {
     file
 }
 
+// Preset keys (viz-1…8) and custom #rrggbb hex values are both valid; anything else is cleared.
+fn sanitize_group_color(color: Option<String>) -> Option<String> {
+    let color = color?;
+    if matches!(color.as_str(),
+        "viz-1" | "viz-2" | "viz-3" | "viz-4" | "viz-5" | "viz-6" | "viz-7" | "viz-8")
+    {
+        return Some(color);
+    }
+    let trimmed = color.trim();
+    if trimmed.len() == 7 && trimmed.starts_with('#') && trimmed[1..].chars().all(|c| c.is_ascii_hexdigit()) {
+        return Some(trimmed.to_ascii_lowercase());
+    }
+    None
+}
+
 // 按标签顺序取出已有成员，再按最近列表顺序补齐新成员，打开仓库不会改变标签位置。
 fn reconcile_groups(file: &mut StoredFile) {
     for group in &mut file.groups {
-        group.color = group.color.take().filter(|c| matches!(c.as_str(),
-            "viz-1" | "viz-2" | "viz-3" | "viz-4" | "viz-5" | "viz-6" | "viz-7" | "viz-8"));
+        group.color = sanitize_group_color(group.color.take());
         let mut members: Vec<_> = file.repos.iter()
             .filter(|r| r.group_id.as_ref() == Some(&group.id)).map(|r| &r.path).collect();
         let mut order = Vec::new();
@@ -523,6 +537,10 @@ mod tests {
         assert_eq!(group.repo_order, [b.clone(), a.clone(), c.clone()]);
         assert_eq!(patch(serde_json::json!({})).color.as_deref(), Some("viz-8"));
         assert_eq!(patch(serde_json::json!({"color":null})).color, None);
+        let group = patch(serde_json::json!({"color":"#A1B2C3"}));
+        assert_eq!(group.color.as_deref(), Some("#a1b2c3"));
+        let group = patch(serde_json::json!({"color":"#GGGGGG"}));
+        assert_eq!(group.color, None);
         add(&dir.0, std::slice::from_ref(&a)).unwrap();
         set_group_repos(&dir.0, h, vec![a.clone()]).unwrap();
         let data = set_group_repos(&dir.0, g, vec![c.clone()]).unwrap();

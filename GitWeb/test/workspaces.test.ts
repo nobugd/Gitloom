@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RecentRepository, RepoGroup, RepoGroupPatch, RepoStatus } from '../src/shared/git'
 import {
-  nextWorkspaceColor, orderedGroupRepos, pickWorkspaceTargetRepo, workspaceColorVar, workspaceSections, WORKSPACE_COLORS
+  isCustomWorkspaceColor, nextWorkspaceColor, normalizeWorkspaceColor, orderedGroupRepos, pickWorkspaceTargetRepo, workspaceColorVar, workspaceSections, WORKSPACE_COLORS
 } from '../src/renderer/src/lib/workspaces'
 
 const repo = (name: string, groupId: string | null = 'g'): RecentRepository =>
@@ -28,9 +28,13 @@ describe('workspace membership', () => {
     expect(pickWorkspaceTargetRepo(group, [{ ...b, missing: true }, other])).toBeNull()
   })
 
-  it('allows only theme tokens and breaks usage ties in palette order', () => {
+  it('allows theme tokens and custom #rrggbb, and breaks usage ties in palette order', () => {
     for (const color of WORKSPACE_COLORS) expect(workspaceColorVar(color)).toBe('var(--' + color + ')')
-    for (const color of [null, undefined, 'viz-0', 'viz-9', 'viz-1)']) expect(workspaceColorVar(color)).toBeNull()
+    for (const color of [null, undefined, 'viz-0', 'viz-9', 'viz-1)', '#12345', '#GGGGGG', 'red']) expect(workspaceColorVar(color)).toBeNull()
+    expect(workspaceColorVar('#A1B2C3')).toBe('#a1b2c3')
+    expect(normalizeWorkspaceColor(' viz-1 ')).toBe('viz-1')
+    expect(isCustomWorkspaceColor('#a1b2c3')).toBe(true)
+    expect(isCustomWorkspaceColor('viz-1')).toBe(false)
     expect(nextWorkspaceColor([])).toBe('viz-1')
     expect(nextWorkspaceColor([group])).toBe('viz-2')
     expect(nextWorkspaceColor([group, ...WORKSPACE_COLORS.map((color) => ({ ...group, color }))])).toBe('viz-2')

@@ -1,5 +1,6 @@
 const ptBR = {
   period: {
+    '7d': { label: '7 dias', comparison: 'vs. 7 dias anteriores' },
     '30d': { label: '30 dias', comparison: 'vs. 30 dias anteriores' },
     '90d': { label: '90 dias', comparison: 'vs. 90 dias anteriores' },
     '12m': { label: '12 meses', comparison: 'vs. 12 meses anteriores' },
@@ -45,6 +46,9 @@ const ptBR = {
   days: (n: number): string => (n === 1 ? 'dia' : 'dias'),
   lastCommit: 'Último commit',
   activity: 'Atividade',
+  activityViewAria: 'Tipo de gráfico da atividade',
+  activityLine: 'Linha',
+  activityBars: 'Barras empilhadas por autor',
   contributors: 'Contribuidores',
   inAllHistory: 'em todo o histórico',
   inLastPeriod: (label: string) => `nos últimos ${label}`,
@@ -92,6 +96,7 @@ type M = typeof ptBR
 
 const en: M = {
   period: {
+    '7d': { label: '7 days', comparison: 'vs. previous 7 days' },
     '30d': { label: '30 days', comparison: 'vs. previous 30 days' },
     '90d': { label: '90 days', comparison: 'vs. previous 90 days' },
     '12m': { label: '12 months', comparison: 'vs. previous 12 months' },
@@ -137,6 +142,9 @@ const en: M = {
   days: (n) => (n === 1 ? 'day' : 'days'),
   lastCommit: 'Last commit',
   activity: 'Activity',
+  activityViewAria: 'Activity chart type',
+  activityLine: 'Line',
+  activityBars: 'Stacked bars by author',
   contributors: 'Contributors',
   inAllHistory: 'in all history',
   inLastPeriod: (label) => `in the last ${label}`,
@@ -182,6 +190,7 @@ const en: M = {
 
 const es: M = {
   period: {
+    '7d': { label: '7 días', comparison: 'vs. 7 días anteriores' },
     '30d': { label: '30 días', comparison: 'vs. 30 días anteriores' },
     '90d': { label: '90 días', comparison: 'vs. 90 días anteriores' },
     '12m': { label: '12 meses', comparison: 'vs. 12 meses anteriores' },
@@ -227,6 +236,9 @@ const es: M = {
   days: (n) => (n === 1 ? 'día' : 'días'),
   lastCommit: 'Último commit',
   activity: 'Actividad',
+  activityViewAria: 'Tipo de gráfico de actividad',
+  activityLine: 'Línea',
+  activityBars: 'Barras apiladas por autor',
   contributors: 'Colaboradores',
   inAllHistory: 'en todo el historial',
   inLastPeriod: (label) => `en los últimos ${label}`,
@@ -272,6 +284,7 @@ const es: M = {
 
 const zhCN: M = {
   period: {
+    '7d': { label: '7 天', comparison: '与前 7 天相比' },
     '30d': { label: '30 天', comparison: '与前 30 天相比' },
     '90d': { label: '90 天', comparison: '与前 90 天相比' },
     '12m': { label: '12 个月', comparison: '与前 12 个月相比' },
@@ -317,6 +330,9 @@ const zhCN: M = {
   days: (n) => (n === 1 ? `天` : `天`),
   lastCommit: '最近一次提交',
   activity: '活跃度',
+  activityViewAria: '活跃度图表类型',
+  activityLine: '曲线',
+  activityBars: '按提交者堆叠柱状图',
   contributors: '贡献者',
   inAllHistory: '全部历史',
   inLastPeriod: (label) => `最近 ${label} 内`,

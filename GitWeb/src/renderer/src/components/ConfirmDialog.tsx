@@ -1,15 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { AlertTriangle, X } from 'lucide-react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useT } from '../lib/i18n'
 
 interface ConfirmDialogProps {
   open: boolean
   title: string
-  message: string
+  message?: string
   confirmLabel: string
   cancelLabel?: string
   danger?: boolean
+  /** Header glyph for non-destructive prompts; danger prompts default to a warning triangle. */
+  icon?: ReactNode
   confirmClassName?: string
   /** Extra detail between the message and the buttons (a file list, a note). */
   children?: ReactNode
@@ -24,6 +27,7 @@ function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   danger = false,
+  icon,
   confirmClassName,
   children,
   onConfirm,
@@ -40,9 +44,14 @@ function ConfirmDialog({
 
   if (!open) return null
 
+  const tile = danger
+    ? 'border-danger-red/25 bg-danger-red-soft text-danger-red'
+    : 'border-command-blue/25 bg-command-blue-soft text-command-blue'
+  const glyph = icon ?? (danger ? <AlertTriangle size={15} aria-hidden /> : null)
+
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4 backdrop-blur-[2px]"
       role="presentation"
       onClick={(e) => {
         e.stopPropagation()
@@ -54,27 +63,53 @@ function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={descId}
-        className="w-full min-w-0 max-w-md rounded-lg border border-default-border bg-obsidian-panel p-5 shadow-floating"
+        aria-describedby={message ? descId : undefined}
+        className="rise-in w-full min-w-0 max-w-[432px] overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating ring-1 ring-inset ring-primary-text/[0.04] [animation-duration:200ms]"
       >
-        <h2 id={titleId} className="text-title font-semibold text-primary-text">
-          {title}
-        </h2>
-        <p id={descId} className="mt-2 break-words text-body text-secondary-text [overflow-wrap:anywhere]">
-          {message}
-        </p>
-        {children}
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="px-5 pt-5 pb-4">
+          <div className="flex items-start gap-3.5">
+            {glyph && (
+              <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-[8px] border ${tile}`}>
+                {glyph}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <h2
+                  id={titleId}
+                  className="min-w-0 pt-0.5 text-[15px] font-semibold leading-[1.35] tracking-[-0.015em] text-primary-text [overflow-wrap:anywhere]"
+                >
+                  {title}
+                </h2>
+                <button
+                  type="button"
+                  aria-label={common.close}
+                  onClick={onCancel}
+                  className="-mt-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </div>
+              {message && (
+                <p id={descId} className="mt-1.5 break-words text-[13px] leading-[1.55] text-secondary-text [overflow-wrap:anywhere]">
+                  {message}
+                </p>
+              )}
+              {children}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 px-5 pt-0.5 pb-4">
+          <button ref={cancelRef} type="button" onClick={onCancel} className="btn-secondary min-w-[72px] px-3.5 text-[13px]">
+            {cancelLabel ?? common.cancel}
+          </button>
           <button
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className={`${danger ? 'btn-danger' : 'btn-primary'}${confirmClassName ? ` ${confirmClassName}` : ''}`}
+            className={`${danger ? 'btn-danger' : 'btn-primary'} min-w-[72px] px-3.5 text-[13px]${confirmClassName ? ` ${confirmClassName}` : ''}`}
           >
             {confirmLabel}
-          </button>
-          <button ref={cancelRef} type="button" onClick={onCancel} className="btn-secondary">
-            {cancelLabel ?? common.cancel}
           </button>
         </div>
       </div>
@@ -145,7 +180,7 @@ export function PromptDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4 backdrop-blur-[2px]"
       role="presentation"
       onClick={(e) => {
         e.stopPropagation()
@@ -158,54 +193,69 @@ export function PromptDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={message ? descId : undefined}
-        className="w-full min-w-0 max-w-md rounded-lg border border-default-border bg-obsidian-panel p-5 shadow-floating"
+        className="rise-in w-full min-w-0 max-w-[432px] overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating ring-1 ring-inset ring-primary-text/[0.04] [animation-duration:200ms]"
       >
-        <h2 id={titleId} className="text-title font-semibold text-primary-text">
-          {title}
-        </h2>
-        {message && (
-          <p id={descId} className="mt-2 break-words text-body text-secondary-text [overflow-wrap:anywhere]">
-            {message}
-          </p>
-        )}
-        <label htmlFor={inputId} className="mt-3 block text-caption text-secondary-text">
-          {label}
-        </label>
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="text"
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => setValue(transform ? transform(e.target.value) : e.target.value)}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={invalid ? errorId : undefined}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              submit()
-            }
-          }}
-          className="field mt-1.5 w-full"
-        />
-        {invalid && (
-          <p id={errorId} role="alert" className="mt-1.5 text-caption text-danger-red">
-            {invalid}
-          </p>
-        )}
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={submit} disabled={!value.trim() || Boolean(invalid)} className="btn-primary">
-            {confirmLabel}
-          </button>
+        <div className="px-5 pt-5 pb-4">
+          <div className="flex items-start justify-between gap-2">
+            <h2 id={titleId} className="min-w-0 text-[15px] font-semibold leading-[1.35] tracking-[-0.015em] text-primary-text [overflow-wrap:anywhere]">
+              {title}
+            </h2>
+            <button
+              type="button"
+              aria-label={common.close}
+              onClick={() => {
+                setValue('')
+                onCancel()
+              }}
+              className="-mt-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text"
+            >
+              <X size={14} aria-hidden />
+            </button>
+          </div>
+          {message && (
+            <p id={descId} className="mt-1.5 break-words text-[13px] leading-[1.55] text-secondary-text [overflow-wrap:anywhere]">
+              {message}
+            </p>
+          )}
+          <label htmlFor={inputId} className="mt-4 block text-caption font-medium text-secondary-text">
+            {label}
+          </label>
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => setValue(transform ? transform(e.target.value) : e.target.value)}
+            aria-invalid={invalid ? true : undefined}
+            aria-describedby={invalid ? errorId : undefined}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                submit()
+              }
+            }}
+            className="field mt-1.5 w-full"
+          />
+          {invalid && (
+            <p id={errorId} role="alert" className="mt-1.5 text-caption text-danger-red">
+              {invalid}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 px-5 pt-0.5 pb-4">
           <button
             type="button"
             onClick={() => {
               setValue('')
               onCancel()
             }}
-            className="btn-secondary"
+            className="btn-secondary min-w-[72px] px-3.5 text-[13px]"
           >
             {cancelLabel ?? common.cancel}
+          </button>
+          <button type="button" onClick={submit} disabled={!value.trim() || Boolean(invalid)} className="btn-primary min-w-[72px] px-3.5 text-[13px]">
+            {confirmLabel}
           </button>
         </div>
       </div>

@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
   Archive,
+  ArrowDownToLine,
   ArrowLeft,
+  ArrowUpFromLine,
   Check,
   ChevronDown,
   ChevronRight,
@@ -42,6 +44,7 @@ import {
 import { basename, displayFolder } from '../lib/path'
 import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
 import DeleteBranchDialog from './DeleteBranchDialog'
+import MergeBranchDialog from './MergeBranchDialog'
 import { sanitizeBranchInput, validateBranchName } from '../lib/branchName'
 import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
@@ -610,6 +613,23 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     setCheckTarget(name)
   }
 
+  function requestUpdate(name: string): void {
+    setOpen(false)
+    setRowMenu(null)
+    void updateBranch(name)
+  }
+
+  function requestPush(branch: { name: string }): void {
+    const name = branch.name
+    const needsUpstream =
+      status?.branch === name
+        ? !status.upstream
+        : !remoteBranches.some((r) => r.endsWith(`/${name}`))
+    setOpen(false)
+    setRowMenu(null)
+    openPushPreview(name, needsUpstream ? 'publish' : 'push')
+  }
+
   async function resolveBranchTip(refName: string): Promise<{ hash: string; shortHash: string; summary: string } | null> {
     if (!repoPath) return null
     try {
@@ -755,6 +775,8 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
       const menuOpen = rowMenu?.kind === 'local' && rowMenu.branch.name === branch.name
       const inspected = rail && logBranch === branch.name
       const upstream = upstreams?.get(branch.name) ?? (branch.isCurrent ? status?.upstream : null)
+      // Only the checked-out branch is pulled; other rows update by fetching remote refs.
+      const updateLabel = branch.isCurrent ? t.pullBranchAria(branch.name) : t.updateBranchAria(branch.name)
       return (
         <li
           key={branch.name}
@@ -826,6 +848,36 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                 {rail ? 'wt' : branch.worktreeMissing ? t.worktreeFolderGone : t.worktreeBadge}
               </span>
             ) : null}
+            {rail && (
+              <span className="branch-quick-actions items-center gap-0.5">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  aria-label={updateLabel}
+                  title={updateLabel}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    requestUpdate(branch.name)
+                  }}
+                  className="flex size-[20px] items-center justify-center rounded-sm text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+                >
+                  <ArrowDownToLine size={13} strokeWidth={1.7} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  aria-label={t.pushBranchAria(branch.name)}
+                  title={t.pushBranchAria(branch.name)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    requestPush(branch)
+                  }}
+                  className="flex size-[20px] items-center justify-center rounded-sm text-tertiary-text transition-colors hover:bg-hover-overlay hover:text-primary-text disabled:opacity-40"
+                >
+                  <ArrowUpFromLine size={13} strokeWidth={1.7} aria-hidden />
+                </button>
+              </span>
+            )}
           </span>
           <button
             type="button"
@@ -1102,31 +1154,17 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                   <DropdownMenu.Item
                     disabled={isBusy}
                     className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
-                    onSelect={() => {
-                      const name = rowMenu.branch.name
-                      setOpen(false)
-                      setRowMenu(null)
-                      void updateBranch(name)
-                    }}
+                    onSelect={() => requestUpdate(rowMenu.branch.name)}
                   >
-                    <DownloadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <ArrowDownToLine size={14} className="shrink-0 text-tertiary-text" aria-hidden />
                     <span className="truncate">{t.updateBranch}</span>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
                     disabled={isBusy}
                     className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
-                    onSelect={() => {
-                      const name = rowMenu.branch.name
-                      const needsUpstream =
-                        status?.branch === name
-                          ? !status.upstream
-                          : !remoteBranches.some((r) => r.endsWith(`/${name}`))
-                      setOpen(false)
-                      setRowMenu(null)
-                      openPushPreview(name, needsUpstream ? 'publish' : 'push')
-                    }}
+                    onSelect={() => requestPush(rowMenu.branch)}
                   >
-                    <UploadCloud size={13} className="shrink-0 text-tertiary-text" aria-hidden />
+                    <ArrowUpFromLine size={14} className="shrink-0 text-tertiary-text" aria-hidden />
                     <span className="truncate">{t.pushBranch}</span>
                   </DropdownMenu.Item>
                   <DropdownMenu.Separator className="my-1 h-px bg-default-border" />
@@ -1145,6 +1183,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                     <>
                       <DropdownMenu.Item
                         disabled={isBusy}
+                        title={t.mergeFromTo(rowMenu.branch.name, currentBranch)}
                         className={`${MENU_ITEM} cursor-pointer outline-none data-[highlighted]:bg-hover-overlay data-[disabled]:pointer-events-none data-[disabled]:opacity-40`}
                         onSelect={() => {
                           setOpen(false)
@@ -1152,7 +1191,12 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
                         }}
                       >
                         <GitMerge size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                        <span className="truncate">{t.mergeConfirm}</span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate">{t.mergeConfirm}</span>
+                          <span className="truncate text-[10.5px] font-normal text-tertiary-text">
+                            {t.mergeFromTo(rowMenu.branch.name, currentBranch)}
+                          </span>
+                        </span>
                       </DropdownMenu.Item>
                       {!rowMenu.branch.worktreePath && (
                         <DropdownMenu.Item
@@ -1261,16 +1305,14 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
           </div>,
           document.body
         )}
-      <ConfirmDialog
-        open={mergeTarget !== null}
-        title={t.mergeTitle}
-        message={mergeTarget ? t.mergeMessage(mergeTarget, currentBranch) : ''}
-        confirmLabel={t.mergeConfirm}
+      <MergeBranchDialog
+        source={mergeTarget}
+        currentBranch={currentBranch}
+        repoPath={repoPath}
         onCancel={() => setMergeTarget(null)}
-        onConfirm={() => {
-          const name = mergeTarget
+        onConfirm={(name) => {
           setMergeTarget(null)
-          if (name) void mergeBranch(name)
+          void mergeBranch(name)
         }}
       />
       <DeleteBranchDialog

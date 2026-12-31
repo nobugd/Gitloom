@@ -4,7 +4,6 @@ import {
   Archive,
   ChevronDown,
   ChevronUp,
-  FileCode2,
   FileDiff,
   GitBranch,
   GitCommitHorizontal,
@@ -21,6 +20,7 @@ import { isOverlayActive } from '../lib/useFocusTrap'
 import ChangesView from './ChangesView'
 import { HistoryView, StashesView } from './workbenchTabs'
 import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
+import FileTypeIcon from '../components/FileTypeIcon'
 import ProjectExplorer from '../components/ProjectExplorer'
 import { BranchCard } from '../components/TopBar'
 
@@ -294,7 +294,7 @@ function WorkbenchView(): JSX.Element {
               className="flex h-full min-w-0 items-center gap-1.5 pl-2 pr-1 text-caption font-medium leading-4"
               title={selectedProjectFile}
             >
-              <FileCode2 size={12} className="shrink-0 text-command-blue" aria-hidden />
+              <FileTypeIcon path={selectedProjectFile} size={12} />
               <span className="truncate">{fileBase(selectedProjectFile)}</span>
             </button>
             <button

@@ -3,11 +3,11 @@ import type { DiffFileContents, DiffFileSource } from '../../../shared/git'
 
 export function useDiffFileContents(
   repoPath: string | null, filePath: string | null, source: DiffFileSource, refName: string | null,
-  // 暂存单个区块后文件路径不变，用最新补丁触发重新读取。
-  patch?: string
+  // 同一路径重新读取（暂存区块、外部修改）的修订号。
+  revision?: number
 ): { contents: DiffFileContents | null; loading: boolean } {
   const request = useRef(0)
-  const key = useMemo(() => ({ repoPath, filePath, source, refName, patch }), [repoPath, filePath, source, refName, patch])
+  const key = useMemo(() => ({ repoPath, filePath, source, refName, revision }), [repoPath, filePath, source, refName, revision])
   const [result, setResult] = useState<{ key: object; contents: DiffFileContents | null }>()
 
   useEffect(() => {

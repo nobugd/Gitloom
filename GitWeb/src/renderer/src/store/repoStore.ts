@@ -215,6 +215,8 @@ interface RepoState {
   /** Runs `leave` now, or once the view that would lose something agrees. */
   leaveView: (leave: () => void) => void
   selectedFile: SelectedFile | null
+  /** Bumped whenever the open file's diff may have changed, so its full contents refetch in step. */
+  selectedFileVersion: number
   diffText: string
   diffLoading: boolean
   conflictContent: string | null
@@ -576,6 +578,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   view: 'changes',
   leaveViewGuard: null,
   selectedFile: null,
+  selectedFileVersion: 0,
   diffText: '',
   diffLoading: false,
   conflictContent: null,
@@ -1132,7 +1135,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
     const entry = status?.entries.find((e) => e.path === path)
     const conflicted = entry ? isConflicted(entry) : false
-    set({ selectedFile: { path, staged, conflicted }, diffText: '', diffLoading: true, conflictContent: null })
+    set({
+      selectedFile: { path, staged, conflicted },
+      selectedFileVersion: get().selectedFileVersion + 1,
+      diffText: '',
+      diffLoading: true,
+      conflictContent: null
+    })
 
     const stillCurrent = (): boolean => {
       const selected = get().selectedFile
@@ -1157,7 +1166,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   refreshSelectedFile: async () => {
     const { currentRepoPath, status, selectedFile } = get()
-    if (!currentRepoPath || !selectedFile || !status) return
+    // 正在读取新选中的文件时不要插队：否则会递增请求号，取消这次选中并多发一次读取。
+    if (!currentRepoPath || !selectedFile || !status || get().diffLoading) return
     const repoPath = currentRepoPath
     const generation = repoOpenGeneration
     const request = ++selectFileSeq
@@ -1175,9 +1185,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const inStaged = stagedList.some((e) => e.path === path)
     const inUnstaged = unstaged.some((e) => e.path === path)
     const staged = conflicted ? false : selectedFile.staged ? inStaged || !inUnstaged : inUnstaged ? false : inStaged
-    if (selectedFile.staged !== staged || selectedFile.conflicted !== conflicted) {
-      set({ selectedFile: { path, staged, conflicted } })
-    }
+    const slotChanged = selectedFile.staged !== staged || selectedFile.conflicted !== conflicted
 
     const stillCurrent = (): boolean => {
       const selected = get().selectedFile
@@ -1185,8 +1193,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         request === selectFileSeq &&
         generation === repoOpenGeneration &&
         get().currentRepoPath === repoPath &&
-        selected?.path === path &&
-        selected.staged === staged
+        selected?.path === path
       )
     }
 
@@ -1195,10 +1202,27 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       if (!stillCurrent()) return
       const current = get()
       if ('conflictContent' in view) {
-        if (current.conflictContent !== view.conflictContent) set({ conflictContent: view.conflictContent, diffLoading: false })
-        else if (current.diffLoading) set({ diffLoading: false })
-      } else if (current.diffText !== view.diffText || current.conflictContent !== null) {
-        set({ diffText: view.diffText, conflictContent: null, diffLoading: false })
+        if (slotChanged) {
+          set({
+            selectedFile: { path, staged, conflicted },
+            selectedFileVersion: current.selectedFileVersion + 1,
+            conflictContent: view.conflictContent,
+            diffLoading: false
+          })
+        } else if (current.conflictContent !== view.conflictContent) {
+          set({ conflictContent: view.conflictContent, diffLoading: false })
+        } else if (current.diffLoading) {
+          set({ diffLoading: false })
+        }
+      } else if (slotChanged || current.diffText !== view.diffText || current.conflictContent !== null) {
+        // 换区时连同选中项、补丁、原文修订号一次更新，避免把旧补丁配到新原文上。
+        set({
+          ...(slotChanged ? { selectedFile: { path, staged, conflicted } } : {}),
+          diffText: view.diffText,
+          selectedFileVersion: current.selectedFileVersion + 1,
+          conflictContent: null,
+          diffLoading: false
+        })
       } else if (current.diffLoading) {
         set({ diffLoading: false })
       }

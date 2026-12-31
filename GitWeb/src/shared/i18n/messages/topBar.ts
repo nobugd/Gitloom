@@ -89,6 +89,9 @@ const ptBR = {
   diffWithWorkingTree: 'Mostrar diff com o working tree',
   updateBranch: 'Atualizar',
   pushBranch: 'Push…',
+  updateBranchAria: (name: string) => `Atualizar ${name}`,
+  pullBranchAria: (name: string) => `Puxar ${name}`,
+  pushBranchAria: (name: string) => `Enviar ${name}`,
   renameBranchMenu: 'Renomear…',
   branchInspectHint: (name: string) => `${name} — clique para ver commits, duplo clique para trocar`,
   pushSheet: {
@@ -140,9 +143,23 @@ const ptBR = {
   checkoutRemoteTitle: (local: string, remote: string) =>
     `Criar a branch local "${local}" a partir de ${remote} e trocar para ela`,
   mergeTitle: 'Mesclar branch?',
-  mergeMessage: (source: string, current: string) =>
-    `Mesclar "${source}" na branch atual ("${current}")? Conflitos, se houver, aparecerão em Alterações.`,
+  mergeIntoTitle: (target: string) => `Mesclar em ${target}`,
+  mergeSourceLabel: 'Origem',
+  mergeTargetLabel: 'Destino',
+  mergeChecking: 'Verificando commits a mesclar…',
+  mergeUpToDate: (source: string) => `A branch atual já contém todos os commits de "${source}".`,
+  mergeIncomingCount: (n: number) => (n === 1 ? '1 commit será trazido' : `${n} commits serão trazidos`),
+  mergeFastForward: 'Avanço rápido',
+  mergeFastForwardNote: 'O ponteiro avançará direto, sem commit de merge.',
+  mergeThreeWay: (ahead: number) => (ahead === 1 ? 'Merge 3-vias · +1 local' : `Merge 3-vias · +${ahead} locais`),
+  mergeDirtyWarning: (n: number) =>
+    n === 1
+      ? 'Há 1 alteração não commitada na árvore de trabalho que pode impedir o merge.'
+      : `Há ${n} alterações não commitadas na árvore de trabalho que podem impedir o merge.`,
+  mergeConfirmCount: (n: number) => (n === 1 ? 'Mesclar 1 commit' : `Mesclar ${n} commits`),
+  mergeNote: 'Conflitos, se houver, aparecerão em Alterações.',
   mergeConfirm: 'Mesclar',
+  mergeFromTo: (source: string, current: string) => `Mesclar ${source} em ${current}`,
   deleteForceTitle: 'Excluir mesmo assim?',
   deleteTitle: 'Excluir branch?',
   deleteForceMessage: (name: string) =>
@@ -351,6 +368,9 @@ const en: M = {
   diffWithWorkingTree: 'Show Diff with Working Tree',
   updateBranch: 'Update',
   pushBranch: 'Push…',
+  updateBranchAria: (name) => `Update ${name}`,
+  pullBranchAria: (name) => `Pull ${name}`,
+  pushBranchAria: (name) => `Push ${name}`,
   renameBranchMenu: 'Rename…',
   branchInspectHint: (name) => `${name} — click to inspect commits, double-click to checkout`,
   pushSheet: {
@@ -401,9 +421,23 @@ const en: M = {
   truncatedFileNote: 'Showing the beginning of a large file.',
   checkoutRemoteTitle: (local, remote) => `Create the local branch "${local}" from ${remote} and switch to it`,
   mergeTitle: 'Merge branch?',
-  mergeMessage: (source, current) =>
-    `Merge "${source}" into the current branch ("${current}")? Conflicts, if any, will show up in Changes.`,
+  mergeIntoTitle: (target) => `Merge into ${target}`,
+  mergeSourceLabel: 'From',
+  mergeTargetLabel: 'Into',
+  mergeChecking: 'Checking incoming commits…',
+  mergeUpToDate: (source) => `The current branch already includes all commits from "${source}".`,
+  mergeIncomingCount: (n) => (n === 1 ? '1 commit will be merged' : `${n} commits will be merged`),
+  mergeFastForward: 'Fast-forward',
+  mergeFastForwardNote: 'Pointer will fast-forward cleanly with no merge commit.',
+  mergeThreeWay: (ahead) => `3-way merge · +${ahead} ahead`,
+  mergeDirtyWarning: (n) =>
+    n === 1
+      ? '1 uncommitted change in your working tree may block the merge if the same file overlaps.'
+      : `${n} uncommitted changes in your working tree may block the merge if the same files overlap.`,
+  mergeConfirmCount: (n) => (n === 1 ? 'Merge 1 commit' : `Merge ${n} commits`),
+  mergeNote: 'Conflicts, if any, will show up in Changes.',
   mergeConfirm: 'Merge',
+  mergeFromTo: (source, current) => `Merge ${source} into ${current}`,
   deleteForceTitle: 'Delete anyway?',
   deleteTitle: 'Delete branch?',
   deleteForceMessage: (name) =>
@@ -602,6 +636,9 @@ const es: M = {
   diffWithWorkingTree: 'Mostrar diff con el árbol de trabajo',
   updateBranch: 'Actualizar',
   pushBranch: 'Push…',
+  updateBranchAria: (name: string) => `Actualizar ${name}`,
+  pullBranchAria: (name: string) => `Traer ${name}`,
+  pushBranchAria: (name: string) => `Enviar ${name}`,
   renameBranchMenu: 'Renombrar…',
   branchInspectHint: (name) => `${name} — clic para ver commits, doble clic para cambiar`,
   pushSheet: {
@@ -652,9 +689,23 @@ const es: M = {
   truncatedFileNote: 'Mostrando solo el inicio de un archivo grande.',
   checkoutRemoteTitle: (local, remote) => `Crear la rama local "${local}" a partir de ${remote} y cambiar a ella`,
   mergeTitle: '¿Fusionar rama?',
-  mergeMessage: (source, current) =>
-    `¿Fusionar "${source}" en la rama actual ("${current}")? Los conflictos, si los hay, aparecerán en Cambios.`,
+  mergeIntoTitle: (target) => `Fusionar en ${target}`,
+  mergeSourceLabel: 'Origen',
+  mergeTargetLabel: 'Destino',
+  mergeChecking: 'Comprobando commits entrantes…',
+  mergeUpToDate: (source) => `La rama actual ya incluye todos los commits de "${source}".`,
+  mergeIncomingCount: (n) => (n === 1 ? 'Se fusionará 1 commit' : `Se fusionarán ${n} commits`),
+  mergeFastForward: 'Avance rápido',
+  mergeFastForwardNote: 'El puntero avanzará directamente sin commit de fusión.',
+  mergeThreeWay: (ahead) => (ahead === 1 ? 'Fusión 3 vías · +1 local' : `Fusión 3 vías · +${ahead} locales`),
+  mergeDirtyWarning: (n) =>
+    n === 1
+      ? 'Hay 1 cambio sin confirmar en el árbol de trabajo que podría bloquear la fusión.'
+      : `Hay ${n} cambios sin confirmar en el árbol de trabajo que podrían bloquear la fusión.`,
+  mergeConfirmCount: (n) => (n === 1 ? 'Fusionar 1 commit' : `Fusionar ${n} commits`),
+  mergeNote: 'Los conflictos, si los hay, aparecerán en Cambios.',
   mergeConfirm: 'Fusionar',
+  mergeFromTo: (source: string, current: string) => `Fusionar ${source} en ${current}`,
   deleteForceTitle: '¿Eliminar de todos modos?',
   deleteTitle: '¿Eliminar rama?',
   deleteForceMessage: (name) =>
@@ -853,6 +904,9 @@ const zhCN: M = {
   diffWithWorkingTree: '与工作区比较差异',
   updateBranch: '更新',
   pushBranch: '推送…',
+  updateBranchAria: (name) => `更新 ${name}`,
+  pullBranchAria: (name) => `拉取 ${name}`,
+  pushBranchAria: (name) => `推送 ${name}`,
   renameBranchMenu: '重命名…',
   branchInspectHint: (name) => `${name} — 单击查看分支日志，双击切换分支`,
   pushSheet: {
@@ -903,8 +957,20 @@ const zhCN: M = {
   truncatedFileNote: '文件较大，仅显示前部内容。',
   checkoutRemoteTitle: (local, remote) => `从 ${remote} 创建本地分支“${local}”并切换到该分支`,
   mergeTitle: '合并分支？',
-  mergeMessage: (source, current) => `要将“${source}”合并到当前分支“${current}”吗？如有冲突，会显示在“更改”中。`,
+  mergeIntoTitle: (target) => `合并到 ${target}`,
+  mergeSourceLabel: '来源分支',
+  mergeTargetLabel: '目标分支',
+  mergeChecking: '正在检查待合入提交…',
+  mergeUpToDate: (source) => `当前分支已包含“${source}”的全部提交，无需合并。`,
+  mergeIncomingCount: (n) => `将合入 ${n} 个提交`,
+  mergeFastForward: '快进合并',
+  mergeFastForwardNote: '指针将直接快进，不会产生合并提交。',
+  mergeThreeWay: (ahead) => `三方合并 · 当前领先 ${ahead}`,
+  mergeDirtyWarning: (n) => `工作区有 ${n} 项未提交更改，如涉及相同文件可能会阻止合并。`,
+  mergeConfirmCount: (n) => `合并 ${n} 个提交`,
+  mergeNote: '如有冲突，会显示在“更改”中。',
   mergeConfirm: '合并',
+  mergeFromTo: (source, current) => `将 ${source} 合并到 ${current}`,
   deleteForceTitle: '仍要删除？',
   deleteTitle: '删除分支？',
   deleteForceMessage: (name) => `“${name}”包含其他分支上没有的提交。继续删除会在本地移除这些提交。`,

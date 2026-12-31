@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useFileDrafts } from './preview/FileDraftGuard'
+import FileTypeIcon from './FileTypeIcon'
 import { useRepoStore } from '../store/repoStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import { buildPathTree, type PathTreeNode } from '../lib/pathTree'
@@ -21,7 +22,6 @@ import { isConflicted, type StatusEntry } from '../../../shared/git'
 import { useT } from '../lib/i18n'
 import { ancestorFolders } from './FileContextMenu'
 import { prefersReducedMotion } from '../lib/disintegrate'
-import { classifyFilePreview, previewIcons } from '../lib/filePreviewKind'
 
 function entryStatusCode(entry: StatusEntry): string {
   if (isConflicted(entry)) return '!'
@@ -202,8 +202,6 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
       const filePath = node.fullPath
       const code = statusMap.get(filePath)
       const active = selectedFile === filePath
-      const kind = classifyFilePreview(node.name)
-      const FileIcon = previewIcons[kind]
 
       return (
         <li key={`file:${filePath}`}>
@@ -217,8 +215,8 @@ export default function ProjectExplorer({ onCollapsePane }: { onCollapsePane?: (
             className={`nl-tree-row w-full text-left text-[12.5px] ${active ? 'is-active text-primary-text font-medium' : 'text-secondary-text hover:text-primary-text'}`}
           >
             <span aria-hidden className="text-center text-command-blue">{dirtyFiles.has(repoPath + '\0' + filePath) && '●'}</span>
-            <span className="flex items-center justify-center text-tertiary-text">
-              <FileIcon className={kind === 'pdf' ? 'text-danger-red/80' : undefined} size={14} strokeWidth={1.6} aria-hidden />
+            <span className="flex items-center justify-center">
+              <FileTypeIcon path={node.name} size={14} strokeWidth={1.6} />
             </span>
             <span className={`truncate ${code ? statusInkClass(code) : ''}`}>{node.name}</span>
             {code ? (

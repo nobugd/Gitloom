@@ -9,8 +9,6 @@ import {
   CaseSensitive,
   Check,
   ChevronRight,
-  FileCode2,
-  FileText,
   X,
   FileDiff,
   GitBranch,
@@ -47,6 +45,7 @@ import { NARROW_LAYOUT_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { useClickOutside } from '../lib/useClickOutside'
 import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import DiffViewer, { FilePreviewer } from '../components/DiffViewer'
+import FileTypeIcon from '../components/FileTypeIcon'
 import { isOverlayActive } from '../lib/useFocusTrap'
 import ConflictResolver from '../components/ConflictResolver'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -301,11 +300,6 @@ function LineStat({ stat }: { stat: FileLineStat }): JSX.Element {
   )
 }
 
-const CODE_EXT = /\.(c|cc|cpp|cs|css|go|h|hpp|html|java|js|jsx|json|kt|mjs|py|rs|scss|sh|sql|svelte|toml|ts|tsx|vue|xml|yaml|yml)$/i
-function isCodeFile(path: string): boolean {
-  return CODE_EXT.test(path)
-}
-
 function splitPath(path: string): { name: string; dir: string } {
   const slash = path.lastIndexOf('/')
   return slash < 0 ? { name: path, dir: '' } : { name: path.slice(slash + 1), dir: path.slice(0, slash) }
@@ -384,7 +378,7 @@ function FileRow({
           />
         )}
         <button type="button" onClick={(e) => onSelect(e.shiftKey)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          {dense ? (isCodeFile(entry.path) ? <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden /> : <FileText size={13} className="shrink-0 text-tertiary-text" aria-hidden />) : <StatusBadge code={statusCode(entry, staged)} />}
+          {dense ? <FileTypeIcon path={entry.path} size={13} /> : <StatusBadge code={statusCode(entry, staged)} />}
           <span id={labelId} className="sr-only">
             {entry.path}
           </span>
@@ -503,6 +497,7 @@ export interface ChangesWorkbenchProps {
 function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
+  const selectedFileVersion = useRepoStore((s) => s.selectedFileVersion)
   const diffText = useRepoStore((s) => s.diffText)
   const diffLoading = useRepoStore((s) => s.diffLoading)
   const conflictContent = useRepoStore((s) => s.conflictContent)
@@ -563,7 +558,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const selectedIsUntracked = selectedEntry?.index === '?' && selectedEntry.worktree === '?'
   const { contents } = useDiffFileContents(
     currentRepoPath, selectedIsUntracked || selectedFile?.conflicted ? null : selectedFile?.path ?? null,
-    selectedFile?.staged ? 'staged' : 'unstaged', null, diffText
+    selectedFile?.staged ? 'staged' : 'unstaged', null, selectedFileVersion
   )
   const hunkMode = useMemo<'stage' | 'unstage' | 'none'>(() => {
     if (!selectedFile || selectedFile.conflicted) return 'none'

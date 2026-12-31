@@ -56,6 +56,33 @@ function changes(file: DiffFile, hunks: DiffHunk[]) {
   return targets
 }
 
+// 只渲染完整差异中的一段行，其余交给虚拟滚动；保留全文行号宽度与语法模板。
+export function sliceDiffRows(file: DiffFile, split: boolean, start: number, end: number): DiffFile {
+  const bundle = file.getBundle()
+  if (split) {
+    return DiffFile.createInstance({}, {
+      ...bundle,
+      splitLeftLines: bundle.splitLeftLines.slice(start, end),
+      splitRightLines: bundle.splitRightLines.slice(start, end),
+      splitLineLength: end - start,
+      splitHunkLines: {},
+      unifiedLines: [],
+      unifiedLineLength: 0,
+      unifiedHunkLines: {}
+    })
+  }
+  return DiffFile.createInstance({}, {
+    ...bundle,
+    unifiedLines: bundle.unifiedLines.slice(start, end),
+    unifiedLineLength: end - start,
+    unifiedHunkLines: {},
+    splitLeftLines: [],
+    splitRightLines: [],
+    splitLineLength: 0,
+    splitHunkLines: {}
+  })
+}
+
 export function buildDiff(
   diffText: string, filePath: string | undefined, oldContent: string | null | undefined,
   newContent: string | null | undefined, fullContext: boolean, ignoreWhitespace: boolean, actionable = false

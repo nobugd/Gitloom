@@ -61,14 +61,14 @@ export function clearPageHighlights(): void {
   registry.delete(HIGHLIGHT_ACTIVE)
 }
 
-export function applyPageHighlights(ranges: Range[], activeIndex: number, scrollToActive = true): void {
+export function applyPageHighlights(ranges: Range[], activeIndex: number | null, scrollToActive = true): void {
   const registry = getHighlightRegistry()
   if (!ranges.length) {
     clearPageHighlights()
     return
   }
 
-  const active = ranges[Math.max(0, Math.min(activeIndex, ranges.length - 1))]
+  const active = activeIndex === null ? undefined : ranges[Math.max(0, Math.min(activeIndex, ranges.length - 1))]
   if (registry && typeof Highlight !== 'undefined') {
     registry.set(HIGHLIGHT_ALL, new Highlight(...ranges))
     if (active) registry.set(HIGHLIGHT_ACTIVE, new Highlight(active))

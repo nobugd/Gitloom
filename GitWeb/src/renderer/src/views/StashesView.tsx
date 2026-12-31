@@ -8,8 +8,6 @@ import {
   ChevronRight,
   ChevronsDownUp,
   CircleHelp,
-  FileCode2,
-  FileText,
   PackageOpen,
   Trash2
 } from 'lucide-react'
@@ -18,6 +16,7 @@ import { isAiConfigured, useAiStore } from '../store/aiStore'
 import { useWorkbenchLayoutStore } from '../store/workbenchLayoutStore'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DiffViewer from '../components/DiffViewer'
+import FileTypeIcon from '../components/FileTypeIcon'
 import EmptyState from '../components/EmptyState'
 import { splitPatchByFile } from '../../../shared/patch'
 import type { StashEntry } from '../../../shared/git'
@@ -28,7 +27,6 @@ interface CachedStashPatch {
   error: string | null
 }
 
-const CODE_EXT = /\.(c|cc|cpp|cs|css|go|h|hpp|html|java|js|jsx|json|kt|mjs|py|rs|scss|sh|sql|svelte|toml|ts|tsx|vue|xml|yaml|yml)$/i
 const PREFETCH_LIMIT = 15
 
 function splitFilePath(path: string): { name: string; dir: string } {
@@ -229,6 +227,26 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
     })
   }
 
+  function renderStashSummary(stash: StashEntry): JSX.Element {
+    const { title, branch } = parseStashMessage(stash.message)
+    const timeStr = formatStashTime(stash.date)
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-[8px] border border-default-border bg-midnight-base/65 px-2.5 py-2">
+        <span className="shrink-0 rounded-[5px] bg-coal-raised px-1.5 py-0.5 font-mono text-meta font-medium text-secondary-text">
+          {stash.ref}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-caption font-medium text-primary-text" title={title}>
+          {title}
+        </span>
+        {(timeStr || branch) && (
+          <span className="shrink-0 text-meta tabular-nums text-tertiary-text">
+            {timeStr || branch}
+          </span>
+        )}
+      </div>
+    )
+  }
+
   const listPane = (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-obsidian-panel">
       {/* Fixed, spatially stable toolbar: controls stay mounted in place so nothing shifts on expand/collapse */}
@@ -369,11 +387,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
                                       : 'text-secondary-text hover:bg-hover-overlay hover:text-primary-text'
                                   }`}
                                 >
-                                  {CODE_EXT.test(file.path) ? (
-                                    <FileCode2 size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                                  ) : (
-                                    <FileText size={13} className="shrink-0 text-tertiary-text" aria-hidden />
-                                  )}
+                                  <FileTypeIcon path={file.path} size={13} />
                                   <span className="max-w-full shrink-0 truncate text-[12px] text-primary-text">{name}</span>
                                   {dir && <span className="min-w-0 truncate text-[11px] text-tertiary-text">{dir}</span>}
                                 </button>
@@ -462,6 +476,7 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
 
       <ConfirmDialog
         open={popTarget !== null}
+        icon={<PackageOpen size={15} aria-hidden />}
         title={t.popDialogTitle}
         message={popTarget ? t.popDialogMessage(popTarget.ref) : ''}
         confirmLabel={t.pop}
@@ -475,9 +490,12 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
             void popStash(target.ref, target.hash)
           }
         }}
-      />
+      >
+        {popTarget && renderStashSummary(popTarget)}
+      </ConfirmDialog>
       <ConfirmDialog
         open={dropTarget !== null}
+        icon={<Trash2 size={15} aria-hidden />}
         title={t.dropDialogTitle}
         message={dropTarget ? t.dropDialogMessage(dropTarget.ref) : ''}
         confirmLabel={t.drop}
@@ -491,7 +509,9 @@ function StashesView({ embedded = false }: { embedded?: boolean }): JSX.Element 
             void dropStash(target.ref, target.hash)
           }
         }}
-      />
+      >
+        {dropTarget && renderStashSummary(dropTarget)}
+      </ConfirmDialog>
     </div>
   )
 

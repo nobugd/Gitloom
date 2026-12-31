@@ -7012,6 +7012,49 @@
   border-color: color-mix(in srgb, var(--color-command-blue) 58%, var(--color-default-border));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-command-blue) 14%, transparent);
 }
+/* Commit generation: move the wand button's light show to the whole composer. */
+.field.commit-composer.is-generating,
+.field.commit-composer.is-generating:hover,
+.field.commit-composer.is-generating:focus-within {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--color-command-blue) 7%, var(--wb-surface-elevated, var(--color-obsidian-panel)));
+  box-shadow: none;
+  animation: agent-glow 2.4s ease-in-out infinite;
+}
+.field.commit-composer.is-generating::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--agent-orbit),
+    transparent 0deg,
+    color-mix(in srgb, var(--color-command-blue) 25%, transparent) 180deg,
+    var(--color-command-blue) 300deg,
+    #fff 350deg,
+    transparent 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: agent-orbit 1.6s linear infinite;
+  pointer-events: none;
+}
+.field.commit-composer.is-generating .btn-agent-icon.is-generating {
+  animation: none;
+  border-color: transparent;
+  background-color: transparent;
+}
+.field.commit-composer.is-generating .btn-agent-icon.is-generating::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field.commit-composer.is-generating {
+    border-color: var(--color-command-blue);
+  }
+}
 .wb-commit-panel .field textarea { display: block; font-size: var(--text-body); line-height: 20px; }
 .wb-commit-panel .commit-summary {
   height: auto; min-height: 36px; padding: 8px 56px 8px 12px;

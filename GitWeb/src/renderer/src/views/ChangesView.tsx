@@ -2159,8 +2159,8 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
 
           {/* Summary, description and the AI action share one bordered composer. */}
           <div
-            className={`field relative flex shrink-0 grow basis-auto flex-col p-0 ${
-              generating ? 'border-command-blue ring-[3px] ring-command-blue-soft' : ''
+            className={`field commit-composer relative flex shrink-0 grow basis-auto flex-col p-0 ${
+              generating ? 'is-generating' : ''
             }`}
           >
             <label htmlFor={summaryId} className="sr-only">

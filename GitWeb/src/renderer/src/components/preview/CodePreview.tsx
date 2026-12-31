@@ -107,7 +107,7 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
     hideTimer.current = setTimeout(() => {
       hideTimer.current = null
       setHover(null)
-    }, 160)
+    }, 320)
   }, [clearHideTimer])
   useEffect(() => clearHideTimer, [clearHideTimer])
 
@@ -129,15 +129,16 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
     const popup = popupRef.current
     if (!popup || !hover) return
     const margin = 8
+    const gap = 0
     const maxWidth = Math.max(1, window.innerWidth - margin * 2)
     const maxHeight = Math.max(1, window.innerHeight - margin * 2)
     const width = popup.offsetWidth
     const height = popup.offsetHeight
-    const rightSpace = window.innerWidth - hover.rect.right - margin * 2
-    const leftSpace = hover.rect.left - margin * 2
-    let left = hover.rect.right + margin
+    const rightSpace = window.innerWidth - hover.rect.right - gap - margin
+    const leftSpace = hover.rect.left - gap - margin
+    let left = hover.rect.right + gap
     if (width > rightSpace && width <= leftSpace) {
-      left = hover.rect.left - margin - width
+      left = hover.rect.left - gap - width
     } else if (width > rightSpace) {
       left = Math.max(margin, window.innerWidth - margin - width)
     }
@@ -320,6 +321,7 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
             visibility: 'hidden'
           }}
           onMouseEnter={clearHideTimer}
+          onMouseMove={clearHideTimer}
           onMouseLeave={hideHoverSoon}>
           <div className="flex shrink-0 items-center gap-2 border-b border-default-border bg-danger-red-soft/40 px-3 py-2">
             <span className="grid size-5 shrink-0 place-items-center rounded-[5px] border border-danger-red/20 bg-danger-red-soft text-danger-red">

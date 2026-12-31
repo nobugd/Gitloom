@@ -231,6 +231,8 @@
   --m-bg: #1e1f22;
   --m-panel: #2b2d30;
   --m-raised: #35373c;
+  --m-text: #dfe1e5;
+  --m-blue: #7aaef7;
 }
 
 :root:not([data-theme])[data-dark-surface='slate'] {
@@ -260,12 +262,58 @@
   --m-bg: #181c24;
   --m-panel: #222733;
   --m-raised: #2d3342;
+  --m-text: #e2e6ef;
+  --m-blue: #7aaef7;
 }
 
 [data-preview-surface='obsidian'] {
   --m-bg: #111113;
   --m-panel: #18181b;
   --m-raised: #222226;
+  --m-text: #f4f4f6;
+  --m-blue: #7aaef7;
+}
+
+/* Sapphire Haze — abyssal navy canvas with royal sapphire depth and glacial
+   cerulean interaction color; silver-prism text. Interaction roles use the
+   cerulean (9:1 on the canvas); the deeper royal blue carries selection and
+   active overlays where no text sits directly on it. */
+:root:not([data-theme])[data-dark-surface='sapphire'] {
+  --wb-frame-bg: #0e1729;
+  --wb-island-bg: #0a101e;
+  --wb-island-border: #1e2e4d;
+  --wb-surface-elevated: #111c33;
+  --color-midnight-base: #0a101e;
+  --color-obsidian-panel: #0e1729;
+  --color-coal-raised: #16243f;
+  --color-hover-overlay: #7ebce814;
+  --color-active-overlay: #245ac44d;
+  --color-default-border: #1f3050;
+  --color-field-border: #33507f;
+  --color-primary-text: #eff6fc;
+  --color-secondary-text: #a8bcd6;
+  --color-tertiary-text: #8296b3;
+  --color-code-ink: #d6e2f2;
+  --color-diff-gutter-ink: #7b8fac;
+  --color-diff-meta-ink: #8fa3bf;
+  --color-scrollbar-thumb: #eff6fc28;
+  --color-scrollbar-thumb-hover: #eff6fc4a;
+  --color-danger-red-soft: #2a1a2b;
+  --color-command-blue: #7ebce8;
+  --color-command-blue-soft: #7ebce81f;
+  --color-focus-border: #7ebce8;
+  --color-selection: #7ebce83d;
+  --color-on-command: #0a101e;
+  --shadow-command-glow: 0 0 24px rgba(126, 188, 232, 0.12);
+  --shadow-raised: inset 0 1px 0 rgba(239, 246, 252, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+[data-preview-surface='sapphire'] {
+  --m-bg: #0a101e;
+  --m-panel: #0e1729;
+  --m-raised: #16243f;
+  --m-text: #eff6fc;
+  --m-blue: #7ebce8;
 }
 
 /* 原始灰阶适合装饰，正文与行号需要在浮层、悬停和增删行上保持 AA 对比度。 */
@@ -5398,10 +5446,11 @@
   }
 
   /* Miniatures carry their own palette so each shows its theme whatever the app's. */
+  /* Miniatures carry their own palette so each shows its theme whatever the app's. */
   .theme-mock {
     --m-line: #ffffff14;
     --m-text: #868f97;
-    --m-blue: #479ffa;
+    --m-blue: #7aaef7;
     --m-orange: #ffa16c;
     --m-node: #ffffff;
     display: flex;
@@ -5421,6 +5470,9 @@
     --m-blue: #1f6fe0;
     --m-orange: #b5590f;
     --m-node: #14171a;
+  }
+  .theme-mock[data-preview-surface='sapphire'] {
+    --m-blue: #7ebce8;
   }
   .tm-top {
     display: flex;

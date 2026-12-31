@@ -240,7 +240,7 @@ function RepoCard({ compact, rail = false }: { compact: boolean; rail?: boolean 
     setOpen(false)
     triggerRef.current?.focus()
   }, [])
-  useClickOutside([ref, menuRef], close)
+  useClickOutside([ref, menuRef], () => { if (open) close() })
   useMenuKeyboard(menuRef, open, close)
 
   const name = repoPath ? basename(repoPath) : ''
@@ -473,7 +473,7 @@ export function BranchCard({ compact, rail = false }: { compact: boolean; rail?:
     setOpen(false)
     triggerRef.current?.focus()
   }, [])
-  useClickOutside([ref, menuRef], close)
+  useClickOutside([ref, menuRef], () => { if (open) close() })
   useMenuKeyboard(menuRef, open, close)
 
   const checkedOut = branches.find((b) => b.isCurrent)?.name

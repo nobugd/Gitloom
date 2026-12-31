@@ -18,7 +18,7 @@ use crate::ipc::{blocking, json, Args};
 const FILE_NAME: &str = "settings.json";
 const AI_FILE_NAME: &str = "ai-settings.json";
 
-pub const DARK_SURFACES: [&str; 3] = ["graphite", "obsidian", "slate"];
+pub const DARK_SURFACES: [&str; 4] = ["graphite", "obsidian", "slate", "sapphire"];
 
 // 保留旧版造型的存储值。Bloub 直接使用官方标识，切换语言不影响已保存的选择。
 pub const GITIN_LOOKS: [&str; 17] = [
@@ -612,7 +612,7 @@ mod tests {
         let dir = TempDir::new("dark-surface");
         assert_eq!(default_app_settings()["darkSurface"], "graphite");
         assert_eq!(normalize_settings(json!({}))["darkSurface"], "graphite");
-        for surface in ["obsidian", "slate", "graphite"] {
+        for surface in ["obsidian", "slate", "sapphire", "graphite"] {
             set_app_settings(&dir.0, object(json!({"darkSurface": surface}))).unwrap();
             assert_eq!(get_settings(&dir.0)["darkSurface"], surface);
         }

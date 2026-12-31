@@ -55,7 +55,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 export const DARK_SURFACES = [
   "graphite",
   "obsidian",
-  "slate"
+  "slate",
+  "sapphire"
 ] as const
 
 export const GITIN_LOOKS = [

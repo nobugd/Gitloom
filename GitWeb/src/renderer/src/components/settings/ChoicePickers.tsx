@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Check, Monitor } from 'lucide-react'
-import { selectDarkSurface } from '../DarkSurfaceButton'
+import { selectDarkSurface, SurfaceSwatch } from '../DarkSurfaceButton'
 import { GitinFace } from '../Gitin'
 import { bloubShape } from '../BloubFace'
 import { useWorkbenchLayoutStore } from '../../store/workbenchLayoutStore'
@@ -113,7 +113,7 @@ export function DarkSurfacePicker(): JSX.Element {
   const t = useT().settings.appearance
   const active = useAppSettingsStore((s) => s.settings?.darkSurface ?? 'graphite')
   return (
-    <div role="radiogroup" aria-label={t.darkSurface} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+    <div role="radiogroup" aria-label={t.darkSurface} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
       {DARK_SURFACES.map((surface) => (
         <button
           key={surface}
@@ -123,15 +123,7 @@ export function DarkSurfacePicker(): JSX.Element {
           onClick={(e) => selectDarkSurface(surface, e.currentTarget)}
           className="choice-tile is-compact flex-row items-center gap-3 px-3 py-2.5 text-left"
         >
-          <span
-            aria-hidden
-            data-preview-surface={surface}
-            className="flex h-7 w-10 shrink-0 overflow-hidden rounded-[6px] border border-white/12"
-            style={{ background: 'var(--m-panel)' }}
-          >
-            <span className="h-full w-3 shrink-0" style={{ background: 'var(--m-panel)' }} />
-            <span className="m-[2px] flex-1 rounded-[3px] border border-white/10" style={{ background: 'var(--m-bg)' }} />
-          </span>
+          <SurfaceSwatch surface={surface} className="h-7 w-11" />
           <span className="min-w-0 flex-1 truncate text-body font-medium text-primary-text">{t.surfaces[surface]}</span>
           <TileCheck />
         </button>

@@ -81,7 +81,7 @@ export default function CommandPalette({ open, close }: { open: boolean; close: 
   const t = all.topBar.commandPalette
   const topBar = all.topBar
   const appearance = all.settings.appearance
-  const surfaceKeywords = { graphite: '灰黑', obsidian: '深邃黑', slate: '石板灰' }
+  const surfaceKeywords = { graphite: '灰黑', obsidian: '深邃黑', slate: '石板灰', sapphire: '蓝雾 蓝宝石 深蓝' }
   const settingsTabs = all.settings.tabs
 
   function run(action: () => void): void {

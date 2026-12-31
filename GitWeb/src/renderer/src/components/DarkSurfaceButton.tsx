@@ -8,6 +8,23 @@ import { useMenuKeyboard } from '../lib/useMenuKeyboard'
 import { useT } from '../lib/i18n'
 import { useAppSettingsStore } from '../store/appSettingsStore'
 
+/** Miniature of a dark surface: canvas, panel chrome, accent and text colors. */
+export function SurfaceSwatch({ surface, className = 'h-6 w-10' }: { surface: DarkSurface; className?: string }): JSX.Element {
+  return (
+    <svg viewBox="0 0 32 20" aria-hidden data-preview-surface={surface} className={`shrink-0 rounded-[4px] ${className}`}>
+      <rect width="32" height="20" fill="var(--m-bg)" />
+      <rect width="32" height="5" fill="var(--m-panel)" />
+      <rect y="5" width="10" height="15" fill="var(--m-panel)" />
+      <rect x="1.5" y="8" width="7" height="2.2" rx="1.1" fill="var(--m-blue)" />
+      <rect x="1.5" y="12.2" width="4.5" height="1.8" rx="0.9" fill="var(--m-raised)" />
+      <rect x="13.5" y="8.4" width="7.5" height="2.2" rx="1.1" fill="var(--m-text)" opacity="0.85" />
+      <rect x="13.5" y="13" width="15" height="3.6" rx="1.6" fill="var(--m-raised)" />
+      <circle cx="27.6" cy="9.5" r="1.9" fill="var(--m-blue)" />
+      <rect x="0.5" y="0.5" width="31" height="19" rx="3.5" fill="none" stroke="#ffffff1f" />
+    </svg>
+  )
+}
+
 // 三个入口共用一次保存。跟随系统且已处于深色时，保留跟随设置。
 export function selectDarkSurface(darkSurface: DarkSurface, origin: HTMLElement | null): void {
   const { settings, updateSettings } = useAppSettingsStore.getState()
@@ -62,7 +79,7 @@ export default function DarkSurfaceButton({ className, size = 16 }: { className:
             <button key={surface} type="button" role="menuitem" aria-current={active === surface}
               onClick={() => { close(); selectDarkSurface(surface, trigger.current) }}
               className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-body text-primary-text hover:bg-hover-overlay active:bg-active-overlay">
-              <span aria-hidden data-preview-surface={surface} className="h-4 w-6 rounded-sm border-l-8 border-l-[var(--m-panel)] bg-[var(--m-bg)] ring-1 ring-secondary-text" />
+              <SurfaceSwatch surface={surface} />
               {t.surfaces[surface]}
               {active === surface && <Check size={14} className="ml-auto text-command-blue" aria-hidden />}
             </button>

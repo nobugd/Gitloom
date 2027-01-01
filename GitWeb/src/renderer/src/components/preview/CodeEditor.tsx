@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Compartment, EditorState, RangeSet, StateEffect, StateField, type Range } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutterLineClass, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, undo } from '@codemirror/commands'
 import type { RootContent } from 'hast'
 import { detectLanguageFromPath, highlightTree } from '../../lib/syntaxHighlight'
 import { isOverlayActive } from '../../lib/useFocusTrap'
-import { inlineChangeAt, type InlineChange, type InlineFileDiff } from '../../../../shared/patch'
+import type { InlineChange, InlineFileDiff } from '../../../../shared/patch'
+import { inlineRestore, type InlineComparison } from '../../lib/inlineReview'
+import { useT } from '../../lib/i18n'
 import CodeMinimap from './CodeMinimap'
 
 const wrapping = new Compartment()
@@ -30,24 +32,36 @@ class DiffGutterMarker extends GutterMarker {
 }
 const addedMarker = new DiffGutterMarker('cm-inline-diff-gutter-added')
 const modifiedMarker = new DiffGutterMarker('cm-inline-diff-gutter-modified')
-const deletedMarker = new DiffGutterMarker('cm-inline-diff-gutter-deleted')
+const deletedMarker = new DiffGutterMarker('cm-inline-diff-gutter-deleted review-trailing')
+const leadingDeletion = new DiffGutterMarker('cm-inline-diff-gutter-deleted review-leading')
 
-const diffEffect = StateEffect.define<{ decorations: DecorationSet; gutters: RangeSet<GutterMarker> }>()
-const diffState = StateField.define<{ decorations: DecorationSet; gutters: RangeSet<GutterMarker> }>({
-  create: () => ({ decorations: Decoration.none, gutters: RangeSet.empty }),
-  update(current, tr) {
-    let next = { decorations: current.decorations.map(tr.changes), gutters: current.gutters.map(tr.changes) }
-    for (const effect of tr.effects) if (effect.is(diffEffect)) next = effect.value
-    return next
-  },
-  provide: (field) => [
-    EditorView.decorations.from(field, (value) => value.decorations),
-    gutterLineClass.from(field, (value) => value.gutters)
-  ]
-})
+const selectedMarker = new DiffGutterMarker('cm-inline-diff-gutter-hover')
+const activeLine = Decoration.line({ class: 'cm-inline-diff-hover' })
+const activeText = Decoration.mark({ class: 'review-word' })
+interface Markers { decorations: DecorationSet; gutters: RangeSet<GutterMarker> }
+const empty: Markers = { decorations: Decoration.none, gutters: RangeSet.empty }
+const diffEffect = StateEffect.define<Markers>()
+const reviewEffect = StateEffect.define<Markers>()
+function markerField(effect: typeof diffEffect) {
+  return StateField.define<Markers>({
+    create: () => empty,
+    update(current, tr) {
+      for (const item of tr.effects) if (item.is(effect)) return item.value
+      if (!tr.docChanged) return current
+      if (effect === reviewEffect) return empty
+      return { decorations: current.decorations.map(tr.changes), gutters: current.gutters.map(tr.changes) }
+    },
+    provide: (field) => [
+      EditorView.decorations.from(field, (value) => value.decorations),
+      gutterLineClass.from(field, (value) => value.gutters)
+    ]
+  })
+}
+const diffState = markerField(diffEffect)
+const reviewState = markerField(reviewEffect)
 
-function diffDecorations(editor: EditorView, diff: InlineFileDiff | null): { decorations: DecorationSet; gutters: RangeSet<GutterMarker> } {
-  if (!diff) return { decorations: Decoration.none, gutters: RangeSet.empty }
+function diffDecorations(editor: EditorView, diff: InlineFileDiff | null): Markers {
+  if (!diff) return empty
   const doc = editor.state.doc
   const ranges: Range<Decoration>[] = []
   const gutters: Range<GutterMarker>[] = []
@@ -58,15 +72,11 @@ function diffDecorations(editor: EditorView, diff: InlineFileDiff | null): { dec
     ranges.push(Decoration.line({ class: status === 'added' ? 'cm-inline-diff-added' : 'cm-inline-diff-modified' }).range(line.from))
     gutters.push((status === 'added' ? addedMarker : modifiedMarker).range(line.from))
   }
-  const deletedAnchors = new Set<number>()
   for (const change of diff.changes) {
-    if (change.added > 0 || change.deleted.length === 0) continue
-    const row = Math.max(0, Math.min(change.startRow - 1, doc.lines - 1))
-    if (deletedAnchors.has(row)) continue
-    deletedAnchors.add(row)
-    const line = doc.line(row + 1)
+    if (change.added) continue
+    const line = doc.line(Math.max(1, Math.min(change.startRow, doc.lines)))
     ranges.push(Decoration.line({ class: 'cm-inline-diff-deleted-marker' }).range(line.from))
-    gutters.push(deletedMarker.range(line.from))
+    gutters.push((change.startRow ? deletedMarker : leadingDeletion).range(line.from))
   }
   return { decorations: Decoration.set(ranges, true), gutters: RangeSet.of(gutters, true) }
 }
@@ -91,6 +101,12 @@ function marks(doc: EditorState['doc'], filePath: string): DecorationSet {
   return Decoration.set(ranges, true)
 }
 
+export interface CodeEditorHandle {
+  view: EditorView
+  restore: (change: InlineChange, base: string) => void
+  reveal: (row: number) => void
+}
+
 interface Props {
   filePath: string
   content: string
@@ -99,11 +115,14 @@ interface Props {
   active?: { row: number; start: number; end: number }
   onChange: (text: string) => void
   inlineDiff?: InlineFileDiff | null
-  onInlineHover?: (change: InlineChange, rect: DOMRect) => void
-  onInlineHoverEnd?: () => void
+  ref: Ref<CodeEditorHandle>
+  reviewed?: InlineChange
+  comparison?: InlineComparison
 }
 
-export default function CodeEditor({ filePath, content, wrap, saving, active, onChange, inlineDiff, onInlineHover, onInlineHoverEnd }: Props): JSX.Element {
+export default function CodeEditor({ filePath, content, wrap, saving, active, onChange, inlineDiff, ref, reviewed, comparison }: Props): JSX.Element {
+  const t = useT().topBar.previewTools
+  const [restored, setRestored] = useState<EditorState['doc'] | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
@@ -120,9 +139,11 @@ export default function CodeEditor({ filePath, content, wrap, saving, active, on
         lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), history(),
         keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': filePath, spellcheck: 'false' }),
-        wrapping.of([]), syntax, diffState, readonly.of([]),
+        wrapping.of([]), syntax, diffState, reviewState, readonly.of([]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) change.current(update.state.doc.toString())
+          if (!update.docChanged) return
+          setRestored(null)
+          change.current(update.state.doc.toString())
         })
       ]
     })
@@ -148,7 +169,7 @@ export default function CodeEditor({ filePath, content, wrap, saving, active, on
   useEffect(() => {
     const editor = view.current
     if (!editor) return
-    // 弹窗恢复等外部内容变更需要同步回编辑器，并保留撤销历史。
+    // 仅同步编辑器外部的内容变更。局部恢复使用独立的编辑事务。
     if (editor.state.doc.toString() !== content) {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
       editor.dispatch({ effects: highlight.of(marks(editor.state.doc, filePath)) })
@@ -168,119 +189,50 @@ export default function CodeEditor({ filePath, content, wrap, saving, active, on
     editor.dispatch({ effects: diffEffect.of(diffDecorations(editor, inlineDiff ?? null)) })
   }, [inlineDiff, filePath])
 
+  useImperativeHandle(ref, () => {
+    const editor = view.current!
+    return {
+      view: editor,
+      reveal(row) {
+        editor.dispatch({ effects: EditorView.scrollIntoView(editor.state.doc.line(row + 1).from, { y: 'center' }) })
+      },
+      restore(block, base) {
+        if (saving || editor.state.readOnly || editor.composing || block !== reviewed || editor.state.doc.toString() !== content) return
+        editor.dispatch({
+          changes: inlineRestore(editor.state.doc, block, base),
+          annotations: isolateHistory.of('full'),
+          userEvent: 'input.restore'
+        })
+        setRestored(editor.state.doc)
+        editor.focus()
+      }
+    }
+  }, [content, reviewed, saving])
+
   useEffect(() => {
-    const root = host.current
-    if (!root) return
-    let activeChange: InlineChange | null = null
-    let hoveredLine: HTMLElement | null = null
-    let hoveredGutter: HTMLElement | null = null
-    function clearHighlight(): void {
-      hoveredLine?.classList.remove('cm-inline-diff-hover')
-      hoveredGutter?.classList.remove('cm-inline-diff-gutter-hover')
-      hoveredLine = null
-      hoveredGutter = null
-      root?.classList.remove('cm-inline-diff-hot')
+    if (!restored) return
+    const timer = setTimeout(() => setRestored(null), 4500)
+    return () => clearTimeout(timer)
+  }, [restored])
+
+  // Separate from the file decorations: only the active block changes on hover.
+  useLayoutEffect(() => {
+    const editor = view.current!
+    if (!reviewed || !comparison) {
+      if (editor.state.field(reviewState) !== empty) editor.dispatch({ effects: reviewEffect.of(empty) })
+      return
     }
-    function highlight(row: number, lineElement: HTMLElement | null, gutterElement: HTMLElement | null): void {
-      const editor = view.current
-      if (!editor || !root) return
-      let line = lineElement
-      if (!line && gutterElement) {
-        const gutterRect = gutterElement.getBoundingClientRect()
-        const mid = gutterRect.top + gutterRect.height / 2
-        let closest: { element: HTMLElement; distance: number } | null = null
-        for (const candidate of editor.contentDOM.querySelectorAll<HTMLElement>('.cm-line')) {
-          const rect = candidate.getBoundingClientRect()
-          if (mid >= rect.top && mid <= rect.bottom) {
-            line = candidate
-            break
-          }
-          const distance = mid < rect.top ? rect.top - mid : mid - rect.bottom
-          if (!closest || distance < closest.distance) closest = { element: candidate, distance }
-        }
-        line ??= closest?.element ?? null
-      }
-      let gutter = gutterElement
-      if (!gutter) {
-        for (const candidate of editor.dom.querySelectorAll<HTMLElement>(
-          '.cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-added, .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-modified, .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted'
-        )) {
-          if (Number(candidate.textContent) === row + 1) {
-            gutter = candidate
-            break
-          }
-        }
-      }
-      if (hoveredLine !== line) {
-        hoveredLine?.classList.remove('cm-inline-diff-hover')
-        hoveredLine = line
-        line?.classList.add('cm-inline-diff-hover')
-      }
-      if (hoveredGutter !== gutter) {
-        hoveredGutter?.classList.remove('cm-inline-diff-gutter-hover')
-        hoveredGutter = gutter
-        gutter?.classList.add('cm-inline-diff-gutter-hover')
-      }
-      root.classList.add('cm-inline-diff-hot')
+    const ranges: Range<Decoration>[] = []
+    const gutters: Range<GutterMarker>[] = []
+    const first = reviewed.added ? reviewed.startRow : Math.max(0, reviewed.startRow - 1)
+    for (let i = 0; i < Math.max(1, reviewed.added); i++) {
+      const line = editor.state.doc.line(first + i + 1)
+      ranges.push(activeLine.range(line.from))
+      gutters.push(selectedMarker.range(line.from))
+      for (const { from, to } of comparison.after[i] ?? []) ranges.push(activeText.range(line.from + from, line.from + to))
     }
-    function hide(): void {
-      clearHighlight()
-      if (activeChange) {
-        activeChange = null
-        onInlineHoverEnd?.()
-      }
-    }
-    function onMove(event: MouseEvent): void {
-      const editor = view.current
-      const target = event.target instanceof Element ? event.target : null
-      if (!inlineDiff || !editor || !target) {
-        hide()
-        return
-      }
-      const gutter = target.closest<HTMLElement>('.cm-inline-diff-gutter-added, .cm-inline-diff-gutter-modified, .cm-inline-diff-gutter-deleted')
-      let row = -1
-      let anchorRect: DOMRect | null = null
-      let lineElement: HTMLElement | null = null
-      let gutterElement: HTMLElement | null = null
-      if (gutter) {
-        row = Number(gutter.textContent) - 1
-        anchorRect = gutter.getBoundingClientRect()
-        gutterElement = gutter
-      } else {
-        const line = target.closest<HTMLElement>('.cm-line.cm-inline-diff-added, .cm-line.cm-inline-diff-modified, .cm-line.cm-inline-diff-deleted-marker')
-        if (!line) {
-          hide()
-          return
-        }
-        const rect = line.getBoundingClientRect()
-        if (event.clientX > rect.left + 14) {
-          hide()
-          return
-        }
-        row = editor.state.doc.lineAt(editor.posAtDOM(line, 0)).number - 1
-        // 弹窗紧挨着行首的修改竖线，而不是整行末尾。
-        anchorRect = new DOMRect(rect.left + 2, rect.top, 0, rect.height)
-        lineElement = line
-      }
-      const change = inlineChangeAt(inlineDiff, row)
-      if (!change || !anchorRect) {
-        hide()
-        return
-      }
-      highlight(row, lineElement, gutterElement)
-      if (change !== activeChange) {
-        activeChange = change
-        onInlineHover?.(change, anchorRect)
-      }
-    }
-    root.addEventListener('mousemove', onMove)
-    root.addEventListener('mouseleave', hide)
-    return () => {
-      clearHighlight()
-      root.removeEventListener('mousemove', onMove)
-      root.removeEventListener('mouseleave', hide)
-    }
-  }, [inlineDiff, onInlineHover, onInlineHoverEnd])
+    editor.dispatch({ effects: reviewEffect.of({ decorations: Decoration.set(ranges, true), gutters: RangeSet.of(gutters) }) })
+  }, [reviewed, comparison])
 
   useLayoutEffect(() => {
     const editor = view.current
@@ -292,6 +244,16 @@ export default function CodeEditor({ filePath, content, wrap, saving, active, on
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1">
       <div ref={host} className="hljs file-editor min-h-0 min-w-0 flex-1" />
+      {restored && <div className="review-feedback" role="status">
+        {t.restored}
+        <button type="button" disabled={saving} onClick={() => {
+          const editor = view.current
+          if (editor && editor.state.doc === restored && !editor.state.readOnly) {
+            undo(editor)
+            editor.focus()
+          }
+        }}>{t.undoRestore}</button>
+      </div>}
       <CodeMinimap content={content} diff={inlineDiff ?? null} scroller={scroller} />
     </div>
   )

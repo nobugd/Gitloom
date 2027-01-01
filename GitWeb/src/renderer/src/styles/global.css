@@ -7750,57 +7750,182 @@
 }
 .file-editor .cm-lineNumbers .cm-gutterElement { min-width: 4ch; padding: 0 10px; }
 .file-editor .cm-activeLine, .file-editor .cm-activeLineGutter { background: var(--color-hover-overlay); }
-.file-editor .cm-line.cm-inline-diff-added { --inline-diff-ink: var(--color-success-green); background: var(--color-success-green-soft); }
-.file-editor .cm-line.cm-inline-diff-modified { --inline-diff-ink: var(--color-diff-hunk-ink); background: var(--color-command-blue-soft); }
-.file-editor .cm-line.cm-inline-diff-deleted-marker { --inline-diff-ink: var(--color-danger-red); }
-.file-editor :is(.cm-line.cm-inline-diff-added, .cm-line.cm-inline-diff-modified, .cm-line.cm-inline-diff-deleted-marker) {
-  box-shadow: inset 2px 0 0 var(--inline-diff-ink);
-  transition: background-color 140ms ease, box-shadow 160ms ease;
+.review-gutter {
+  position: sticky;
+  left: 0;
+  flex-shrink: 0;
+  margin-right: 8px;
+  padding-right: 10px;
+  user-select: none;
+  text-align: right;
+  color: var(--color-diff-gutter-ink);
+  background: var(--color-obsidian-panel);
+  border-right: 1px solid var(--color-default-border);
 }
-.file-editor .cm-line.cm-inline-diff-added.cm-inline-diff-hover,
-.file-editor .cm-line.cm-inline-diff-modified.cm-inline-diff-hover,
-.file-editor .cm-line.cm-inline-diff-deleted-marker.cm-inline-diff-hover {
-  background: color-mix(in srgb, var(--inline-diff-ink) 16%, transparent);
-  box-shadow: inset 4px 0 0 var(--inline-diff-ink), inset 18px 0 16px -12px color-mix(in srgb, var(--inline-diff-ink) 60%, transparent);
+button.review-gutter { display: flex; justify-content: flex-end; align-items: flex-start; }
+.cm-inline-diff-gutter-added, .review-gutter[data-kind='added'] { --review-ink: var(--color-success-green); }
+.cm-inline-diff-gutter-modified, .review-gutter[data-kind='modified'] { --review-ink: var(--color-diff-hunk-ink); }
+.cm-inline-diff-gutter-deleted, .review-gutter[data-kind='deleted'] { --review-ink: var(--color-danger-red); }
+.file-editor .cm-lineNumbers [class*='cm-inline-diff-gutter-'] { position: relative; }
+.file-editor .cm-lineNumbers [class*='cm-inline-diff-gutter-'], button.review-gutter {
   cursor: pointer;
+  color: var(--review-ink);
 }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-added { color: var(--color-success-green); }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-modified { color: var(--color-diff-hunk-ink); }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted { color: var(--color-danger-red); position: relative; }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted::before {
+.file-editor .cm-lineNumbers [class*='cm-inline-diff-gutter-']::after, button.review-gutter::after {
   content: '';
   position: absolute;
-  left: 3px;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  margin-top: -2.5px;
-  border-radius: 999px;
+  inset: 0 0 0 auto;
+  width: 3px;
+  background: var(--review-ink);
+}
+.file-editor .cm-lineNumbers .cm-inline-diff-gutter-deleted::after, button.review-gutter[data-kind='deleted']::after {
+  top: auto;
+  width: 7px;
+  height: 10px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.file-editor .cm-lineNumbers .review-leading::after, button.review-gutter.review-leading::after {
+  top: 0;
+  bottom: auto;
+}
+.file-editor .cm-lineNumbers .review-leading.review-trailing::before,
+button.review-gutter.review-both::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 7px;
+  height: 10px;
   background: var(--color-danger-red);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger-red) 20%, transparent);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.file-editor .cm-lineNumbers .cm-gutterElement:is(.cm-inline-diff-gutter-added, .cm-inline-diff-gutter-modified, .cm-inline-diff-gutter-deleted) {
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+.file-editor .cm-lineNumbers .cm-inline-diff-gutter-hover,
+.file-editor .cm-lineNumbers [class*='cm-inline-diff-gutter-']:hover,
+.review-selected .review-gutter, button.review-gutter:hover {
+  background: color-mix(in srgb, var(--review-ink) 16%, var(--color-obsidian-panel));
 }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-added.cm-inline-diff-gutter-hover {
-  background: color-mix(in srgb, var(--color-success-green) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-success-green) 38%, transparent);
+.file-editor .cm-line.cm-inline-diff-hover, .review-selected {
+  background: color-mix(in srgb, var(--color-diff-hunk-ink) 10%, transparent);
 }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-modified.cm-inline-diff-gutter-hover {
-  background: color-mix(in srgb, var(--color-diff-hunk-ink) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-diff-hunk-ink) 38%, transparent);
+.file-editor .cm-inline-diff-added.cm-inline-diff-hover, .review-selected:has([data-kind='added']) {
+  background: var(--color-success-green-soft);
 }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted.cm-inline-diff-gutter-hover {
-  background: color-mix(in srgb, var(--color-danger-red) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger-red) 38%, transparent);
+.file-editor .cm-inline-diff-deleted-marker.cm-inline-diff-hover, .review-selected:has([data-kind='deleted']) {
+  background: color-mix(in srgb, var(--color-danger-red) 7%, transparent);
 }
-.file-editor .cm-lineNumbers .cm-gutterElement.cm-inline-diff-gutter-deleted.cm-inline-diff-gutter-hover::before {
-  transform: scale(1.3);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger-red) 24%, transparent);
+.inline-diff-tooltip, .review-feedback {
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  background: var(--color-obsidian-panel);
+  color: var(--color-secondary-text);
+  border: 1px solid var(--color-default-border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating);
+  font-size: 12px;
+  line-height: 18px;
 }
 .inline-diff-tooltip {
-  animation: tooltip-in 150ms var(--ease-out-expo) backwards;
-  transform-origin: left center;
+  visibility: hidden;
+  flex-direction: column;
+  overflow: hidden;
+  width: max-content;
+  max-width: 100%;
+}
+.inline-diff-tooltip:focus-visible { outline: 1px solid var(--color-diff-hunk-ink); }
+.review-compact { width: 510px; }
+.review-fragments { display: flex; align-items: center; }
+.review-tools {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--color-default-border);
+  overflow-x: auto;
+  white-space: nowrap;
+  user-select: none;
+}
+.review-base {
+  display: inline-flex;
+  gap: 8px;
+  margin: 0 6px 0 5px;
+  font: 11px/16px var(--font-mono);
+  color: var(--color-tertiary-text);
+}
+.review-base span { color: var(--color-primary-text); }
+.review-tools button, .review-feedback button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 25px;
+  gap: 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.review-tools button:hover, .review-feedback button:hover { background: var(--color-hover-overlay); color: var(--color-primary-text); }
+.review-tools .review-restore, .review-tools button[aria-pressed='true'], .review-feedback button {
+  color: var(--color-diff-hunk-ink);
+  background: var(--color-command-blue-soft);
+}
+.review-tools .review-restore, .review-feedback button { padding-inline: 8px; font-weight: 500; }
+.review-tools .review-restore:hover, .review-feedback button:hover {
+  background: color-mix(in srgb, var(--color-command-blue) 22%, transparent);
+}
+.review-tools button:disabled, .review-feedback button:disabled { opacity: 0.5; cursor: default; }
+:is(.review-tools, .review-feedback) button:focus-visible, .review-gutter:focus-visible {
+  outline: 2px solid var(--color-command-blue);
+  outline-offset: -2px;
+}
+.review-body.hljs {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 13px/22px var(--font-mono);
+  color: var(--color-code-ink);
+  background: var(--color-midnight-base);
+  padding: 5px 0;
+  user-select: text;
+}
+.review-body p { padding: 4px 12px; font: 12px/18px var(--font-sans); color: var(--color-secondary-text); }
+.review-line {
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+  padding-right: 14px;
+  background: color-mix(in srgb, var(--color-danger-red) 7%, transparent);
+}
+.review-line > span {
+  min-width: 6ch;
+  padding: 0 10px;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+  font-size: 12px;
+  color: var(--color-danger-red);
+}
+.review-line code { font: inherit; white-space: pre; tab-size: 4; }
+.review-line.review-excerpt { width: auto; }
+.review-excerpt code { white-space: pre-wrap; word-break: break-all; }
+.review-current { background: var(--color-success-green-soft); }
+.review-current > span { color: var(--color-success-green); }
+.review-line mark, .review-selected mark:not([class]), .file-editor .review-word {
+  border-radius: 3px;
+  color: var(--color-primary-text);
+  background: color-mix(in srgb, var(--color-success-green) 27%, transparent);
+}
+.review-line:not(.review-current) mark { background: color-mix(in srgb, var(--color-danger-red) 30%, transparent); }
+.review-excerpt mark:empty { border-left: 2px solid var(--color-diff-gutter-ink); }
+.review-feedback { bottom: 14px; left: 14px; padding: 5px 6px 5px 12px; align-items: center; gap: 12px; }
+@container (max-width: 520px) {
+  .review-tools { gap: 1px; padding-inline: 4px; }
+  .review-tools button { min-width: 24px; }
+  .review-base { margin-inline: 3px; gap: 5px; }
+}
+@container (max-width: 420px) {
+  .review-fragments { order: 1; }
+  .review-compact .review-fragments { flex-basis: 100%; justify-content: flex-end; }
+  .review-compact .review-fragments button:first-child { margin-right: auto; }
 }

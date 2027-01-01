@@ -1,11 +1,14 @@
 import { useT } from '../../lib/i18n'
 import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { Check, Copy, FileDiff, Search, Undo2, WrapText } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Copy, FileDiff, Search, WrapText } from 'lucide-react'
+import type { EditorView } from '@codemirror/view'
+import type { CodeEditorHandle } from './CodeEditor'
+import InlineChangePreview, { markedText } from './InlineChangePreview'
+import { compareChange } from '../../lib/inlineReview'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { highlightCodeLines, detectLanguageFromPath, languageDisplayName } from '../../lib/syntaxHighlight'
 import { isOverlayActive } from '../../lib/useFocusTrap'
-import { inlineFileDiff, inlineChangeAt, type InlineChange, type InlineFileDiff, type InlineLineStatus } from '../../../../shared/patch'
+import { inlineFileDiff, inlineChangeAt, type InlineChange, type InlineFileDiff } from '../../../../shared/patch'
 import FloatingFindBar from '../FloatingFindBar'
 import CodeMinimap from './CodeMinimap'
 
@@ -26,18 +29,17 @@ interface Props {
   saving?: boolean
 }
 
-interface CodeDisplayRow {
-  key: string
-  /** 当前文件行（0-based）及其修改状态；已删除行不再插入源码视图。 */
-  line: number
-  status: InlineLineStatus
-  change?: InlineChange
+interface Review {
+  diff: InlineFileDiff
+  change: InlineChange
+  row: number
+  pointerY?: number
+  scroller: HTMLElement
+  editor?: EditorView
+  pinned: boolean
 }
 
-interface InlineHover {
-  change: InlineChange
-  rect: DOMRect
-}
+const gutterSelector = '.cm-lineNumbers [class*="cm-inline-diff-gutter-"], [data-review-row]'
 
 function normalizeLineEndings(text: string): string {
   return text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
@@ -51,8 +53,10 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   const tokens = useMemo(() => onChange ? [] : highlightCodeLines(content, lang), [content, lang, onChange])
   const [wrap, setWrap] = useState(false)
   const [showChanges, setShowChanges] = useState(true)
-  const [hover, setHover] = useState<InlineHover | null>(null)
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [review, setReview] = useState<Review | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const lastChange = useRef<number | undefined>(undefined)
+  const editor = useRef<CodeEditorHandle>(null)
   const [copy, setCopy] = useState('')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -60,7 +64,6 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
-  const popupRef = useRef<HTMLDivElement>(null)
   const [readScroller, setReadScroller] = useState<HTMLDivElement | null>(null)
   const bindReadScroll = useCallback((node: HTMLDivElement | null) => {
     scroll.current = node
@@ -72,104 +75,118 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
     return inlineFileDiff(normalizeLineEndings(baseContent), normalizeLineEndings(content))
   }, [baseContent, content, truncated])
   const visibleDiff = showChanges ? inlineDiff : null
-  const renderRows = useMemo<CodeDisplayRow[]>(() => {
-    return lines.map((_, line) => ({
-      key: `line:${line}`,
-      line,
-      status: visibleDiff?.statuses[line] ?? 'unchanged',
-      change: visibleDiff ? inlineChangeAt(visibleDiff, line) ?? undefined : undefined
-    }))
-  }, [lines, visibleDiff])
-
-  const clearHideTimer = useCallback(() => {
-    if (hideTimer.current) {
-      clearTimeout(hideTimer.current)
-      hideTimer.current = null
-    }
-  }, [])
-
-  function restoreChange(change: InlineChange): void {
-    if (!onChange) return
-    const lines = normalizeLineEndings(content).split('\n')
-    const start = Math.max(0, Math.min(change.startRow, lines.length))
-    const count = Math.min(change.added, lines.length - start)
-    lines.splice(start, count, ...change.deleted.map((line) => line.text))
-    clearHideTimer()
-    setHover(null)
-    onChange(lines.join('\n'))
-  }
-  const showHover = useCallback((change: InlineChange, rect: DOMRect) => {
-    clearHideTimer()
-    setHover({ change, rect })
-  }, [clearHideTimer])
-  const hideHoverSoon = useCallback(() => {
-    clearHideTimer()
-    hideTimer.current = setTimeout(() => {
-      hideTimer.current = null
-      setHover(null)
-    }, 320)
-  }, [clearHideTimer])
-  useEffect(() => clearHideTimer, [clearHideTimer])
-
-  const hoverLines = useMemo(() => {
-    if (!hover) return null
-    const change = hover.change
-    if (change.deleted.length === 0) return { rows: [], note: null }
-    return { rows: change.deleted.map((line) => ({ ...line, deleted: true })), note: null }
-  }, [hover])
-  const hoverRange = useMemo(() => {
-    const rows = hoverLines?.rows
-    if (!rows || rows.length === 0) return ''
-    const first = rows[0].number
-    const last = rows[rows.length - 1].number
-    return first === last ? String(first) : `${first}-${last}`
-  }, [hoverLines])
-
-  useLayoutEffect(() => {
-    const popup = popupRef.current
-    if (!popup || !hover) return
-    const margin = 8
-    const gap = 0
-    const maxWidth = Math.max(1, window.innerWidth - margin * 2)
-    const maxHeight = Math.max(1, window.innerHeight - margin * 2)
-    const width = popup.offsetWidth
-    const height = popup.offsetHeight
-    const rightSpace = window.innerWidth - hover.rect.right - gap - margin
-    const leftSpace = hover.rect.left - gap - margin
-    let left = hover.rect.right + gap
-    if (width > rightSpace && width <= leftSpace) {
-      left = hover.rect.left - gap - width
-    } else if (width > rightSpace) {
-      left = Math.max(margin, window.innerWidth - margin - width)
-    }
-    left = Math.max(margin, Math.min(left, window.innerWidth - margin - width))
-    const top = Math.max(margin, Math.min(hover.rect.top, window.innerHeight - margin - height))
-    popup.style.maxWidth = `${maxWidth}px`
-    popup.style.maxHeight = `${maxHeight}px`
-    popup.style.left = `${left}px`
-    popup.style.top = `${top}px`
-    popup.style.visibility = 'visible'
-  }, [hover, hoverLines])
-  const lineRow = useMemo(() => {
-    const map = new Uint32Array(lines.length)
-    renderRows.forEach((entry, row) => { map[entry.line] = row })
-    return map
-  }, [renderRows, lines.length])
-  const gutterWidth = useMemo(() => {
-    let max = lines.length
-    if (visibleDiff) {
-      for (const change of visibleDiff.changes) {
-        for (const deleted of change.deleted) if (deleted.number > max) max = deleted.number
-      }
-    }
-    return Math.max(4, String(max).length + 2)
-  }, [lines.length, visibleDiff])
-  const virtual = !onChange && renderRows.length > 400
+  const second = visibleDiff?.changes[1]
+  const belowFirst = second?.startRow === 1 && !second.added ? second : undefined
+  const virtual = !onChange && lines.length > 400
   const list = useVirtualizer({
-    count: renderRows.length, enabled: virtual, getScrollElement: () => scroll.current,
+    count: lines.length, enabled: virtual, getScrollElement: () => scroll.current,
     estimateSize: () => 22, overscan: 8
   })
-  useLayoutEffect(() => { list.measure() }, [list, wrap, renderRows])
+  useLayoutEffect(() => { list.measure() }, [list, wrap, lines])
+  const gutterWidth = Math.max(4, String(lines.length).length + 2)
+  // A change only belongs to the exact document snapshot that produced it.
+  const reviewed = review?.diff === visibleDiff ? review?.change : undefined
+  if (review && !reviewed) setReview(null)
+  const comparison = useMemo(() => reviewed && compareChange(reviewed, lines), [reviewed, lines])
+  const cancelTimer = useCallback(() => window.clearTimeout(timer.current), [])
+  const close = useCallback(() => {
+    cancelTimer()
+    setReview(null)
+  }, [cancelTimer])
+  const leave = useCallback(() => {
+    cancelTimer()
+    timer.current = window.setTimeout(() => setReview((prev) => prev?.pinned ? prev : null), 260)
+  }, [cancelTimer])
+  const show = useCallback((change: InlineChange, row: number, pinned: boolean, pointerY?: number) => {
+    cancelTimer()
+    const view = editor.current?.view
+    const scroller = view?.scrollDOM ?? scroll.current
+    if (!scroller || !visibleDiff) return
+    const next = { change, row, pinned, pointerY, scroller, editor: view, diff: visibleDiff }
+    if (pinned) {
+      lastChange.current = change.startRow
+      if (pointerY !== undefined) view?.focus()
+      setReview(next)
+    } else timer.current = window.setTimeout(() => {
+      setReview((prev) => prev?.pinned || prev?.change === change ? prev : next)
+    }, 150)
+  }, [cancelTimer, visibleDiff])
+
+  const navigate = useCallback((step: number) => {
+    if (!visibleDiff) return
+    const changes = visibleDiff.changes
+    const current = reviewed?.startRow ?? lastChange.current
+    const last = current === undefined ? -1 : changes.findIndex((item) => item.startRow === current)
+    const index = last < 0 ? (step > 0 ? 0 : changes.length - 1) : (last + changes.length + step) % changes.length
+    const change = changes[index]
+    const row = change.added ? change.startRow : Math.max(0, change.startRow - 1)
+    if (editor.current) editor.current.reveal(row)
+    else if (virtual) list.scrollToIndex(row, { align: 'center' })
+    else scroll.current?.querySelector(`[data-index="${row}"]`)?.scrollIntoView({ block: 'center' })
+    show(change, row, true)
+  }, [visibleDiff, reviewed, list, virtual, show])
+
+  useLayoutEffect(() => {
+    const root = scroll.current
+    const diff = visibleDiff
+    if (!root || !diff) return
+    // Entering a new marker is the only pointer event that starts work. Moving within it is free.
+    const handle = (event: MouseEvent): void => {
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>(gutterSelector) : null
+      if (!target || (event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) return
+      const row = target.dataset.reviewRow === undefined ? Number(target.textContent) - 1 : Number(target.dataset.reviewRow)
+      // Two deletions can bracket the only surviving first line. The top and bottom markers have distinct targets.
+      let change = inlineChangeAt(diff, row)
+      if (!change) return
+      if (!row && belowFirst && !change.startRow) {
+        const rect = target.getBoundingClientRect()
+        if (event.clientY >= rect.top + rect.height / 2) change = belowFirst
+      }
+      if (event.type === 'click') show(change, row, true, event.clientY)
+      else if (!review?.pinned) {
+        if (event.type === 'mouseout') leave()
+        else show(change, row, false, event.clientY)
+      }
+    }
+    root.addEventListener('mouseover', handle)
+    root.addEventListener('mouseout', handle)
+    root.addEventListener('click', handle)
+    return () => {
+      root.removeEventListener('mouseover', handle)
+      root.removeEventListener('mouseout', handle)
+      root.removeEventListener('click', handle)
+      cancelTimer()
+    }
+  }, [visibleDiff, belowFirst, leave, show, cancelTimer, review?.pinned, readScroller])
+
+  useEffect(() => {
+    if (!visibleDiff) return
+    const root = scroll.current
+    function outside(event: PointerEvent): void {
+      const target = event.target
+      if (!(target instanceof Element) || target.closest('[data-inline-diff-tooltip], [data-review-nav]')) return
+      if (root?.contains(target) && target.closest(gutterSelector)) return
+      close()
+    }
+    function key(event: KeyboardEvent): void {
+      if (event.isComposing || event.defaultPrevented || !root?.getClientRects().length || isOverlayActive()) return
+      if (event.key === 'Escape' && reviewed) {
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+        editor.current?.view.focus()
+      } else if (event.key === 'F7' && !event.altKey && !event.ctrlKey && !event.metaKey && event.target instanceof Node && root.closest('[data-code-preview]')?.contains(event.target)) {
+        event.preventDefault()
+        navigate(event.shiftKey ? -1 : 1)
+      }
+    }
+    window.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', outside, true)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      document.removeEventListener('pointerdown', outside, true)
+    }
+  }, [visibleDiff, reviewed, close, navigate])
 
   // 搜索原文而非 DOM，否则虚拟列表未挂载的行无法参与查找。
   const matches = useMemo(() => {
@@ -183,8 +200,8 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
   }, [lines, open, query, sensitive])
   const active = matches[index]
   useLayoutEffect(() => {
-    if (active && virtual) list.scrollToIndex(lineRow[active.row] ?? active.row, { align: 'center' })
-  }, [active, lineRow, virtual, list])
+    if (active && virtual) list.scrollToIndex(active.row, { align: 'center' })
+  }, [active, virtual, list])
 
   const reveal = useCallback((el: HTMLElement | null) => {
     if (active) el?.scrollIntoView({ block: 'nearest', inline: 'center' })
@@ -210,55 +227,35 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
     return () => clearTimeout(timer)
   }, [copy])
 
-  function row(i: number, top?: number): JSX.Element {
-    const entry = renderRows[i]
-    const lineIndex = entry.line
-    const line = lines[lineIndex] ?? ''
-    const status = entry.status
-    const hasDeletedOriginal = Boolean(entry.change && entry.change.deleted.length > 0)
-    const deletionAnchor = hasDeletedOriginal && status === 'unchanged' && entry.change?.added === 0
-    const tone = status === 'added'
-      ? 'border-success-green bg-success-green-soft'
-      : status === 'modified'
-        ? 'border-diff-hunk-ink bg-command-blue-soft'
-        : deletionAnchor
-          ? 'border-danger-red bg-danger-red-soft/40'
-          : 'border-transparent hover:bg-hover-overlay/50'
-    const ink = status === 'added'
-      ? 'text-success-green'
-      : status === 'modified'
-        ? 'text-diff-hunk-ink'
-        : deletionAnchor ? 'text-danger-red' : 'text-diff-gutter-ink'
-    const sign = status === 'added' ? '+' : status === 'modified' ? '~' : ''
+  function row(lineIndex: number, top?: number): JSX.Element {
+    const line = lines[lineIndex]
+    const change = visibleDiff && inlineChangeAt(visibleDiff, lineIndex)
+    const kind = change?.added === 0 ? 'deleted' : visibleDiff?.statuses[lineIndex]
+    const leading = change?.added === 0 && !change.startRow
+    const both = leading && belowFirst
+    const selected = change && (change === reviewed || (both && reviewed === belowFirst))
+    const marks = selected && comparison?.after[lineIndex - change.startRow]
+    const gutterStyle = { width: `${gutterWidth}ch` }
     return (
-      <div key={entry.key} data-index={i} ref={virtual ? list.measureElement : undefined}
-        style={top === undefined ? undefined : { position: 'absolute', top, minWidth: '100%' }}
-        className={`flex min-h-[22px] ${visibleDiff ? 'border-l-2' : ''} ${tone} ${status !== 'unchanged' || deletionAnchor ? 'min-w-full' : ''} ${wrap ? 'w-full' : 'w-max'}`}>
-        <span aria-hidden className={`group/gutter relative mr-3.5 shrink-0 select-none border-r border-default-border/60 bg-obsidian-panel/40 pr-2.5 text-right tabular-nums transition-colors ${ink} ${hasDeletedOriginal ? 'cursor-pointer hover:bg-danger-red-soft/50' : ''}`}
-          style={{ width: `${gutterWidth}ch` }}
-          onMouseEnter={entry.change && visibleDiff ? (event) => showHover(entry.change!, event.currentTarget.getBoundingClientRect()) : undefined}
-          onMouseLeave={entry.change && visibleDiff ? hideHoverSoon : undefined}>
-          {hasDeletedOriginal && (
-            <span aria-hidden className="absolute left-0.5 top-1/2 size-[5px] -translate-y-1/2 rounded-full bg-danger-red ring-2 ring-danger-red/20 transition-transform duration-150 group-hover/gutter:scale-125" />
-          )}
-          {lineIndex + 1}
-        </span>
-        {visibleDiff && (
-          <span aria-hidden className={`w-4 shrink-0 select-none text-center ${ink}`}>{sign}</span>
-        )}
+      <div key={lineIndex} data-index={lineIndex} ref={virtual ? list.measureElement : undefined}
+        style={top === undefined ? undefined : { position: 'absolute', top }}
+        className={`review-read-line flex min-h-[22px] min-w-full ${wrap ? 'w-full' : 'w-max'} ${selected ? 'review-selected' : ''}`}>
+        {change ? <button type="button" data-review-row={lineIndex} data-kind={kind} style={gutterStyle}
+          className={`review-gutter ${leading ? 'review-leading' : ''} ${both ? 'review-both' : ''}`} aria-label={`${t.pinChange} · ${lineIndex + 1}`} aria-pressed={!!selected && review?.pinned}>{lineIndex + 1}</button>
+          : <span aria-hidden style={gutterStyle} className="review-gutter">{lineIndex + 1}</span>}
         <span className={wrap ? 'min-w-0 pr-4 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'pr-4 whitespace-pre'}>
           {active?.row === lineIndex ? <>
             {line.slice(0, active.start)}
             <mark className="rounded-[2px] bg-warning-amber/40 text-primary-text ring-1 ring-warning-amber" ref={reveal}>{line.slice(active.start, active.end)}</mark>
             {line.slice(active.end)}
-          </> : tokens[lineIndex]}
+          </> : marks ? markedText(line, marks) : tokens[lineIndex]}
         </span>
       </div>
     )
   }
 
   return (
-    <div ref={onChange ? scroll : undefined} className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-midnight-base">
+    <div data-code-preview ref={onChange ? scroll : undefined} className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-midnight-base">
       {!hideToolbar && (
         <div className={`diff-file-head ${toolbar}`}>
           {headerLeft && <div className="min-w-0 flex-1">{headerLeft}</div>}
@@ -271,11 +268,15 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
             {inlineDiff && (
               <button type="button" title={showChanges ? t.hideChanges : t.showChanges}
                 aria-label={showChanges ? t.hideChanges : t.showChanges} aria-pressed={showChanges}
-                onClick={() => { setHover(null); setShowChanges(!showChanges) }}>
+                onClick={() => { close(); setShowChanges(!showChanges) }}>
                 <FileDiff size={13} aria-hidden />
                 <span className="text-meta tabular-nums">{t.changes(inlineDiff.changeCount)}</span>
               </button>
             )}
+            {visibleDiff && <div data-review-nav className="flex">
+              <button type="button" onClick={() => navigate(-1)} aria-label={messages.ui.diffTools.previous} title={`${messages.ui.diffTools.previous} (Shift+F7)`}><ChevronUp size={14} /></button>
+              <button type="button" onClick={() => navigate(1)} aria-label={messages.ui.diffTools.next} title={`${messages.ui.diffTools.next} (F7)`}><ChevronDown size={14} /></button>
+            </div>}
             <button type="button" title={t.wrap} aria-label={t.wrap} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText size={13} aria-hidden /></button>
             <button type="button" title={t.copy} aria-label={t.copy} onClick={async () => {
               try { await navigator.clipboard.writeText(content); setCopy(t.copied) }
@@ -297,73 +298,23 @@ export default function CodePreview({ content, filePath, truncated, baseContent,
         activeIndex={index} matchCount={matches.length} onClose={() => { setOpen(false); scroll.current?.querySelector<HTMLElement>('.cm-content')?.focus() }}
         onPrev={() => setIndex((index + matches.length - 1) % (matches.length || 1))}
         onNext={() => setIndex((index + 1) % (matches.length || 1))} />
-      {onChange ? <CodeEditor {...{ filePath, content, wrap, active, saving, onChange }}
-        inlineDiff={visibleDiff}
-        onInlineHover={showHover} onInlineHoverEnd={hideHoverSoon} /> : (
-        <div className="relative flex min-h-0 min-w-0 flex-1">
+      <div className="relative flex min-h-0 min-w-0 flex-1 [container-type:inline-size]">
+        {onChange ? <CodeEditor key={filePath} ref={editor} {...{ filePath, content, wrap, active, saving, onChange, reviewed, comparison }} inlineDiff={visibleDiff} /> : <>
           <div ref={bindReadScroll} className="hljs min-h-0 min-w-0 flex-1 select-text overflow-auto py-1.5 font-mono text-[13px] leading-[1.68] text-[var(--color-code-ink)]">
             {virtual ? <div className="relative" style={{ height: list.getTotalSize() }}>
               {list.getVirtualItems().map((item) => row(item.index, item.start))}
-            </div> : renderRows.map((_, i) => row(i))}
+            </div> : lines.map((_, i) => row(i))}
           </div>
           <CodeMinimap content={content} diff={visibleDiff} scroller={readScroller} />
-        </div>
-      )}
-      {hover && hoverLines && createPortal(
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 指针移入弹窗时保持打开，方便查看或滚动原文
-        <div ref={popupRef} role="tooltip" data-inline-diff-tooltip
-          className="inline-diff-tooltip fixed z-[70] flex w-max flex-col overflow-hidden rounded-xl border border-default-border bg-obsidian-panel text-caption shadow-floating ring-1 ring-inset ring-primary-text/[0.04]"
-          style={{
-            left: 8,
-            top: 8,
-            maxWidth: Math.max(1, window.innerWidth - 16),
-            maxHeight: Math.max(1, window.innerHeight - 16),
-            visibility: 'hidden'
-          }}
-          onMouseEnter={clearHideTimer}
-          onMouseMove={clearHideTimer}
-          onMouseLeave={hideHoverSoon}>
-          <div className="flex shrink-0 items-center gap-2 border-b border-default-border bg-danger-red-soft/40 px-3 py-2">
-            <span className="grid size-5 shrink-0 place-items-center rounded-[5px] border border-danger-red/20 bg-danger-red-soft text-danger-red">
-              <FileDiff size={12} aria-hidden />
-            </span>
-            <span className="font-medium text-primary-text">{t.original}</span>
-            <div className="ml-auto flex items-center gap-1.5">
-              {hoverRange && (
-                <span className="rounded-sm bg-obsidian-panel/70 px-1.5 py-0.5 font-mono text-meta tabular-nums text-tertiary-text">
-                  {hoverRange}
-                </span>
-              )}
-              {onChange && (
-                <button
-                  type="button"
-                  title={t.restoreChange}
-                  aria-label={t.restoreChange}
-                  className="inline-flex items-center gap-1 rounded-sm border border-default-border bg-obsidian-panel/70 px-1.5 py-0.5 text-meta font-medium text-secondary-text transition-colors hover:border-command-blue/50 hover:bg-command-blue-soft hover:text-command-blue"
-                  onClick={() => restoreChange(hover.change)}
-                >
-                  <Undo2 size={11} aria-hidden />
-                  <span>{t.restoreChange}</span>
-                </button>
-              )}
-            </div>
-          </div>
-          {hoverLines.note && <p className="shrink-0 border-b border-default-border px-3 py-2 text-meta text-tertiary-text">{hoverLines.note}</p>}
-          {hoverLines.rows.length > 0 && (
-            <div className="min-h-0 min-w-0 overflow-auto overscroll-contain py-1 font-mono text-[12px] leading-[1.65]">
-              {hoverLines.rows.map((line) => (
-                <div key={`${line.number}:${line.deleted ? 'd' : 'c'}:${line.text}`}
-                  className={`flex w-max min-w-full ${line.deleted ? 'bg-danger-red-soft' : ''}`}>
-                  <span className={`w-10 shrink-0 select-none pr-2 text-right text-meta tabular-nums ${line.deleted ? 'text-danger-red' : 'text-tertiary-text'}`}>{line.number}</span>
-                  <span className={`w-4 shrink-0 select-none text-center ${line.deleted ? 'text-danger-red' : 'text-tertiary-text'}`}>{line.deleted ? '−' : ' '}</span>
-                  <span className={`whitespace-pre pr-3 ${line.deleted ? 'text-[var(--color-code-ink)]' : 'text-secondary-text'}`}>{line.text}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
+        </>}
+        {review && reviewed && comparison && <InlineChangePreview key={reviewed.startRow} {...review}
+          {...{ comparison, lines, lang, saving }} onEnter={cancelTimer} onLeave={leave} onClose={close}
+          onPin={() => setReview({ ...review, pinned: !review.pinned })}
+          onRestore={onChange && baseContent != null ? () => {
+            editor.current?.restore(reviewed, baseContent)
+            close()
+          } : undefined} />}
+      </div>
     </div>
   )
 }

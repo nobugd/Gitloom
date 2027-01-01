@@ -363,9 +363,17 @@ export function inlineFileDiff(before: string | null, after: string): InlineFile
 
 /** The change block a gutter/hover target at this 0-based current row belongs to. */
 export function inlineChangeAt(diff: InlineFileDiff, row: number): InlineChange | null {
-  const direct = diff.changes.find((change) => change.added > 0 && row >= change.startRow && row < change.startRow + change.added)
-  if (direct) return direct
-  return diff.changes.find((change) => change.added === 0 && Math.max(0, change.startRow - 1) === row) ?? null
+  if (row === 0 && diff.changes[0]?.startRow === 0) return diff.changes[0]
+  let low = 0, high = diff.changes.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    const change = diff.changes[mid]
+    const first = change.added ? change.startRow : Math.max(0, change.startRow - 1)
+    if (row < first) high = mid
+    else if (row >= first + Math.max(1, change.added)) low = mid + 1
+    else return change
+  }
+  return null
 }
 
 export function unifiedPreview(path: string, before: string, after: string): string {

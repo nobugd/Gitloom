@@ -21,7 +21,7 @@ function append(parts: WordSegment[], text: string, changed: boolean): void {
 // 保留空白和标点的原始位置。行首的 Git 标记不参与比较，由渲染层单独显示。
 const TOKEN = /[\p{L}\p{M}\p{N}_]+|\s+|[^\s]/gu
 
-export function computePairedWordDiffs(lines: AnnotatedDiffLine[]): Map<number, WordSegment[]> {
+export function computePairedWordDiffs(lines: AnnotatedDiffLine[], onEdit?: (line: number, oldOffset: number, newOffset: number, removed: number, added: number) => void): Map<number, WordSegment[]> {
   const result = new Map<number, WordSegment[]>()
   // 大量小区块也可能累积成昂贵的二次计算。预算用完后仍保留公共前后缀。
   let remainingCells = 2_000_000
@@ -53,7 +53,16 @@ export function computePairedWordDiffs(lines: AnnotatedDiffLine[]): Map<number, 
 
       const left: WordSegment[] = []
       const right: WordSegment[] = []
+      let oldOffset = 0, newOffset = 0
       function shared(text: string): void {
+        if (onEdit) {
+          const l = left.at(-1), r = right.at(-1)
+          const removed = l?.changed ? l.text.length : 0
+          const inserted = r?.changed ? r.text.length : 0
+          if (removed || inserted) onEdit(first + n, oldOffset, newOffset, removed, inserted)
+          oldOffset += removed + text.length
+          newOffset += inserted + text.length
+        }
         append(left, text, false)
         append(right, text, false)
       }

@@ -10,7 +10,21 @@ const ptBR = {
     hideChanges: 'Ocultar alterações',
     original: 'Original',
     originalEmpty: 'Novo conteúdo — não havia linhas aqui antes.',
-    restoreChange: 'Restaurar alteração',
+    restoreChange: (added: number, removed: number) => {
+      if (!added) return `Restaurar ${removed} ${removed === 1 ? 'linha removida' : 'linhas removidas'}`
+      if (!removed) return `Desfazer adição (${added})`
+      if (added !== removed) return `Restaurar (${added} → ${removed})`
+      return added === 1 ? 'Restaurar linha' : `Restaurar ${added} linhas`
+    },
+    unpinChange: 'Desafixar alteração',
+    copyOriginal: 'Copiar original',
+    fullOriginal: 'Expandir original',
+    excerpt: 'Mostrar trecho',
+    pinChange: 'Fixar alteração',
+    restored: 'Alteração restaurada',
+    undoRestore: 'Desfazer',
+    prevEdit: 'Trecho anterior',
+    nextEdit: 'Próximo trecho',
     changes: (n: number) => (n === 1 ? '1 alteração' : `${n} alterações`),
     readFailed: 'Erro ao ler o arquivo',
     unsupported: 'Leitura binária indisponível',
@@ -295,7 +309,21 @@ const en: M = {
     hideChanges: 'Hide changes',
     original: 'Original',
     originalEmpty: 'New content — there were no lines here before.',
-    restoreChange: 'Restore change',
+    restoreChange: (added, removed) => {
+      if (!added) return `Restore ${removed} deleted ${removed === 1 ? 'line' : 'lines'}`
+      if (!removed) return `Undo addition (${added})`
+      if (added !== removed) return `Restore (${added} → ${removed})`
+      return added === 1 ? 'Restore line' : `Restore ${added} lines`
+    },
+    unpinChange: 'Unpin change',
+    copyOriginal: 'Copy original',
+    fullOriginal: 'Expand original',
+    excerpt: 'Show excerpt',
+    pinChange: 'Pin change',
+    restored: 'Change restored',
+    undoRestore: 'Undo',
+    prevEdit: 'Previous edit in block',
+    nextEdit: 'Next edit in block',
     changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
     readFailed: 'Could not read file',
     unsupported: 'Binary reading unavailable',
@@ -569,7 +597,21 @@ const es: M = {
     hideChanges: 'Ocultar cambios',
     original: 'Original',
     originalEmpty: 'Contenido nuevo: antes no había líneas aquí.',
-    restoreChange: 'Restaurar cambio',
+    restoreChange: (added, removed) => {
+      if (!added) return `Restaurar ${removed} ${removed === 1 ? 'línea eliminada' : 'líneas eliminadas'}`
+      if (!removed) return `Deshacer adición (${added})`
+      if (added !== removed) return `Restaurar (${added} → ${removed})`
+      return added === 1 ? 'Restaurar línea' : `Restaurar ${added} líneas`
+    },
+    unpinChange: 'Desfijar cambio',
+    copyOriginal: 'Copiar original',
+    fullOriginal: 'Expandir original',
+    excerpt: 'Mostrar fragmento',
+    pinChange: 'Fijar cambio',
+    restored: 'Cambio restaurado',
+    undoRestore: 'Deshacer',
+    prevEdit: 'Fragmento anterior',
+    nextEdit: 'Fragmento siguiente',
     changes: (n: number) => (n === 1 ? '1 cambio' : `${n} cambios`),
     readFailed: 'No se pudo leer el archivo',
     unsupported: 'Lectura binaria no disponible',
@@ -841,9 +883,23 @@ const zhCN: M = {
     find: '查找',
     showChanges: '显示修改',
     hideChanges: '隐藏修改',
-    original: '原始',
-    originalEmpty: '新增内容 · 修改前此处没有对应行',
-    restoreChange: '恢复此修改',
+    original: '修改前',
+    originalEmpty: '此处为新增内容，HEAD 中没有对应行。',
+    restoreChange: (added, removed) => {
+      if (!added) return `恢复已删除的 ${removed} 行`
+      if (!removed) return `撤销新增 ${added} 行`
+      if (added !== removed) return `恢复（${added} → ${removed} 行）`
+      return added === 1 ? '恢复此行' : `恢复这 ${added} 行`
+    },
+    unpinChange: '取消固定',
+    copyOriginal: '复制原文',
+    fullOriginal: '展开完整原文',
+    excerpt: '查看差异片段',
+    pinChange: '固定此处修改',
+    restored: '已恢复',
+    undoRestore: '撤销',
+    prevEdit: '上一处行内差异',
+    nextEdit: '下一处行内差异',
     changes: (n: number) => `${n} 处修改`,
     readFailed: '无法读取文件',
     unsupported: '当前版本尚未提供二进制文件读取接口',

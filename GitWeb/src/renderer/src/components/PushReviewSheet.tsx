@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, m } from 'motion/react'
 import {
@@ -16,7 +16,7 @@ import {
 import { isTopOverlay, useFocusTrap } from '../lib/useFocusTrap'
 import { useRepoStore } from '../store/repoStore'
 import DiffViewer from './DiffViewer'
-import { basename } from '../lib/path'
+import { collapseToProgress } from './GitProgress'
 import { commitTimestamp } from '../lib/commitTimestamp'
 import { useLocale, useT } from '../lib/i18n'
 import type { CommitFile, CommitFileStat, CommitSummary } from '../../../shared/git'
@@ -45,19 +45,6 @@ function cleanRemoteLabel(url: string | null): string | null {
     .replace(/\.git$/, '')
 }
 
-// 弹窗收起和胶囊跟随共用视口坐标。助手隐藏时留出顶部工具栏，靠边时保证长分支名仍在窗口内。
-function pushCenter(pill: HTMLDivElement | null) {
-  const orb = document.querySelector('.edge-orb:not([data-hidden])')?.getBoundingClientRect()
-  if (!orb?.width) return { x: window.innerWidth / 2, y: Math.max(76, window.innerHeight * 0.2) }
-  const margin = (pill?.offsetWidth ?? 0) / 2 + 12
-  const gap = (pill?.offsetHeight ?? 36) / 2 + 10
-  return {
-    x: Math.max(margin, Math.min(window.innerWidth - margin, orb.left + orb.width / 2)),
-    y: orb.top >= gap * 2 ? orb.top - gap : orb.bottom + gap
-  }
-}
-
-// 胶囊在仓库页面之外渲染，切换工作区时仍显示发起推送时的目标。
 function PushReviewSheet(): JSX.Element | null {
   const pushPreview = useRepoStore((s) => s.pushPreview)
   const closePushPreview = useRepoStore((s) => s.closePushPreview)
@@ -101,15 +88,6 @@ function PushReviewSheet(): JSX.Element | null {
     setExpandedFile(null)
     setLocalError(null)
   }
-
-  const dismiss = useCallback(() => {
-    if (useRepoStore.getState().pushActivity === activity) useRepoStore.setState({ pushActivity: null })
-  }, [activity])
-  useEffect(() => {
-    if (activity?.phase !== 'done') return
-    const timer = window.setTimeout(dismiss, 1800)
-    return () => window.clearTimeout(timer)
-  }, [activity, dismiss])
 
   const branch = pushPreview?.branch ?? ''
   const mode = pushPreview?.mode ?? 'push'
@@ -188,21 +166,6 @@ function PushReviewSheet(): JSX.Element | null {
   }, [pushPreview, canLaunch, pushBranch, targetLabel])
 
   const panel = useRef<HTMLDivElement>(null)
-  const pill = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (!activity) return
-    // 拖动和回弹都通过 transform 完成，尺寸监听捕获不到。只在胶囊存在时更新位置，不触发 React 重绘。
-    let frame: number
-    const follow = () => {
-      const el = pill.current
-      if (!el) return
-      const { x, y } = pushCenter(el)
-      el.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`
-      frame = requestAnimationFrame(follow)
-    }
-    follow()
-    return () => cancelAnimationFrame(frame)
-  }, [activity])
   const closeButton = useRef<HTMLButtonElement>(null)
   useFocusTrap(panel, Boolean(pushPreview), { onEscape: closePushPreview, initialFocusRef: closeButton })
 
@@ -282,20 +245,7 @@ function PushReviewSheet(): JSX.Element | null {
             initial={{ opacity: 0, y: -14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit="leave"
-            variants={{
-              leave: (launch: boolean) => {
-                if (!launch) return { opacity: 0, y: -10, scale: 0.985 }
-                const { x, y } = pushCenter(pill.current)
-                const dialog = panel.current!
-                return {
-                  x: x - dialog.offsetLeft - dialog.offsetWidth / 2,
-                  y: y - dialog.offsetTop - dialog.offsetHeight / 2,
-                  scaleX: (pill.current?.offsetWidth ?? 240) / dialog.offsetWidth,
-                  scaleY: 36 / dialog.offsetHeight, borderRadius: 40,
-                  transition: { duration: 0.24, ease: [0.32, 0, 0.2, 1] }
-                }
-              }
-            }}
+            variants={{ leave: (launch: boolean) => collapseToProgress(panel.current, launch) }}
             transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.75 }}
             className="push-sheet flex h-[min(80vh,640px)] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] border border-default-border bg-obsidian-panel shadow-floating"
           >
@@ -574,30 +524,6 @@ function PushReviewSheet(): JSX.Element | null {
       )}
     </AnimatePresence>
     </div>
-    <AnimatePresence propagate>
-      {activity && (
-        <m.div key="push-progress" ref={pill} className="pointer-events-none fixed left-0 top-0 z-40 flex w-max"
-          initial={{ opacity: 0, y: -10, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 5 }} transition={{ duration: 0.16, ease: 'easeOut' }}>
-          <div role={activity.phase === 'failed' ? 'alert' : 'status'} aria-atomic="true"
-            className="relative flex h-9 max-w-[min(80vw,480px)] items-center gap-2 overflow-hidden rounded-pill border border-default-border bg-obsidian-panel px-3.5 text-caption font-medium text-primary-text shadow-floating">
-            {activity.phase === 'pushing' ? <Loader2 size={14} className="shrink-0 animate-spin text-command-blue" aria-hidden />
-              : activity.phase === 'done' ? <Check size={14} className="shrink-0 text-success-green" aria-hidden />
-              : <AlertTriangle size={14} className="shrink-0 text-danger-red" aria-hidden />}
-            <span className={activity.error ? 'pointer-events-auto truncate' : 'truncate'} title={activity.error}>
-              {activity.repoPath !== currentRepoPath && `${basename(activity.repoPath)} · `}
-              {activity.phase === 'pushing' ? t.pushingTo(activity.target)
-                : activity.phase === 'done' ? t.pushedTo(activity.target) : `${activity.target} · ${activity.error}`}
-            </span>
-            {activity.phase === 'pushing' && <span className="push-track-beam" aria-hidden />}
-            {activity.phase === 'failed' && (
-              <button type="button" className="btn-ghost pointer-events-auto size-6 shrink-0 px-0" title={common.close}
-                aria-label={common.close} onClick={dismiss}><X size={13} aria-hidden /></button>
-            )}
-          </div>
-        </m.div>
-      )}
-    </AnimatePresence>
     </>,
     document.body
   )

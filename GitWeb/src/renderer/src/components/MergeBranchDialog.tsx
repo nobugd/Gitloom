@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AnimatePresence, m } from 'motion/react'
+import { collapseToProgress } from './GitProgress'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, ArrowDown, ArrowRight, CheckCircle2, FastForward, GitBranch, GitMerge, Loader2, X } from 'lucide-react'
 import type { CommitSummary } from '../../../shared/git'
@@ -69,11 +71,10 @@ export default function MergeBranchDialog({
   const upToDate = preview.status === 'ready' && preview.total === 0
   const fastForward = preview.status === 'ready' && preview.total > 0 && preview.currentAhead === 0
   const threeWay = preview.status === 'ready' && preview.total > 0 && preview.currentAhead > 0
-  const canConfirm = preview.status !== 'loading' && !upToDate
+  const merging = useRepoStore((s) => s.mergeActivity?.phase === 'merging')
+  const canConfirm = !merging && preview.status !== 'loading' && !upToDate
 
   useFocusTrap(panelRef, open, { onEscape: onCancel, initialFocusRef: cancelRef })
-
-  if (!source) return null
 
   const hiddenCount = preview.status === 'ready' ? Math.max(0, preview.total - preview.incoming.length) : 0
   const footerNote = upToDate ? null : fastForward ? t.mergeFastForwardNote : t.mergeNote
@@ -81,7 +82,10 @@ export default function MergeBranchDialog({
     preview.status === 'ready' && preview.total > 0 ? t.mergeConfirmCount(preview.total) : t.mergeConfirm
 
   return createPortal(
-    <div
+    <div inert={!open}>
+    <AnimatePresence custom={merging}>
+    {source && (
+    <m.div key="merge-dialog" exit={{ opacity: 0 }} transition={{ duration: 0.26 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-modal-scrim p-4 backdrop-blur-[2px]"
       role="presentation"
       onClick={(e) => {
@@ -89,7 +93,9 @@ export default function MergeBranchDialog({
         if (e.target === e.currentTarget) onCancel()
       }}
     >
-      <div
+      <m.div
+        exit="leave"
+        variants={{ leave: (launch: boolean) => collapseToProgress(panelRef.current, launch) }}
         ref={panelRef}
         role="dialog"
         aria-modal="true"
@@ -246,7 +252,10 @@ export default function MergeBranchDialog({
             )}
           </div>
         </div>
-      </div>
+      </m.div>
+    </m.div>
+    )}
+    </AnimatePresence>
     </div>,
     document.body
   )

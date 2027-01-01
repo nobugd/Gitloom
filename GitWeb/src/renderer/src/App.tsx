@@ -18,6 +18,7 @@ import { toggleSettings } from './lib/openAiSettings'
 import { COMPACT_SHELL_QUERY, NARROW_LAYOUT_QUERY, useMediaQuery } from './lib/useMediaQuery'
 import InitialView from './views/InitialView'
 import ChangesView from './views/ChangesView'
+import { GitProgress } from './components/GitProgress'
 import AssistantEdge from './components/AssistantEdge'
 import { useGitinShiftSync } from './components/Gitin'
 import TopBar, { BranchDialogs, WorkbenchIconRail, WorkbenchRepoContext, WorkbenchRightControls } from './components/TopBar'
@@ -171,6 +172,7 @@ function App(): JSX.Element {
       <Suspense fallback={null}>
         <AnimatePresence>{showPush && <PushReviewSheet />}</AnimatePresence>
       </Suspense>
+      <GitProgress />
       <PageFindHost />
       <FileDraftGuard />
       {show && <Suspense fallback={null}><ShortcutsDialog close={() => setShow(false)} /></Suspense>}

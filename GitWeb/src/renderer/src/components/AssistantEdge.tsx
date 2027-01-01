@@ -124,9 +124,9 @@ export default function AssistantEdge({ open, width, label, children }: Props): 
   // A reply counts as read once the chat has been open with it.
   if (panelOpen && seenReply !== lastReply) setSeenReply(lastReply)
   const mood = useGitinMood(!panelOpen && !isBusy && lastReply !== null && lastReply !== seenReply)
-  // 推送借用工作表情，保留助手的待确认、错误和未读提醒，不额外显示打字气泡。
-  const pushing = useRepoStore((s) => s.pushActivity?.phase === 'pushing')
-  const face = pushing && (mood === 'idle' || mood === 'sleeping') ? 'working' : mood
+  // 推送和合并借用工作表情，保留助手的待确认、错误和未读提醒，不额外显示打字气泡。
+  const working = useRepoStore((s) => s.pushActivity?.phase === 'pushing' || s.mergeActivity?.phase === 'merging')
+  const face = working && (mood === 'idle' || mood === 'sleeping') ? 'working' : mood
   const status = useGitinStatus(face)
 
   useLayoutEffect(() => {

@@ -189,6 +189,7 @@ interface RepoState {
   /** Set when a push was refused because already-pushed commits were rewritten locally. */
   forcePushPrompt: { branch: string } | null
   pushActivity: { repoPath: string; target: string; phase: 'pushing' | 'done' | 'failed'; error?: string } | null
+  mergeActivity: { repoPath: string; target: string; phase: 'merging' | 'done' | 'failed'; error?: string } | null
   pushPreview: { branch: string; mode: 'push' | 'publish' | 'sync' } | null
   /** A switch git refused because it would overwrite these local changes. */
   switchBlocked: { from: string; target: string; remote: boolean; files: string[] } | null
@@ -569,6 +570,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   forcePushPrompt: null,
   pushPreview: null,
   pushActivity: null,
+  mergeActivity: null,
   switchBlocked: null,
   worktreeBlocked: null,
   branchStashHint: null,
@@ -1867,24 +1869,31 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  mergeBranch: async (branchName: string, api = window.api) => {
-    const { currentRepoPath } = get()
-    if (!currentRepoPath) return
-    set({ isBusy: true, error: null })
+  mergeBranch: async (branchName, api = window.api) => {
+    const { currentRepoPath, status, mergeActivity } = get()
+    if (!currentRepoPath || mergeActivity?.phase === 'merging') return
+    // 固定发起时的仓库和分支，切换工作区后仍能看清是哪次合并。
+    const generation = repoOpenGeneration
+    const task = { repoPath: currentRepoPath, target: `${branchName} → ${status?.branch || 'HEAD'}` }
+    set({ isBusy: true, error: null, mergeActivity: { ...task, phase: 'merging' } })
     try {
       const result = await api.git.merge(branchName, currentRepoPath)
-      await Promise.all([get().refreshStatus(), get().refreshLog()])
-      const hasConflicts = get().status?.entries.some(isConflicted)
-      if (result.exitCode !== 0 && !hasConflicts) {
+      if (generation === repoOpenGeneration) {
+        await Promise.all([get().refreshStatus(), get().refreshLog()])
+      }
+      // 冲突需要用户处理，不能显示为成功，也不能读取新仓库的冲突状态。
+      if (generation === repoOpenGeneration && get().status?.entries.some(isConflicted)) {
+        throw new Error(getT().stores.mergeConflicts)
+      }
+      if (result.exitCode !== 0) {
         throw new Error(result.stderr.trim() || getT().stores.mergeFailed(branchName))
       }
-      if (hasConflicts) {
-        set({ error: getT().stores.mergeConflicts })
-      }
+      set({ mergeActivity: { ...task, phase: 'done' } })
     } catch (err) {
-      set({ error: describeError(err) })
+      const error = describeError(err)
+      set({ mergeActivity: { ...task, phase: 'failed', error }, ...(generation === repoOpenGeneration ? { error } : {}) })
     } finally {
-      set({ isBusy: false })
+      if (generation === repoOpenGeneration) set({ isBusy: false })
     }
   },
 

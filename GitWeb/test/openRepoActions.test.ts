@@ -54,10 +54,37 @@ beforeEach(() => {
   github.getSession = vi.fn(async () => null)
   useRepoStore.setState({
     currentRepoPath: '/A', status: status('a-main'), branches: [], isBusy: false, error: null,
-    switchBlocked: null, forcePushPrompt: null, pushActivity: null, pushPreview: null, view: 'changes', leaveViewGuard: null, selectedFile: null
+    switchBlocked: null, forcePushPrompt: null, pushActivity: null, mergeActivity: null, pushPreview: null, view: 'changes', leaveViewGuard: null, selectedFile: null
   })
   usePullRequestStore.setState({
     remote: { host: 'github.com', owner: 'me', repo: 'r' } as never, user: { login: 'me' } as never, pullRequests: [], detail: null, lastMerged: null, error: null
+  })
+})
+
+describe('后台合并', () => {
+  it('合并期间锁定分支方向，重复确认不会再次调用 Git', async () => {
+    git.merge = vi.fn(async () => ({ exitCode: 0 }))
+    const task = repo().mergeBranch('dev')
+    expect(repo().mergeActivity).toEqual({ repoPath: '/A', target: 'dev → a-main', phase: 'merging' })
+    await repo().mergeBranch('dev')
+    await task
+    expect(git.merge).toHaveBeenCalledTimes(1)
+    expect(repo().mergeActivity?.phase).toBe('done')
+    expect(repo().isBusy).toBe(false)
+  })
+
+  it('发生冲突时保留解决提示，不误报完成', async () => {
+    git.merge = vi.fn(async () => ({ exitCode: 1, stderr: '' }))
+    git.status = vi.fn(async () => status('a-main', { entries: [{ path: 'a', index: 'U', worktree: 'U' }] }))
+    await repo().mergeBranch('dev')
+    expect(repo().mergeActivity).toMatchObject({ phase: 'failed', error: repo().error })
+    expect(repo().error).toBeTruthy()
+  })
+
+  it('跨仓库失败只保留原任务的错误', async () => {
+    await openAnotherDuring(git, 'merge', ({ reject }) => reject(new Error('合并失败')), () => repo().mergeBranch('dev'))
+    expect(repo().mergeActivity).toMatchObject({ repoPath: '/A', phase: 'failed', error: '合并失败' })
+    expect(repo().error).toBeNull()
   })
 })
 

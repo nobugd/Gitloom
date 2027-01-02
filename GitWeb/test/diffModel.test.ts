@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DiffModeEnum, DiffView } from '@git-diff-view/react'
 import { describe, expect, it } from 'vitest'
-import { buildDiff } from '../src/renderer/src/lib/diffModel'
+import { buildDiff, packDiff, sliceDiffRows, unpackDiff } from '../src/renderer/src/lib/diffModel'
 
 describe('差异查看器', () => {
   const before = Array.from({ length: 40 }, (_, i) => 'const x = ' + i + '\n').join('')
@@ -29,6 +29,16 @@ describe('差异查看器', () => {
     }
   })
 
+  it('后台模型传输保留语法、区块映射、全文搜索行号和视口切片', () => {
+    const args: Parameters<typeof buildDiff> = ['@@ -21 +21 @@\n-const x = 20\n+const x = 99\n', 'a.ts', before, after, true, false, true]
+    const source = buildDiff(...args)
+    const [{ file, targets }] = unpackDiff(structuredClone(packDiff(source)), args)
+    expect(targets).toEqual([{ side: 'new', line: 21, hunk: 0 }])
+    expect(file.getNewSyntaxLine(21)).toEqual(source[0].file.getNewSyntaxLine(21))
+    expect(sliceDiffRows(file, true, 20, 30).getSplitRightLine(0).value).toContain('99')
+    expect(sliceDiffRows(file, false, 20, 30).getUnifiedLine(1).value).toContain('99')
+    expect(file.getUnifiedLine(40).value).toContain('39')
+  })
   it('忽略全部空白变化时仍可查看完整原文', () => {
     const [{ file, targets }] = buildDiff('', 'a.ts', before, '  ' + before, true, true)
     expect(targets).toEqual([])

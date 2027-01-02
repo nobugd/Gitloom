@@ -4,6 +4,7 @@ import type { CloneProgress } from './generated/CloneProgress'
 import type { CommitRef } from './generated/CommitRef'
 import type { CommitStats } from './generated/CommitStats'
 import type { CommitSummary } from './generated/CommitSummary'
+import type { DiffFileContents } from './generated/DiffFileContents'
 import type { RebaseStep } from './generated/RebaseStep'
 import type { RepoStatus } from './generated/RepoStatus'
 import type { RepoUpdateResult } from './generated/RepoUpdateResult'
@@ -13,6 +14,11 @@ import type { StatusEntry } from './generated/StatusEntry'
 // The IPC types come from the Rust backend: `cargo test` writes them.
 export type DiffFileSource = 'unstaged' | 'staged' | 'commit' | 'stash'
 export type { DiffFileContents } from './generated/DiffFileContents'
+export interface WorkingDiff {
+  diffText: string
+  contents: DiffFileContents | null
+  version: string | null
+}
 export type { RepoBinaryFile } from './generated/RepoBinaryFile'
 export type { BlameCommit } from './generated/BlameCommit'
 export type { BlameLine } from './generated/BlameLine'

@@ -55,6 +55,7 @@ vi.stubGlobal('window', {
       commitFiles,
       commitDiff,
       diff,
+      workingDiff: async () => ({ diffText: '', contents: null, version: null }),
       applyPatch,
       remoteUrl
     },

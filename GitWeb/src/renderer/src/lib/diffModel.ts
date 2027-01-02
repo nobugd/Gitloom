@@ -127,3 +127,19 @@ export function buildDiff(
     return { name, diff, file, hunks, targets }
   })
 }
+
+export function packDiff(sections: ReturnType<typeof buildDiff>) {
+  return sections.map(({ file, ...section }) => ({
+    ...section, lang: file._newFileLang, patches: file._diffList, bundle: file.getBundle()
+  }))
+}
+
+export function unpackDiff(data: ReturnType<typeof packDiff>, args: Parameters<typeof buildDiff>): ReturnType<typeof buildDiff> {
+  return data.map(({ lang, patches, bundle, ...section }) => {
+    const metadata = { fileName: section.name, fileLang: lang }
+    const file = DiffFile.createInstance({
+      oldFile: { ...metadata, content: args[2] }, newFile: { ...metadata, content: args[3] }, hunks: patches
+    }, bundle)
+    return { ...section, file }
+  })
+}

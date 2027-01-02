@@ -752,6 +752,12 @@ function installBrowserApiStub(): void {
       stage: async () => undefined,
       unstage: async () => undefined,
       discard: async () => undefined,
+      workingDiff: async (cwd, file, staged, version) => {
+        const diffText = await api.git.diff(file, cwd, staged)
+        if (version === diffText) return null
+        const contents = await api.git.diffFileContents(cwd, file, staged ? 'staged' : 'unstaged')
+        return { diffText, contents, version: diffText }
+      },
       diffFileContents: async (_cwd, file, source, refName) => {
         const path = file.replace(/\\/g, '/')
         const binary = !!demoBinary[path]

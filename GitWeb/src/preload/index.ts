@@ -16,6 +16,7 @@ import type {
   CommitSummaryWithStats,
   DiffFileContents,
   DiffFileSource,
+  WorkingDiff,
   RepoBinaryFile,
   FileBlame,
   FileHistoryLocation,
@@ -173,6 +174,8 @@ const createApi = (invoke: Invoke) => ({
     lockedFiles: (cwd: string): Promise<string[]> => invoke('git:lockedFiles', cwd),
     setLockedFiles: (paths: string[], cwd: string): Promise<string[]> => invoke('git:setLockedFiles', paths, cwd),
     discard: (paths: string[], cwd: string): Promise<void> => invoke('git:discard', paths, cwd),
+    workingDiff: (cwd: string, path: string, staged: boolean, version: string | null): Promise<WorkingDiff | null> =>
+      invoke('git:workingDiff', cwd, path, staged, version),
     diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null): Promise<DiffFileContents> =>
       invoke('git:diffFileContents', cwd, path, source, refName),
     diff: (path: string, cwd: string, staged: boolean): Promise<string> =>

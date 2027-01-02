@@ -2,12 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffFileContents, DiffFileSource } from '../../../shared/git'
 
 export function useDiffFileContents(
-  repoPath: string | null, filePath: string | null, source: DiffFileSource, refName: string | null,
-  // 同一路径重新读取（暂存区块、外部修改）的修订号。
-  revision?: number
+  repoPath: string | null, filePath: string | null, source: DiffFileSource, refName: string | null
 ): { contents: DiffFileContents | null; loading: boolean } {
   const request = useRef(0)
-  const key = useMemo(() => ({ repoPath, filePath, source, refName, revision }), [repoPath, filePath, source, refName, revision])
+  const key = useMemo(() => ({ repoPath, filePath, source, refName }), [repoPath, filePath, source, refName])
   const [result, setResult] = useState<{ key: object; contents: DiffFileContents | null }>()
 
   useEffect(() => {

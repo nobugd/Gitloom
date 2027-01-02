@@ -15,6 +15,7 @@ import type {
   CommitSummaryWithStats,
   DiffFileContents,
   DiffFileSource,
+  WorkingDiff,
   RepoBinaryFile,
   FileBlame,
   FileHistoryLocation,
@@ -137,6 +138,7 @@ export interface Api {
     lockedFiles: (cwd: string) => Promise<string[]>
     setLockedFiles: (paths: string[], cwd: string) => Promise<string[]>
     discard: (paths: string[], cwd: string) => Promise<void>
+    workingDiff: (cwd: string, path: string, staged: boolean, version: string | null) => Promise<WorkingDiff | null>
     diffFileContents: (cwd: string, path: string, source: DiffFileSource, refName?: string | null) => Promise<DiffFileContents>
     diff: (path: string, cwd: string, staged: boolean) => Promise<string>
     diffStagedAll: (cwd: string) => Promise<string>

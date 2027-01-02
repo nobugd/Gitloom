@@ -24,8 +24,10 @@ import type {
   RepoUpdateResult,
   RepoUpdateStatus,
   StashEntry,
-  StatusEntry
+  StatusEntry,
+  WorkingDiff
 } from '../../../shared/git'
+import { invalidateWorkingDiff, readWorkingDiff } from '../lib/workingDiff'
 import {
   checkRepoUpdate,
   checkingPlaceholder,
@@ -217,8 +219,7 @@ interface RepoState {
   /** Runs `leave` now, or once the view that would lose something agrees. */
   leaveView: (leave: () => void) => void
   selectedFile: SelectedFile | null
-  /** Bumped whenever the open file's diff may have changed, so its full contents refetch in step. */
-  selectedFileVersion: number
+  workingDiff: WorkingDiff | null
   diffText: string
   diffLoading: boolean
   conflictContent: string | null
@@ -447,7 +448,7 @@ async function readFileView(
   path: string,
   staged: boolean,
   entry: StatusEntry | undefined
-): Promise<{ conflictContent: string } | { diffText: string }> {
+): Promise<{ conflictContent: string } | { diffText: string; workingDiff?: WorkingDiff }> {
   if (entry && isConflicted(entry)) {
     // Missing when one side deleted the file: the resolver then offers whole sides.
     return { conflictContent: (await readConflictedFile(repoPath, path)) ?? '' }
@@ -466,7 +467,8 @@ async function readFileView(
       content.length > NEW_FILE_PREVIEW_CHARS ? `${content.slice(0, NEW_FILE_PREVIEW_CHARS)}\n${getT().stores.fileTruncated}` : content
     return { diffText: preview || getT().stores.emptyNewFile }
   }
-  return { diffText: await window.api.git.diff(path, repoPath, staged) }
+  const workingDiff = await readWorkingDiff(repoPath, path, staged)
+  return { diffText: workingDiff?.diffText ?? '', workingDiff }
 }
 
 // Guards against a stale scan (from a previous mount of the recent-repos
@@ -582,7 +584,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   view: 'changes',
   leaveViewGuard: null,
   selectedFile: null,
-  selectedFileVersion: 0,
+  workingDiff: null,
   diffText: '',
   diffLoading: false,
   conflictContent: null,
@@ -744,6 +746,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   openRepository: async (chosen, workspaceId) => {
     const generation = ++repoOpenGeneration
+    invalidateWorkingDiff()
     set({ isBusy: true, error: null })
     try {
       // A subfolder opens its repository: git names files from the top one.
@@ -809,6 +812,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         view: savedView ?? 'changes',
         lockedFiles,
         selectedFile: cached?.selectedFile ?? null,
+        workingDiff: null,
         diffText: cached?.diffText ?? '',
         diffLoading: false,
         conflictContent: cached?.conflictContent ?? null,
@@ -940,6 +944,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   closeRepository: () => {
     repoOpenGeneration++
+    invalidateWorkingDiff()
     const closedPath = get().currentRepoPath
     if (closedPath) autoStageSkipped.delete(closedPath)
     clearRepoDataSnapshots()
@@ -963,6 +968,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       log: [],
       stashes: [],
       selectedFile: null,
+      workingDiff: null,
       diffText: '',
       conflictContent: null,
       selectedCommit: null,
@@ -1141,7 +1147,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const conflicted = entry ? isConflicted(entry) : false
     set({
       selectedFile: { path, staged, conflicted },
-      selectedFileVersion: get().selectedFileVersion + 1,
+      workingDiff: null,
       diffText: '',
       diffLoading: true,
       conflictContent: null
@@ -1161,7 +1167,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       const view = await readFileView(repoPath, path, staged, entry)
       if (!stillCurrent()) return
-      set({ ...view, diffLoading: false })
+      set({ ...view, workingDiff: 'diffText' in view ? view.workingDiff ?? null : null, diffLoading: false })
     } catch (err) {
       if (!stillCurrent()) return
       set({ error: describeError(err), diffLoading: false })
@@ -1178,7 +1184,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const path = selectedFile.path
     const entry = status.entries.find((e) => e.path === path)
     if (!entry) {
-      set({ selectedFile: null, diffText: '', diffLoading: false, conflictContent: null })
+      set({ selectedFile: null, workingDiff: null, diffText: '', diffLoading: false, conflictContent: null })
       return
     }
 
@@ -1209,7 +1215,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         if (slotChanged) {
           set({
             selectedFile: { path, staged, conflicted },
-            selectedFileVersion: current.selectedFileVersion + 1,
+            workingDiff: null,
+            diffText: '',
             conflictContent: view.conflictContent,
             diffLoading: false
           })
@@ -1218,12 +1225,11 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         } else if (current.diffLoading) {
           set({ diffLoading: false })
         }
-      } else if (slotChanged || current.diffText !== view.diffText || current.conflictContent !== null) {
-        // 换区时连同选中项、补丁、原文修订号一次更新，避免把旧补丁配到新原文上。
+      } else if (slotChanged || current.diffText !== view.diffText || current.workingDiff !== (view.workingDiff ?? null) || current.conflictContent !== null) {
         set({
           ...(slotChanged ? { selectedFile: { path, staged, conflicted } } : {}),
           diffText: view.diffText,
-          selectedFileVersion: current.selectedFileVersion + 1,
+          workingDiff: view.workingDiff ?? null,
           conflictContent: null,
           diffLoading: false
         })
@@ -1237,7 +1243,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   clearSelectedFile: () => {
-    set({ selectedFile: null, diffText: '', diffLoading: false, conflictContent: null })
+    set({ selectedFile: null, workingDiff: null, diffText: '', diffLoading: false, conflictContent: null })
   },
 
   stagePaths: async (paths: string[]) => {
@@ -1248,6 +1254,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (allowed.length === 0) return
     try {
       await window.api.git.stage(allowed, currentRepoPath)
+      for (const path of allowed) invalidateWorkingDiff(currentRepoPath, path)
       const skipped = autoStageSkipped.get(currentRepoPath)
       for (const p of allowed) skipped?.delete(p)
       await get().refreshStatus()
@@ -1261,6 +1268,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (!currentRepoPath) return
     try {
       await window.api.git.unstage(paths, currentRepoPath)
+      for (const path of paths) invalidateWorkingDiff(currentRepoPath, path)
       const skipped = autoStageSkipSet(currentRepoPath)
       for (const p of paths) skipped.add(p)
       await get().refreshStatus()
@@ -1274,6 +1282,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     const disk = await window.api.fs.readRepoFile(repoPath, path, new TextEncoder().encode(original).length + 1)
     if (disk !== original || get().currentRepoPath !== repoPath) throw new Error(getT().actions.fileChangedOnDisk)
     await window.api.fs.writeRepoFile(repoPath, path, text)
+    invalidateWorkingDiff(repoPath, path)
     if (get().currentRepoPath !== repoPath) return
     // 直接编辑只写工作区，保留用户此前挑选的暂存内容。
     autoStageSkipSet(repoPath).add(path)
@@ -1290,6 +1299,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       // (untracked) file waits for the user to stage it. Locked files never stage.
       if (!entry || entry.index === '?' || get().lockedFiles.includes(path)) return false
       await window.api.git.stage([path], repoPath)
+      invalidateWorkingDiff(repoPath, path)
       autoStageSkipped.get(repoPath)?.delete(path)
       await get().refreshStatus()
       return true
@@ -1315,6 +1325,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (toUnstage.length > 0) {
       try {
         await window.api.git.unstage(toUnstage, currentRepoPath)
+        for (const path of toUnstage) invalidateWorkingDiff(currentRepoPath, path)
         const skipped = autoStageSkipSet(currentRepoPath)
         for (const p of toUnstage) skipped.add(p)
         await get().refreshStatus()
@@ -1342,7 +1353,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     if (!currentRepoPath) return
     try {
       await window.api.git.discard(paths, currentRepoPath)
-      set({ selectedFile: null, diffText: '' })
+      for (const path of paths) invalidateWorkingDiff(currentRepoPath, path)
+      set({ selectedFile: null, workingDiff: null, diffText: '' })
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1365,7 +1377,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         const tracked = await window.api.git.stopTracking(currentRepoPath, paths)
         if (!tracked.success) throw new Error(tracked.message)
       }
-      set({ selectedFile: null, diffText: '' })
+      set({ selectedFile: null, workingDiff: null, diffText: '' })
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -1387,7 +1399,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set({ isBusy: true, error: null })
     try {
       await window.api.git.resolveCaseCollision(currentRepoPath, keepPath, source)
-      set({ selectedFile: null, diffText: '' })
+      set({ selectedFile: null, workingDiff: null, diffText: '' })
       await get().refreshStatus()
       return true
     } catch (err) {
@@ -1445,7 +1457,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
       const generation = repoOpenGeneration
       await api.git.commit(summary, description, currentRepoPath, expected)
-      set({ selectedFile: null, diffText: '' })
+      set({ selectedFile: null, workingDiff: null, diffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
 
       if (pushAfterCommit ?? useAppSettingsStore.getState().settings?.commitAndPush) {
@@ -1480,7 +1492,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       if (expectedHash) await api.git.undoUnpublishedCommit(currentRepoPath, expectedHash)
       else await api.git.resetSoftHead(currentRepoPath)
       selectCommitSeq++
-      set({ selectedFile: null, diffText: '', selectedCommit: null, commitDiffText: '' })
+      set({ selectedFile: null, workingDiff: null, diffText: '', selectedCommit: null, commitDiffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
       return true
     } catch (err) {
@@ -1497,7 +1509,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set({ isBusy: true, error: null })
     try {
       await window.api.git.commitAmend(currentRepoPath, summary, description)
-      set({ selectedFile: null, diffText: '' })
+      set({ selectedFile: null, workingDiff: null, diffText: '' })
       await Promise.all([get().refreshStatus(), get().refreshLog()])
     } catch (err) {
       set({ error: describeError(err) })
@@ -1518,12 +1530,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     // 只校验点击时看到的差异，切换选择不能绕过校验。
     const stagedDiff = action === 'unstage'
     const expectedDiffText = get().diffText
-    if (selectedFile?.path !== path || selectedFile.staged !== stagedDiff) return
+    if (get().diffLoading || selectedFile?.path !== path || selectedFile.staged !== stagedDiff) return
     set({ isHunkBusy: true })
     try {
       const diffText = await window.api.git.diff(path, currentRepoPath, stagedDiff)
       if (generation !== repoOpenGeneration || get().currentRepoPath !== currentRepoPath) return
       if (expectedDiffText !== diffText) {
+        invalidateWorkingDiff(currentRepoPath, path)
         const current = get().selectedFile
         if (current?.path === path && current.staged === stagedDiff) await get().selectFile(path, stagedDiff)
         throw new Error(getT().stores.fileChangedSinceDiff)
@@ -1532,7 +1545,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       if (!parsed) throw new Error(getT().stores.cannotReadHunks)
       const patch = extractHunkPatch(parsed, hunkIndex, action !== 'stage')
       if (!patch.trim()) throw new Error(getT().stores.invalidHunk)
+      invalidateWorkingDiff(currentRepoPath, path)
       await window.api.git.applyPatch(currentRepoPath, patch, action !== 'discard', action !== 'stage')
+      invalidateWorkingDiff(currentRepoPath, path)
       // A hunk decision is deliberate: leave the remaining hunks of that file
       // alone until the file is fully staged or discarded.
       autoStageSkipSet(currentRepoPath).add(path)
@@ -1543,7 +1558,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const stillUnstaged = unstaged.some((entry) => entry.path === path)
       const stillStaged = staged.some((entry) => entry.path === path)
       if (!stillUnstaged && !stillStaged) {
-        set({ selectedFile: null, diffText: '' })
+        set({ selectedFile: null, workingDiff: null, diffText: '' })
         return
       }
       const viewStaged = stillStaged && (action === 'unstage' || !stillUnstaged)
@@ -1795,7 +1810,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       // -u: untracked files can block a checkout just like tracked edits.
       await window.api.git.stashPush(currentRepoPath, getT().stores.leftChangesStash(switchBlocked.from))
-      if (generation === repoOpenGeneration) set({ selectedFile: null, diffText: '' })
+      if (generation === repoOpenGeneration) set({ selectedFile: null, workingDiff: null, diffText: '' })
     } catch (err) {
       set({ error: describeError(err), isBusy: false })
       return
@@ -1954,7 +1969,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set({ isBusy: true, error: null })
     try {
       const result = await api.git.continueOperation(currentRepoPath, skip)
-      set({ selectedFile: null, diffText: '', conflictContent: null })
+      set({ selectedFile: null, workingDiff: null, diffText: '', conflictContent: null })
       await Promise.all([get().refreshStatus(), get().refreshLog(), get().refreshBranches()])
       return result
     } catch (err) {
@@ -1971,7 +1986,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     set({ isBusy: true, error: null })
     try {
       await window.api.git.abortOperation(currentRepoPath)
-      set({ selectedFile: null, diffText: '', conflictContent: null })
+      set({ selectedFile: null, workingDiff: null, diffText: '', conflictContent: null })
       await get().refreshStatus()
     } catch (err) {
       set({ error: describeError(err) })
@@ -2105,7 +2120,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       await window.api.git.stashPush(currentRepoPath, message, paths)
       if (!paths || paths.length === 0 || (selectedFile && paths.includes(selectedFile.path))) {
-        set({ selectedFile: null, diffText: '' })
+        set({ selectedFile: null, workingDiff: null, diffText: '' })
       }
       await Promise.all([get().refreshStatus(), get().refreshStashes()])
       return true
@@ -2172,8 +2187,10 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         if (get().selectedFile?.path === path) await get().selectFile(path, false)
         throw new Error(getT().stores.fileChangedSinceDiff)
       }
+      invalidateWorkingDiff(currentRepoPath, path)
       await window.api.fs.writeRepoFile(currentRepoPath, path, content)
       await window.api.git.stage([path], currentRepoPath)
+      invalidateWorkingDiff(currentRepoPath, path)
       // Status first: clearing the selection while the list still shows the
       // file as conflicted let the auto-select re-open it with its new content.
       await get().refreshStatus()
@@ -2194,7 +2211,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
     set({ isBusy: true, error: null })
     try {
+      invalidateWorkingDiff(currentRepoPath, path)
       await window.api.git.resolveConflictWithSide(currentRepoPath, path, side)
+      invalidateWorkingDiff(currentRepoPath, path)
       await get().refreshStatus()
       set({ selectedFile: null, conflictContent: null })
     } catch (err) {

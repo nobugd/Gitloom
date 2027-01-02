@@ -1,4 +1,4 @@
-import { useDiffFileContents } from '../lib/useDiffFileContents'
+import { readWorkingDiff } from '../lib/workingDiff'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -65,7 +65,7 @@ import { useLocale, useT } from '../lib/i18n'
 import { useWorkbenchLayoutStore, WORKBENCH_BOUNDS } from '../store/workbenchLayoutStore'
 import CommitIdentityNotice from '../components/CommitIdentityNotice'
 import EmptyState from '../components/EmptyState'
-import PreviewLoading from '../components/preview/PreviewLoading'
+import PreviewLoading, { DiffLoading } from '../components/preview/PreviewLoading'
 
 type FlatEntry =
   | { kind: 'conflict'; entry: StatusEntry }
@@ -497,7 +497,7 @@ export interface ChangesWorkbenchProps {
 function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}): JSX.Element {
   const status = useRepoStore((s) => s.status)
   const selectedFile = useRepoStore((s) => s.selectedFile)
-  const selectedFileVersion = useRepoStore((s) => s.selectedFileVersion)
+  const snapshot = useRepoStore((s) => s.workingDiff)
   const diffText = useRepoStore((s) => s.diffText)
   const diffLoading = useRepoStore((s) => s.diffLoading)
   const conflictContent = useRepoStore((s) => s.conflictContent)
@@ -526,7 +526,9 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const applyHunk = useRepoStore((s) => s.applyHunk)
   // store 已向错误栏报告失败，事件回调只负责消费拒绝。
   function applySelectedHunk(index: number, action: 'stage' | 'unstage' | 'discard'): void {
-    if (selectedFile) void applyHunk(selectedFile.path, index, action).catch(() => undefined)
+    if (selectedFile && snapshot && snapshot === useRepoStore.getState().workingDiff) {
+      void applyHunk(selectedFile.path, index, action).catch(() => undefined)
+    }
   }
   const isHunkBusy = useRepoStore((s) => s.isHunkBusy)
   const log = useRepoStore((s) => s.log)
@@ -556,17 +558,14 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
   const lockedSet = useMemo(() => new Set(lockedFiles), [lockedFiles])
   const selectedEntry = selectedFile ? status?.entries.find((item) => item.path === selectedFile.path) : undefined
   const selectedIsUntracked = selectedEntry?.index === '?' && selectedEntry.worktree === '?'
-  const { contents } = useDiffFileContents(
-    currentRepoPath, selectedIsUntracked || selectedFile?.conflicted ? null : selectedFile?.path ?? null,
-    selectedFile?.staged ? 'staged' : 'unstaged', null, selectedFileVersion
-  )
+  const contents = selectedFile ? snapshot?.contents : null
   const hunkMode = useMemo<'stage' | 'unstage' | 'none'>(() => {
-    if (!selectedFile || selectedFile.conflicted) return 'none'
+    if (!selectedFile || selectedFile.conflicted || !snapshot) return 'none'
     if (!selectedEntry || selectedIsUntracked) return 'none'
     if (!diffText.startsWith('diff ')) return 'none'
     if (!selectedFile.staged && lockedSet.has(selectedFile.path)) return 'none'
     return selectedFile.staged ? 'unstage' : 'stage'
-  }, [selectedFile, selectedEntry, selectedIsUntracked, diffText, lockedSet])
+  }, [selectedFile, selectedEntry, selectedIsUntracked, snapshot, diffText, lockedSet])
 
   const summary = useRepoStore((s) => s.commitSummary)
   const description = useRepoStore((s) => s.commitDescription)
@@ -989,6 +988,31 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       ...(lockedOpen ? filteredLocked : []).map((entry) => ({ kind: 'locked' as const, entry }))
     ]
   }, [conflicted, filteredStaged, filteredUnstaged, filteredLocked, stagedOpen, unstagedOpen, lockedOpen])
+
+  const pointerTimer = useRef<number | undefined>(undefined)
+  const lastIndex = useRef(-1)
+  const direction = useRef(1)
+  const overridden = Boolean(workbench?.overrideDiff)
+  const preload = useCallback((item: FlatEntry | undefined) => {
+    if (overridden || !currentRepoPath || !item || item.kind === 'conflict' || item.entry.index === '?' || item.entry.path.endsWith('/')) return
+    if (/\.(?:png|jpe?g|gif|pdf|webp|zip|exe|dll|mp4|woff2?)$/i.test(item.entry.path)) return
+    void readWorkingDiff(currentRepoPath, item.entry.path, item.kind === 'staged', true).catch(() => undefined)
+  }, [currentRepoPath, overridden])
+  useEffect(() => {
+    window.clearTimeout(pointerTimer.current)
+    if (overridden || !selectedFile) return
+    const index = flatEntries.findIndex((item) => item.entry.path === selectedFile.path && (item.kind === 'staged') === selectedFile.staged)
+    if (index >= 0 && index !== lastIndex.current) {
+      direction.current = lastIndex.current >= 0 && index < lastIndex.current ? -1 : 1
+      lastIndex.current = index
+    }
+    if (index < 0 || diffLoading) return
+    const timer = window.setTimeout(() => preload(flatEntries[index + direction.current]), 120)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearTimeout(pointerTimer.current)
+    }
+  }, [selectedFile, flatEntries, diffLoading, preload, overridden])
 
   const virtualRows = useMemo<VirtualRow[]>(() => {
     const indexByKey = new Map<string, number>()
@@ -1648,7 +1672,12 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
       const lockedRow = kind === 'locked'
       const statBucket = stagedRow ? 'staged' : 'unstaged'
       return (
-        <ul role="presentation" className={`px-1.5 ${bulkAction ? 'pointer-events-none opacity-40' : ''}`}>
+        <ul role="presentation" className={`px-1.5 ${bulkAction ? 'pointer-events-none opacity-40' : ''}`}
+          onPointerEnter={() => {
+            window.clearTimeout(pointerTimer.current)
+            pointerTimer.current = window.setTimeout(() => preload(flatEntries[flatIdx]), 80)
+          }}
+          onPointerLeave={() => window.clearTimeout(pointerTimer.current)}>
           <FileRow entry={entry} kind={kind} dense={inWorkbench}
             locked={lockedSet.has(entry.path)}
             rowChecked={inWorkbench && !lockedRow ? activeCheckedKeys.has(`${kind}:${entry.path}`) : undefined}
@@ -2342,7 +2371,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
           ) : !status && isBusy ? (
             <PreviewLoading label={topBar.loadingFile} />
           ) : diffLoading && selectedFile ? (
-            <PreviewLoading label={topBar.loadingFile} />
+            <DiffLoading label={topBar.loadingFile} title={selectedFile.path} />
           ) : totalCount > 0 && !selectedFile ? (
             <EmptyState icon={FileDiff} tone="command" title={t.reviewTitle} hint={t.reviewHint} className="h-full justify-center p-6">
               {flatEntries.length > 0 && (
@@ -2360,6 +2389,7 @@ function ChangesView({ workbench }: { workbench?: ChangesWorkbenchProps } = {}):
               filePath={selectedFile?.path}
               repoPath={currentRepoPath}
               {...contents}
+              snapshot={selectedFile ? snapshot : null}
               headerPrefix={selectedFile && diffText ? (
                 <>
                   {selectedEntry && <StatusBadge code={statusCode(selectedEntry, Boolean(selectedFile.staged))} />}

@@ -609,6 +609,8 @@ async fn read_checked(args: &[&str], cwd: &Path, label: &[&str]) -> AppResult<St
     Ok(check(read(args, cwd).await?, label)?.stdout)
 }
 
+mod working_diff;
+
 const MAX_SIDE_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Default, Serialize)]
@@ -1203,6 +1205,9 @@ pub async fn route(ctx: &Ctx, channel: &str, args: &Args<'_>) -> AppResult<Optio
             let status_by_path: HashMap<String, StatusEntry> = status.entries.into_iter().map(|e| (e.path.clone(), e)).collect();
             json(discard_files(&paths, &cwd, &status_by_path).await?)?
         }
+        "git:workingDiff" => json(working_diff::load(
+            &cwd_arg(args, 0)?, &args.get::<String>(1)?, args.get(2)?, args.get(3)?,
+        ).await?)?,
         "git:diffFileContents" => json(diff_file_contents(
             &cwd_arg(args, 0)?, &args.get::<String>(1)?, &args.get::<String>(2)?, args.get(3)?,
         ).await?)?,
@@ -1798,6 +1803,45 @@ mod tests {
         let mut paths: Vec<String> = get_status(&dir.0).await.unwrap().entries.into_iter().map(|e| e.path).collect();
         paths.sort();
         assert_eq!(paths, s(&["tmp.txt"]));
+    }
+
+    #[tokio::test]
+    async fn working_diff_validates_both_sides_and_reuses_only_unchanged_snapshots() {
+        let dir = repo("working-diff");
+        let cwd = &dir.0;
+        let path = "one [1].txt";
+        commit_file(cwd, path, "base", "root");
+        write(cwd, path, "index");
+        git(cwd, &["add", "--", path]);
+        write(cwd, path, "work");
+        let staged = working_diff::load(cwd, path, true, None).await.unwrap().unwrap();
+        assert!(staged.diff_text.contains("+index"));
+        let sides = staged.contents.unwrap();
+        assert_eq!((sides.old_content.as_deref(), sides.new_content.as_deref()), (Some("base"), Some("index")));
+        let work = working_diff::load(cwd, path, false, None).await.unwrap().unwrap();
+        assert!(work.diff_text.contains("+work"));
+        let sides = work.contents.unwrap();
+        assert_eq!((sides.old_content.as_deref(), sides.new_content.as_deref()), (Some("index"), Some("work")));
+        assert!(work.version.is_some());
+        assert!(working_diff::load(cwd, path, false, work.version.clone()).await.unwrap().is_none());
+        assert!(working_diff::load(cwd, path, true, staged.version.clone()).await.unwrap().is_none());
+        write(cwd, path, "changed on disk");
+        let changed = working_diff::load(cwd, path, false, work.version).await.unwrap().unwrap();
+        assert!(changed.diff_text.contains("+changed on disk"));
+        assert!(working_diff::load(cwd, path, true, staged.version.clone()).await.unwrap().is_none());
+        git(cwd, &["add", "--", path]);
+        let updated = working_diff::load(cwd, path, true, staged.version).await.unwrap().unwrap();
+        assert_eq!(updated.contents.unwrap().new_content.as_deref(), Some("changed on disk"));
+        std::fs::write(dir.path("image.bin"), [0xff, 0, 0xfe]).unwrap();
+        git(cwd, &["add", "image.bin"]);
+        let binary = working_diff::load(cwd, "image.bin", true, None).await.unwrap().unwrap();
+        let sides = binary.contents.unwrap();
+        assert!(sides.binary && sides.old_content.is_none() && sides.new_content.is_none());
+        std::fs::File::create(dir.path("large.txt")).unwrap().set_len(MAX_SIDE_BYTES + 1).unwrap();
+        git(cwd, &["add", "large.txt"]);
+        let large = working_diff::load(cwd, "large.txt", true, None).await.unwrap().unwrap();
+        let sides = large.contents.unwrap();
+        assert!(sides.too_large && sides.old_content.is_none() && sides.new_content.is_none());
     }
 
     #[tokio::test]

@@ -1,8 +1,11 @@
-import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { WorkingDiff } from '../../../shared/git'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { DiffModeEnum, DiffView, SplitSide, type DiffFile } from '@git-diff-view/react'
 import { ArrowDown, ArrowUp, Columns2, FileDiff, FoldVertical, GitCommitHorizontal, Loader2, Rows3, Search, Space, UnfoldVertical, WholeWord, WrapText } from 'lucide-react'
-import { buildDiff, sliceDiffRows } from '../lib/diffModel'
+import { type buildDiff, sliceDiffRows } from '../lib/diffModel'
+import { useDiffModel } from '../lib/useDiffModel'
+import { DiffLoading } from './preview/PreviewLoading'
 import { useDiffPreferences } from '../lib/diffPreferences'
 import { classifyFilePreview } from '../lib/filePreviewKind'
 import { useT } from '../lib/i18n'
@@ -16,6 +19,7 @@ import CodePreview, { toolbar } from './preview/CodePreview'
 import { ImagePreview, PdfPreview } from './preview/FilePreviewer'
 
 interface DiffViewerProps {
+  snapshot?: WorkingDiff | null
   diffText: string
   raw?: boolean
   filePath?: string
@@ -119,10 +123,48 @@ function collectDiffMatches(root: HTMLElement, query: string, sensitive: boolean
   })
 }
 
-function DiffBody({
-  diffText, filePath, oldContent, newContent, oldLabel, newLabel, headerPrefix, headerActions, hunkMode = 'none',
+const reading = new WeakMap<WorkingDiff, { top: number; left: number; position: number; layout: string }>()
+
+function DiffBody(props: DiffViewerProps): JSX.Element {
+  const { fullContext, ignoreWhitespace } = useDiffPreferences()
+  const { topBar } = useT()
+  const deferred = useDeferredValue(props)
+  const { diffText, filePath, oldContent, newContent, hunkMode = 'none' } = props.snapshot ? props : deferred
+  const sections = useDiffModel(props.snapshot, [diffText, filePath, oldContent, newContent, fullContext, ignoreWhitespace, hunkMode !== 'none'])
+  if (!sections) return <DiffLoading label={topBar.loadingFile} title={props.headerPrefix ?? filePath} />
+  return <DiffRows {...props} sections={sections} />
+}
+
+function Chunk({ file, index, split, children }: {
+  file: DiffFile; index: number; split: boolean; children: (slice: DiffFile) => ReactNode
+}): JSX.Element {
+  const slice = useMemo(() => {
+    const start = index * VIRTUAL_CHUNK_ROWS
+    const count = split ? file.splitLineLength : file.unifiedLineLength
+    return sliceDiffRows(file, split, start, Math.min(count, start + VIRTUAL_CHUNK_ROWS))
+  }, [file, index, split])
+  const pendingClear = useRef<{ slice: DiffFile; timer: number } | undefined>(undefined)
+  useEffect(() => {
+    const current = slice
+    if (pendingClear.current?.slice === current) {
+      window.clearTimeout(pendingClear.current.timer)
+      pendingClear.current = undefined
+    }
+    return () => {
+      const timer = window.setTimeout(() => {
+        if (pendingClear.current?.slice === current) pendingClear.current = undefined
+        current.clear()
+      }, 0)
+      pendingClear.current = { slice: current, timer }
+    }
+  }, [slice])
+  return <>{children(slice)}</>
+}
+
+function DiffRows({
+  snapshot, sections, filePath, oldContent, newContent, oldLabel, newLabel, headerPrefix, headerActions, hunkMode = 'none',
   hunkActionsDisabled, onStageHunk, onUnstageHunk, onDiscardHunk, onCommentLine
-}: DiffViewerProps): JSX.Element {
+}: DiffViewerProps & { sections: ReturnType<typeof buildDiff> }): JSX.Element {
   const { ui, common, topBar } = useT()
   const t = ui.diffTools
   const { viewMode, fullContext, highlightWords, ignoreWhitespace, wrapLines } = useDiffPreferences()
@@ -136,36 +178,21 @@ function DiffBody({
     return () => observer.disconnect()
   }, [])
 
-  // 完整原文在同一文件上从补丁升级而来时，先保留当前视图，再在后台构建完整文件差异。
-  // 补丁、两侧原文必须成组更新，否则构建出的行号与差异内容会错位。
-  const content = useMemo(() => ({ diffText, oldContent, newContent }), [diffText, oldContent, newContent])
-  const deferredContent = useDeferredValue(content)
-  const deferredFull = deferredContent.oldContent != null || deferredContent.newContent != null
-  const sections = useMemo(
-    () => buildDiff(deferredContent.diffText, filePath, deferredContent.oldContent, deferredContent.newContent, fullContext, ignoreWhitespace, hunkMode !== 'none'),
-    [deferredContent, filePath, fullContext, ignoreWhitespace, hunkMode]
-  )
   const targets = useMemo(() => sections.flatMap((section, index) =>
     section.targets.map((target) => ({ ...target, index }))), [sections])
   // 折叠、换行与多文件补丁仍用完整视图；搜索从完整模型匹配，不取消分块渲染。
-  const canVirtualize = sections.length === 1 && deferredFull && fullContext && !wrapLines
+  const canVirtualize = sections.length === 1 && full && fullContext && !wrapLines
   const chunkPlan = useMemo(() => {
     if (!canVirtualize) return null
     const file = sections[0].file
     const rowCount = split ? file.splitLineLength : file.unifiedLineLength
     if (rowCount <= VIRTUAL_MIN_ROWS) return null
-    const id = file.getId()
-    const chunks: { key: string; file: DiffFile; rows: number }[] = []
-    for (let start = 0; start < rowCount; start += VIRTUAL_CHUNK_ROWS) {
-      const end = Math.min(rowCount, start + VIRTUAL_CHUNK_ROWS)
-      chunks.push({ key: `${id}:${split ? 's' : 'u'}:${start}`, file: sliceDiffRows(file, split, start, end), rows: end - start })
-    }
-    return { file, chunks, hasSyntax: Boolean(file._getHighlighterName()) }
+    const key = `${file.getId()}:${split ? 's' : 'u'}`
+    return { file, rowCount, key, hasSyntax: Boolean(file._getHighlighterName()) }
   }, [canVirtualize, sections, split])
-  useEffect(() => () => {
-    if (chunkPlan) for (const chunk of chunkPlan.chunks) chunk.file.clear()
-  }, [chunkPlan])
-  const [position, setPosition] = useState(0)
+  const layout = `${viewMode}:${fullContext}:${wrapLines}:${ignoreWhitespace}`
+  const [saved] = useState(() => snapshot ? reading.get(snapshot) : undefined)
+  const [position, setPosition] = useState(() => Math.min(saved?.position ?? 0, Math.max(0, targets.length - 1)))
   const [confirm, setConfirm] = useState<number | null>(null)
   const [shown, setShown] = useState(sections)
   // 切换补丁或更改比较选项后，旧的丢弃确认不能作用于新文件。
@@ -215,10 +242,11 @@ function DiffBody({
   const matchCount = virtualized ? modelMatches.length : matches.length
   const activeModelMatch = virtualized ? modelMatches[current] : undefined
   const virtualizer = useVirtualizer({
-    count: virtualized && chunkPlan ? chunkPlan.chunks.length : 0,
+    count: chunkPlan ? Math.ceil(chunkPlan.rowCount / VIRTUAL_CHUNK_ROWS) : 0,
     getScrollElement: () => body.current,
-    estimateSize: (index) => (chunkPlan?.chunks[index]?.rows ?? VIRTUAL_CHUNK_ROWS) * VIRTUAL_ROW_ESTIMATE,
-    getItemKey: (index) => chunkPlan?.chunks[index]?.key ?? index,
+    initialOffset: saved?.layout === layout ? saved.top : 0,
+    estimateSize: (index) => Math.min(VIRTUAL_CHUNK_ROWS, (chunkPlan?.rowCount ?? 0) - index * VIRTUAL_CHUNK_ROWS) * VIRTUAL_ROW_ESTIMATE,
+    getItemKey: (index) => `${chunkPlan?.key}:${index}`,
     overscan: 1
   })
   const virtualRows = virtualized ? virtualizer.getVirtualItems() : NO_VIRTUAL_ROWS
@@ -226,7 +254,16 @@ function DiffBody({
   const mountedChunkIndices = virtualRows.map((row) => row.index).join(',')
   const layoutRef = useRef({ sections, chunkPlan })
   layoutRef.current = { sections, chunkPlan }
-  const horizontalScroll = useRef(0)
+  const horizontalScroll = useRef(saved?.left ?? 0)
+  const restore = useRef(saved?.layout === layout ? saved : undefined)
+  useLayoutEffect(() => {
+    const root = body.current
+    if (!snapshot || !root) return
+    return () => {
+      const left = root.querySelector('.diff-table-scroll-container')?.scrollLeft ?? horizontalScroll.current
+      reading.set(snapshot, { top: root.scrollTop, left, position, layout })
+    }
+  }, [snapshot, position, layout])
 
   useEffect(() => {
     if (!virtualized) return
@@ -254,7 +291,22 @@ function DiffBody({
     }
   }, [virtualized, mountedChunkKeys])
 
+  const restoredDeps = useRef<unknown[] | null>(null)
   useEffect(() => {
+    const deps = [targetIndex, targetSide, targetLine, split, virtualized, virtualizer]
+    if (restoredDeps.current?.every((value, index) => Object.is(value, deps[index]))) return
+    restoredDeps.current = null
+    if (restore.current) {
+      const root = body.current
+      if (!root) return
+      const { top, left } = restore.current
+      root.scrollTop = top
+      for (const el of root.querySelectorAll('.diff-table-scroll-container')) el.scrollLeft = left
+      restore.current = undefined
+      // StrictMode replays this effect without changing dependencies; do not jump to the current change.
+      restoredDeps.current = deps
+      return
+    }
     if (targetIndex === undefined || targetSide === undefined || targetLine === undefined) {
       body.current?.scrollTo(0, 0)
       return
@@ -349,9 +401,11 @@ function DiffBody({
       const cacheKey = `${chunk}:${match.side}:${match.row}`
       let content = contentCache.get(cacheKey)
       if (content === undefined) {
+        // Each chunk is sliced from row 0, while match.row indexes the full model.
+        const rowLine = (match.row % VIRTUAL_CHUNK_ROWS) + 1
         const rowSelector = split
-          ? `tr[data-line="${match.row + 1}"][data-side="${match.side}"]`
-          : `tr[data-line="${match.row + 1}"]`
+          ? `tr[data-line="${rowLine}"][data-side="${match.side}"]`
+          : `tr[data-line="${rowLine}"]`
         const row = root.querySelector<HTMLElement>(`[data-diff-chunk="${chunk}"] ${rowSelector}`)
         content = row?.querySelector<HTMLElement>('.diff-line-content-raw, .diff-line-syntax-raw') ?? null
         contentCache.set(cacheKey, content)
@@ -371,9 +425,10 @@ function DiffBody({
     if (!virtualized || !activeModelMatch) return
     const chunk = Math.floor(activeModelMatch.row / VIRTUAL_CHUNK_ROWS)
     virtualizer.scrollToIndex(chunk, { align: 'center' })
+    const rowLine = (activeModelMatch.row % VIRTUAL_CHUNK_ROWS) + 1
     const selector = split
-      ? `tr[data-line="${activeModelMatch.row + 1}"][data-side="${activeModelMatch.side}"]`
-      : `tr[data-line="${activeModelMatch.row + 1}"]`
+      ? `tr[data-line="${rowLine}"][data-side="${activeModelMatch.side}"]`
+      : `tr[data-line="${rowLine}"]`
     let tries = 0
     let frame = requestAnimationFrame(function find() {
       const row = body.current?.querySelector<HTMLElement>(`[data-diff-chunk="${chunk}"] ${selector}`)
@@ -580,19 +635,19 @@ function DiffBody({
         {virtualized && chunkPlan ? (
           <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
             {virtualRows.map((row) => {
-              const chunk = chunkPlan.chunks[row.index]
-              if (!chunk) return null
               return (
                 <div key={row.key} data-index={row.index} data-diff-chunk={row.index} ref={virtualizer.measureElement}
                   className="absolute top-0 left-0 w-full"
                   style={{ transform: `translateY(${row.start}px)` }}>
-                  <DiffView diffFile={chunk.file} registerHighlighter={diffHighlighter}
+                  <Chunk file={chunkPlan.file} split={split} index={row.index}>{(slice) => (
+                    <DiffView diffFile={slice} registerHighlighter={diffHighlighter}
                     diffViewHighlight={chunkPlan.hasSyntax}
                     diffViewMode={split ? DiffModeEnum.Split : DiffModeEnum.Unified}
                     diffViewWrap={false} diffViewTheme={theme} diffViewFontSize={13}
                     extendData={extendData} renderExtendLine={extendData ? renderActions : undefined}
                     diffViewAddWidget={Boolean(onCommentLine)}
                     onAddWidgetClick={onCommentLine ? handleAddWidgetClick : undefined} />
+                  )}</Chunk>
                 </div>
               )
             })}
